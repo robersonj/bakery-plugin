@@ -1,5 +1,228 @@
 (() => {
+  const formatPhone = (value) => {
+    let digits = value.replace(/\D/g, '');
+    if (digits.length > 10 && digits.startsWith('1')) digits = digits.slice(1);
+    digits = digits.slice(0, 10);
+    if (digits.length > 6) return '(' + digits.slice(0, 3) + ') ' + digits.slice(3, 6) + '-' + digits.slice(6);
+    if (digits.length > 3) return '(' + digits.slice(0, 3) + ') ' + digits.slice(3);
+    if (digits.length) return '(' + digits;
+    return '';
+  };
+  document.querySelectorAll('[data-bo-phone]').forEach((input) => {
+    input.addEventListener('input', () => { input.value = formatPhone(input.value); });
+  });
+  document.querySelectorAll('[data-bo-tax-upload]').forEach((input) => {
+    input.addEventListener('change', () => {
+      if (!input.files || !input.files[0]) return;
+      const form = input.closest('form');
+      const label = input.closest('[data-bo-tax-upload-label]');
+      const text = label?.querySelector('[data-bo-tax-upload-text]');
+      if (text) text.textContent = 'Uploading…';
+      if (label) label.setAttribute('aria-busy', 'true');
+      if (form) form.requestSubmit();
+    });
+  });
+  document.querySelectorAll('[data-bo-confirm-tax-delete]').forEach((button) => {
+    button.addEventListener('click', (event) => {
+      if (!window.confirm('Delete this tax-exempt form? This cannot be undone.')) event.preventDefault();
+    });
+  });
+  document.querySelectorAll('[data-bo-tax-status]').forEach((select) => {
+    const form = select.closest('form');
+    const uploadSection = form?.querySelector('[data-bo-tax-exempt-upload-section]');
+    const updateTaxUploadVisibility = () => {
+      if (uploadSection) uploadSection.hidden = select.value !== 'exempt';
+    };
+    select.addEventListener('change', updateTaxUploadVisibility);
+    updateTaxUploadVisibility();
+  });
+  document.querySelectorAll('[data-bo-customer-history-tabs]').forEach((history) => {
+    const tabs = Array.from(history.querySelectorAll('[data-bo-history-tab]'));
+    const panels = Array.from(history.querySelectorAll('[data-bo-history-panel]'));
+    tabs.forEach((tab) => {
+      tab.addEventListener('click', () => {
+        tabs.forEach((item) => item.setAttribute('aria-selected', String(item === tab)));
+        panels.forEach((panel) => { panel.hidden = panel.id !== tab.dataset.boHistoryTab; });
+      });
+    });
+  });
+  document.querySelectorAll('[data-bo-order-preview]').forEach((preview) => {
+    const card = preview.querySelector('[data-bo-order-preview-card]');
+    if (!card) return;
+    let openTimer;
+    let closeTimer;
+    const cancelOpenTimer = () => {
+      if (openTimer) window.clearTimeout(openTimer);
+      openTimer = undefined;
+    };
+    const cancelCloseTimer = () => {
+      if (closeTimer) window.clearTimeout(closeTimer);
+      closeTimer = undefined;
+    };
+    const showAfterDelay = () => {
+      cancelCloseTimer();
+      if (!card.hidden) return;
+      cancelOpenTimer();
+      openTimer = window.setTimeout(() => { card.hidden = false; }, 1500);
+    };
+    const scheduleHide = () => {
+      cancelOpenTimer();
+      cancelCloseTimer();
+      closeTimer = window.setTimeout(() => { card.hidden = true; }, 350);
+    };
+    preview.addEventListener('mouseenter', showAfterDelay);
+    preview.addEventListener('mouseleave', scheduleHide);
+    preview.addEventListener('focusin', () => {
+      cancelOpenTimer();
+      cancelCloseTimer();
+      card.hidden = false;
+    });
+    preview.addEventListener('focusout', (event) => {
+      if (!preview.contains(event.relatedTarget)) scheduleHide();
+    });
+  });
   document.querySelectorAll('.bo-catalog-app').forEach((app) => {
+	app.querySelectorAll('.bo-product-status-action.is-activate').forEach((button) => {
+	  button.addEventListener('click', (event) => {
+		const endDate = button.closest('form')?.querySelector('[name="product_end_date"]')?.value;
+		const today = new Date();
+		const localToday = [today.getFullYear(), String(today.getMonth() + 1).padStart(2, '0'), String(today.getDate()).padStart(2, '0')].join('-');
+		if (endDate && endDate < localToday) {
+		  event.preventDefault();
+		  window.alert('Update the product dates before making it active. Its current end date has already passed.');
+		}
+	  });
+	});
+    const categoryFilter = app.querySelector('[data-bo-product-category-filter]');
+    if (categoryFilter) {
+      const cards = Array.from(app.querySelectorAll('[data-bo-product-categories]'));
+      const productSearch = app.querySelector('[data-bo-product-search]');
+      const sortAz = app.querySelector('[data-bo-sort-az]');
+      const sortRecent = app.querySelector('[data-bo-sort-recent]');
+      const clearFilters = app.querySelector('[data-bo-clear-filters]');
+      const sortCards = (compare, active) => {
+        const grid = app.querySelector('#bo-product-grid');
+        const addCard = grid?.querySelector('.bo-add-product-card');
+		const divider = grid?.querySelector('[data-bo-inactive-divider]');
+        cards.sort(compare);
+		cards.filter((card) => card.dataset.boProductStatus === 'active').forEach((card) => grid?.insertBefore(card, divider || addCard));
+		if (addCard && divider) grid.insertBefore(addCard, divider);
+		cards.filter((card) => card.dataset.boProductStatus === 'inactive').forEach((card) => grid?.appendChild(card));
+        [sortAz, sortRecent].forEach((button) => {
+          if (!button) return;
+          button.classList.toggle('is-active', button === active);
+          button.setAttribute('aria-pressed', String(button === active));
+        });
+      };
+      if (sortAz) sortAz.addEventListener('click', () => sortCards((a, b) => a.dataset.boProductName.localeCompare(b.dataset.boProductName, undefined, { sensitivity: 'base' }), sortAz));
+      if (sortRecent) sortRecent.addEventListener('click', () => sortCards((a, b) => Number(b.dataset.boProductAdded) - Number(a.dataset.boProductAdded), sortRecent));
+      const filterProducts = () => {
+        const selected = categoryFilter.value;
+        const query = productSearch ? productSearch.value.trim().toLowerCase() : '';
+        let visible = 0;
+		let visibleInactive = 0;
+        cards.forEach((card) => {
+          const matchesCategory = !selected || card.dataset.boProductCategories.split(' ').includes(selected);
+          const matchesSearch = !query || card.dataset.boProductName.toLowerCase().includes(query);
+          const matches = matchesCategory && matchesSearch;
+          card.hidden = !matches;
+          if (matches) visible += 1;
+		  if (matches && card.dataset.boProductStatus === 'inactive') visibleInactive += 1;
+          if (!matches) card.querySelectorAll('.bo-product-menu, .bo-card-category-popover, [data-bo-card-schedule-popover]').forEach((panel) => { panel.hidden = true; });
+        });
+        app.querySelector('[data-bo-filter-count]').textContent = visible + ' of ' + cards.length + ' products';
+        app.querySelector('[data-bo-filter-empty]').hidden = visible !== 0;
+		const divider = app.querySelector('[data-bo-inactive-divider]');
+		if (divider) divider.hidden = visibleInactive === 0;
+      };
+      const picker = document.createElement('div');
+      picker.className = 'bo-filter-picker';
+      const trigger = document.createElement('button');
+      trigger.type = 'button';
+      trigger.className = 'bo-filter-trigger';
+      trigger.id = categoryFilter.id;
+      categoryFilter.removeAttribute('id');
+      categoryFilter.hidden = true;
+      trigger.setAttribute('aria-haspopup', 'listbox');
+      trigger.setAttribute('aria-expanded', 'false');
+      trigger.setAttribute('aria-label', 'Category: ' + categoryFilter.selectedOptions[0].textContent);
+      trigger.textContent = categoryFilter.selectedOptions[0].textContent;
+      const list = document.createElement('div');
+      list.className = 'bo-filter-options';
+      list.id = 'bo-category-filter-options';
+      list.setAttribute('role', 'listbox');
+      list.setAttribute('aria-label', 'Category');
+      list.hidden = true;
+      trigger.setAttribute('aria-controls', list.id);
+      const closePicker = () => {
+        list.hidden = true;
+        trigger.setAttribute('aria-expanded', 'false');
+      };
+      const options = Array.from(categoryFilter.options).map((option) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.setAttribute('role', 'option');
+        button.setAttribute('aria-selected', String(option.selected));
+        button.textContent = option.textContent;
+        button.addEventListener('click', () => {
+          categoryFilter.value = option.value;
+          trigger.textContent = option.textContent;
+          trigger.setAttribute('aria-label', 'Category: ' + option.textContent);
+          options.forEach((item) => item.setAttribute('aria-selected', String(item === button)));
+          filterProducts();
+          closePicker();
+          trigger.focus();
+        });
+        list.appendChild(button);
+        return button;
+      });
+      const openPicker = (last = false) => {
+        list.hidden = false;
+        trigger.setAttribute('aria-expanded', 'true');
+        (last ? options[options.length - 1] : options[categoryFilter.selectedIndex]).focus();
+      };
+      trigger.addEventListener('click', () => list.hidden ? openPicker() : closePicker());
+      trigger.addEventListener('keydown', (event) => {
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+          event.preventDefault();
+          openPicker(event.key === 'ArrowUp');
+        }
+      });
+      list.addEventListener('keydown', (event) => {
+        const index = options.indexOf(document.activeElement);
+        const moves = { ArrowDown: Math.min(options.length - 1, index + 1), ArrowUp: Math.max(0, index - 1), Home: 0, End: options.length - 1 };
+        if (event.key in moves) {
+          event.preventDefault();
+          options[moves[event.key]].focus();
+        } else if (event.key === 'Escape') {
+          event.preventDefault();
+          closePicker();
+          trigger.focus();
+        }
+      });
+      picker.addEventListener('focusout', (event) => {
+        if (!picker.contains(event.relatedTarget)) closePicker();
+      });
+      document.addEventListener('click', (event) => {
+        if (!picker.contains(event.target)) closePicker();
+      });
+      categoryFilter.after(picker);
+      picker.append(trigger, list);
+      categoryFilter.addEventListener('change', filterProducts);
+      if (productSearch) productSearch.addEventListener('input', filterProducts);
+      if (clearFilters) clearFilters.addEventListener('click', () => {
+        categoryFilter.value = '';
+        trigger.textContent = 'All categories';
+        trigger.setAttribute('aria-label', 'Category: All categories');
+        options.forEach((item, index) => item.setAttribute('aria-selected', String(index === 0)));
+        if (productSearch) productSearch.value = '';
+        [sortAz, sortRecent].forEach((button) => button?.classList.remove('is-active'));
+        filterProducts();
+      });
+      app.querySelector('[data-bo-product-filters]').hidden = false;
+	  sortCards((a, b) => a.dataset.boProductName.localeCompare(b.dataset.boProductName, undefined, { sensitivity: 'base' }));
+      filterProducts();
+    }
     const photoField = app.querySelector('.bo-live-photo-picker > .bo-field-wide');
     if (photoField && photoField.tagName !== 'FIELDSET') {
       const fieldset = document.createElement('fieldset');
@@ -43,7 +266,21 @@
       recurringInput.name = 'product_schedule_recurring';
       recurringInput.checked = !!schedule.recurring;
       recurringLabel.append(recurringInput, document.createTextNode('Recurring'));
-      scheduleHeadingRow.append(scheduleHeading, recurringLabel);
+      const scheduleActions = document.createElement('div');
+      scheduleActions.className = 'bo-product-schedule-actions';
+      const clearDatesButton = document.createElement('button');
+      clearDatesButton.type = 'button';
+      clearDatesButton.className = 'bo-schedule-clear';
+      clearDatesButton.textContent = 'Clear Dates';
+      clearDatesButton.addEventListener('click', () => {
+        scheduleRow.querySelectorAll('input[type="date"]').forEach((input) => {
+          input.value = '';
+          input.classList.add('is-empty');
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+      });
+      scheduleActions.append(recurringLabel, clearDatesButton);
+      scheduleHeadingRow.append(scheduleHeading, scheduleActions);
       scheduleRow.appendChild(scheduleHeadingRow);
       [['product_start_date', 'Start date', schedule.start || ''], ['product_end_date', 'End date', schedule.end || '']].forEach(([name, labelText, value]) => {
         const label = document.createElement('label');
@@ -257,16 +494,23 @@
         const popover = card?.querySelector('[data-bo-card-category-edit-popover]');
         const shouldOpen = popover?.hidden;
         app.querySelectorAll('[data-bo-card-category-popover], [data-bo-card-category-edit-popover]').forEach((panel) => { panel.hidden = true; });
+        app.querySelectorAll('[data-bo-card-schedule-popover]').forEach((panel) => { panel.hidden = true; });
         if (popover) {
           popover.hidden = !shouldOpen;
           const idInput = popover.querySelector('[data-bo-edit-category-id]');
           const nameInput = popover.querySelector('[data-bo-edit-category-name]');
+          const categorySelect = popover.querySelector('select[name="new_category_id"]');
           if (idInput) idInput.value = editCardCategoryButton.dataset.categoryId || '';
           if (nameInput) {
             nameInput.value = editCardCategoryButton.dataset.categoryName || '';
-            if (shouldOpen) nameInput.focus();
+            if (shouldOpen) (categorySelect || nameInput).focus();
           }
         }
+      }
+      const switchCategoryButton = event.target.closest('button[value="switch_category"]');
+      if (switchCategoryButton) {
+        const categoryNameInput = switchCategoryButton.closest('form')?.querySelector('[data-bo-edit-category-name]');
+        if (categoryNameInput) categoryNameInput.required = false;
       }
       const cardCategoryButton = event.target.closest('[data-bo-open-card-category]');
       if (cardCategoryButton) {
@@ -274,10 +518,29 @@
         const popover = card?.querySelector('[data-bo-card-category-popover]');
         const shouldOpen = popover?.hidden;
         app.querySelectorAll('[data-bo-card-category-popover], [data-bo-card-category-edit-popover]').forEach((panel) => { panel.hidden = true; });
+        app.querySelectorAll('[data-bo-card-schedule-popover]').forEach((panel) => { panel.hidden = true; });
         if (popover) {
           popover.hidden = !shouldOpen;
           if (shouldOpen) popover.querySelector('select, input')?.focus();
         }
+      }
+      if (!editCardCategoryButton && !cardCategoryButton && !event.target.closest('.bo-card-category-popover')) {
+        app.querySelectorAll('[data-bo-card-category-popover], [data-bo-card-category-edit-popover]').forEach((panel) => { panel.hidden = true; });
+      }
+      const cardScheduleButton = event.target.closest('[data-bo-open-card-schedule]');
+      if (cardScheduleButton) {
+        const card = cardScheduleButton.closest('.bo-product-card');
+        const popover = card?.querySelector('[data-bo-card-schedule-popover]');
+        const shouldOpen = popover?.hidden;
+        app.querySelectorAll('[data-bo-card-schedule-popover]').forEach((panel) => { panel.hidden = true; });
+        app.querySelectorAll('[data-bo-card-category-popover], [data-bo-card-category-edit-popover]').forEach((panel) => { panel.hidden = true; });
+        if (popover) {
+          popover.hidden = !shouldOpen;
+          if (shouldOpen) popover.querySelector('input[type="date"]')?.focus();
+        }
+      }
+      if (!cardScheduleButton && !event.target.closest('.bo-card-schedule-popover')) {
+        app.querySelectorAll('[data-bo-card-schedule-popover]').forEach((panel) => { panel.hidden = true; });
       }
       const menuButton = event.target.closest('[data-bo-menu]');
       app.querySelectorAll('.bo-product-menu').forEach((menu) => {
@@ -323,12 +586,24 @@
       };
       const productName = value('product_name').trim();
       const unitName = value('item_unit').trim() || 'Each';
+      const packagedBy = value('packaged_by').trim();
       const quantity = Math.max(1, parseInt(value('order_increment'), 10) || 1);
+      const includedQuantity = Math.max(0, parseInt(value('unit_quantity'), 10) || 0);
       const previewName = livePreview.querySelector('[data-preview-name]');
       if (previewName) previewName.textContent = productName || 'Product name';
       const description = livePreview.querySelector('[data-preview-description]');
       if (description) description.textContent = value('description').trim() || 'Product description will appear here.';
-      const rule = 'Sold ' + unitName.toLowerCase() + ' · multiples of ' + quantity;
+      let rule = 'Sold by ' + unitName.toLowerCase() + '.';
+      if (quantity > 1) {
+        rule += ' Ordered in multiples of ' + quantity + '.';
+      } else if (includedQuantity > 0) {
+        if (packagedBy) {
+          rule += ' Packaged in ' + packagedBy.toLowerCase() + ' of ' + includedQuantity + '.';
+        } else {
+          const packageLabel = unitName;
+          rule += ' ' + packageLabel.charAt(0).toUpperCase() + packageLabel.slice(1) + ' includes ' + includedQuantity + (includedQuantity === 1 ? ' piece.' : ' pieces.');
+        }
+      }
       livePreview.querySelectorAll('[data-preview-unit], [data-preview-rule]').forEach((node) => { node.textContent = rule; });
       const unitSuffixes = { each: 'ea', dozen: 'doz', pound: 'lb' };
       const unitSuffix = unitSuffixes[unitName.toLowerCase()] || unitName.toLowerCase();
@@ -406,5 +681,29 @@
     if (groupForm) groupForm.scrollIntoView({ block: 'start' });
     const productForm = app.querySelector('.bo-product-form-wrap:not([hidden])');
     if (productForm) productForm.scrollIntoView({ block: 'start' });
+  });
+  document.querySelectorAll('.bo-customer-search').forEach((search) => {
+    const grid = search.closest('.bo-customer-panel')?.querySelector('.bo-customer-grid');
+    if (!grid) return;
+    const cards = Array.from(grid.querySelectorAll('[data-bo-customer-card]'));
+    let empty = grid.querySelector('.bo-customer-live-empty');
+    if (!empty) {
+      empty = document.createElement('p');
+      empty.className = 'bo-customer-live-empty';
+      empty.textContent = 'No customers match that search.';
+      empty.hidden = true;
+      grid.append(empty);
+    }
+    const filterCustomers = () => {
+      const query = search.querySelector('input')?.value.trim().toLowerCase() || '';
+      let visible = 0;
+      cards.forEach((card) => {
+        const matches = !query || card.dataset.boCustomerCard.includes(query);
+        card.hidden = !matches;
+        if (matches) visible += 1;
+      });
+      empty.hidden = visible !== 0 || !query;
+    };
+    search.querySelector('input')?.addEventListener('input', filterCustomers);
   });
 })();

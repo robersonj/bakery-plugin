@@ -345,6 +345,20 @@ Next step: review the extra spacing in the product editor.
 
 Verification: `git diff --check` passes. CSS-only change; visual runtime verification was not performed.
 
+## 2026-11-16 — Product schedule finish-date chip
+
+- Added a compact calendar chip to catalog cards for products with a saved finish date.
+- Positioned the chip in the upper-left corner of the product photo, opposite the hover action controls, and formatted the date using the WordPress site date format.
+
+Verification: Refreshed the product catalog in Local using Safari and visually confirmed the finish-date chip on a scheduled product. `git diff --check` passes. PHP syntax checking was unavailable because PHP is not installed in the shell environment.
+
+## 2026-11-16 — Abbreviated schedule chip month
+
+- Changed the catalog schedule chip to display finish dates with a three-letter month, such as `Jan 1, 2027`.
+- Kept the chip tooltip in the WordPress site date format.
+
+Verification: `git diff --check` passes. PHP syntax checking was unavailable because PHP is not installed in the shell environment.
+
 ## 2026-11-16 — Product photo field label placement
 
 - Styled the existing Product photo wrapper as a bordered field area and positioned its label over the border to match Categories and Description.
@@ -526,3 +540,547 @@ Verification: `git diff --check` passes. CSS-only change; visual runtime verific
 - Matched the Product photo label’s size, weight, and color to the Categories and Description labels.
 
 Verification: `git diff --check` passes. CSS-only change; visual runtime verification was not performed.
+
+## 2026-11-16 — Responsive compact catalog cards
+
+- Capped catalog grid columns at 280px, with the column count determined by available space instead of fixed desktop and tablet counts.
+- Kept a single column on mobile, shrinking below 280px when necessary. Cards remain aligned to the left with the existing 18px gap.
+- Removed the older grid overrides that stretched cards across the row.
+
+Verification: Refreshed the product catalog in Local using Safari and visually confirmed the compact desktop cards. `git diff --check` passes. Mobile and tablet viewport rendering was not exercised; PHP was unchanged.
+
+Next step: Review the new card width on phone and tablet screens.
+
+## 2026-11-16 — Product photo chooser spacing
+
+- Moved the dotted photo chooser 10px upward inside the Product photo field by reducing only its top padding.
+
+Verification: `git diff --check` passes. CSS-only change; visual runtime verification was not performed.
+
+## 2026-11-16 — Catalog card selling rule placement
+
+- Removed the selling-unit chip from the product photo on catalog cards.
+- Moved the selling rule into the card body above the category and price divider, using the wording `Sold each · Ordered in multiples of 4.`
+
+Verification: Refreshed the product catalog in Local using Safari and visually confirmed the selling rule above the category and price divider on both cards. `git diff --check` passes. PHP syntax checking is unavailable because PHP is not installed in the shell environment.
+
+## 2026-11-16 — Centered catalog selling rule
+
+- Centered the selling-unit and order-increment text above the category and price divider.
+
+Verification: `git diff --check` passes. CSS-only change; visual runtime verification was not performed.
+
+## 2026-11-16 — Category card popup
+
+- Changed the catalog card category controls from an expanding in-flow panel to a compact popup layered over the card.
+- Preserved the existing category fields and actions, added a short popup animation, and made the popup close when clicking elsewhere.
+
+Verification: Refreshed the product catalog in Local using Safari, opened an existing category editor, visually confirmed the over-card popup, and confirmed it closes when clicking elsewhere. `git diff --check` passes. PHP was unchanged.
+
+## 2026-11-16 — Distinct catalog navigation icons
+
+- Changed Categories to a tag icon and Pricing Groups to a customer-group icon in the catalog sidebar.
+- Added both icons to the plugin's fixed decorative icon set.
+
+Verification: Refreshed the product catalog in Local using Safari and visually confirmed the distinct tag and customer-group icons in the sidebar. `git diff --check` passes. PHP syntax checking is unavailable because PHP is not installed in the shell environment.
+
+## 2026-11-16 — Clearer Products navigation icon
+
+- Replaced the small croissant navigation icon with a simple product-box icon in both dashboard and catalog sidebars.
+
+Verification: Refreshed the product editor in Local using Safari and visually confirmed the product-box icon in the catalog sidebar. `git diff --check` passes. PHP syntax checking is unavailable because PHP is not installed in the shell environment.
+
+## 2026-11-16 — Clear product schedule dates
+
+- Added a compact `Clear Dates` chip beside the Recurring control in the product schedule editor.
+- The control clears both the start and end date fields immediately while leaving the Recurring setting unchanged.
+
+Verification: Refreshed the product editor in Local using Safari, confirmed the chip appears beside Recurring, and verified that it clears both populated date inputs. Reloaded afterward to restore the saved dates. `git diff --check` passes. PHP was unchanged.
+
+## 2026-11-16 — Compact Clear Dates chip
+
+- Reduced the Clear Dates control to a 20px pill with smaller type and tighter horizontal padding.
+- Increased the chip font selector specificity so the dashboard's general button typography no longer overrides the 9px label.
+
+Verification: Refreshed the product editor in Local using Safari and visually confirmed the smaller 9px label inside the compact chip. `git diff --check` passes. CSS-only refinement.
+
+## 2026-11-16 — Product photo save crash
+
+- Traced the product-save Bad Gateway response to a PHP-FPM segmentation fault during `media_handle_upload()` image processing.
+- Changed Bakery Ordering photo uploads to store the validated original image as the WordPress attachment and product thumbnail without invoking Local's crashing image metadata generator.
+- Removed the temporary save-stage logging after isolating the failure.
+
+Verification: Reproduced the PHP-FPM crash with the selected photo, then saved the same edited product successfully through the revised upload path. The catalog displayed the uploaded chocolate-muffin image and the success notice. Local PHP 8.2 syntax checks pass for `bakery-ordering.php` and `templates/catalog.php`; `git diff --check` passes.
+
+## 2026-11-16 — Catalog schedule date popup
+
+- Made the catalog finish-date chip interactive.
+- Added a compact over-card popup containing the existing start and end date values plus a Save Dates action.
+- Added a capability- and nonce-protected schedule-only save action that preserves the product's recurring setting.
+- The popup closes when another card popup opens or when clicking elsewhere.
+
+Verification: Local PHP 8.2 syntax checks pass for `bakery-ordering.php` and `templates/catalog.php`; `node --check assets/js/catalog.js` and `git diff --check` pass. Browser and screenshot verification were intentionally skipped at the user's request.
+
+## 2026-11-16 — Preserve schedule chip colors
+
+- Removed the unrequested hover color change from the newly interactive schedule chip and reset native button appearance so it retains its existing colors.
+- Restored the original green text and icon color with enough selector specificity to override the dashboard's general button color rule.
+
+Verification: `git diff --check` passes. Browser verification was intentionally skipped at the user's request.
+
+## 2026-11-16 — Catalog add-product card
+
+- Added a dotted-outline Add Product card at the end of the populated product catalog grid.
+- Used a box-plus icon and connected the card to the existing add-product editor.
+- Kept the card within the catalog's existing responsive 280px card grid for desktop, tablet, and mobile layouts.
+
+Verification: Local PHP 8.2 syntax checks pass for `bakery-ordering.php` and `templates/catalog.php`; `git diff --check` passes. Browser and screenshot verification were intentionally skipped at the user's request.
+
+## 2026-11-16 — Product quantity included
+
+- Added an optional Quantity included field to the product editor for recording the number of individual pieces in one selling unit, such as 20 pumpkin bars in one pan.
+- Stored the value separately from Order increment so package contents and customer ordering multiples remain distinct.
+- Arranged the product ordering fields in a responsive two-column layout that collapses to one column on narrow screens.
+
+Verification: Local PHP 8.2 syntax checks pass for `bakery-ordering.php` and `templates/catalog.php`; `git diff --check` passes. Browser and screenshot verification were intentionally skipped at the user's request.
+
+## 2026-11-16 — Schedule chip hover colors
+
+- Reversed the catalog schedule chip colors on mouseover to a green background with white text and calendar icon.
+
+Verification: `git diff --check` passes. Browser verification was intentionally skipped at the user's request.
+
+## 2026-11-16 — Dynamic product quantity wording
+
+- Made the catalog order rule respond to the product's order increment and quantity included.
+- Products ordered in multiples greater than one retain the ordered-in-multiples message.
+- Products with an increment of one and a quantity included now identify their package contents, such as “Sold by pan. Pan includes 20 pieces.”
+- Updated the live product preview to use the same wording while values are edited.
+
+Verification: Local PHP 8.2 syntax checks pass for `bakery-ordering.php` and `templates/catalog.php`; `node --check assets/js/catalog.js` and `git diff --check` pass. Browser and screenshot verification were intentionally skipped at the user's request.
+
+## 2026-11-16 — Card category assignment fix
+
+- Added the missing handler for the product card's category assignment action.
+- Creating a category from a card now creates or reuses the matching category, applies it to the selected product, and returns to the product catalog.
+- Selecting an existing category from the same popup uses the same validated assignment path.
+- The action retains the existing capability and nonce protections and validates both the product and taxonomy term.
+
+Verification: Local PHP 8.2 syntax check passes for `bakery-ordering.php`; `git diff --check` passes. Browser and screenshot verification were intentionally skipped at the user's request.
+
+## 2026-11-16 — Product card bottom alignment
+
+- Anchored each catalog card's order rule, category, and pricing section to the bottom of the card body.
+- Product titles can now wrap to a second line without pushing the bottom section out of alignment with neighboring cards.
+- Limited the layout change to cards in the product catalog grid so the product editor's live preview is unaffected.
+
+Verification: `git diff --check` passes. Browser and screenshot verification were intentionally skipped at the user's request.
+
+## 2026-11-16 — Separate packaged-by unit
+
+- Added a Packaged by selector separate from Sold by, allowing products such as danishes to be sold individually while packaged in a pan.
+- Persisted the package unit independently and used it with Quantity included in the catalog card and live preview wording.
+
+Verification: Local PHP 8.2 syntax checks pass for `bakery-ordering.php` and `templates/catalog.php`; `node --check assets/js/catalog.js` and `git diff --check` pass. Browser and screenshot verification were intentionally skipped at the user's request.
+
+## 2026-11-16 — Packaged-by field sizing
+
+- Styled Packaged by as a full-size select matching Sold by.
+- Kept it in the product ordering row and made that row responsive from three columns to two and then one on narrower screens.
+
+Verification: `git diff --check` passes. Browser and screenshot verification were intentionally skipped at the user's request.
+
+## 2026-11-16 — Packaged product card wording
+
+- Updated packaged product card and live-preview wording to say “Packaged in [unit] of [quantity].”
+- Products without a Packaged by value retain the existing “[unit] includes [quantity] pieces” wording.
+
+Verification: Local PHP 8.2 syntax check passes for `bakery-ordering.php`; `node --check assets/js/catalog.js` and `git diff --check` pass. Browser and screenshot verification were intentionally skipped at the user's request.
+
+## 2026-11-16 — Switch product categories from cards
+
+- Added an existing-category selector to the category edit popover on product cards.
+- Switching a category now replaces the product's current category while preserving the existing rename and remove actions.
+- The selector receives focus when the popover opens for a faster card-view workflow.
+
+Verification: Local PHP 8.2 syntax checks pass for `bakery-ordering.php` and `templates/catalog.php`; `node --check assets/js/catalog.js` and `git diff --check` pass. Browser and screenshot verification were intentionally skipped at the user's request.
+
+## 2026-11-17 — Product category filter
+
+- Added a labeled category dropdown above the product grid, populated from existing catalog categories with All categories as the default.
+- Filters cards immediately, supports products assigned to multiple categories, and shows an accessible result count and an empty-result message. Uncategorized products remain visible under All categories.
+- Added responsive styling and an explicit hidden-card rule; the Add Product card stays available while filtering. Preserved existing uncommitted work.
+
+Verification: Local PHP 8.2 syntax check passes for `templates/catalog.php`; `node --check assets/js/catalog.js` and `git diff --check` pass. An isolated JavaScript check of the actual filtering block passes for all categories, single and multiple category membership, empty results, and resetting the selection. WordPress browser/runtime verification was not performed.
+
+Next step: Review the dropdown in Local and choose the next filter/icon controls.
+
+## 2026-11-17 — Taller category filter dropdown
+
+- Increased the category dropdown to a minimum height of 48px with more vertical padding for a roomier app-style control on desktop and mobile.
+
+Verification: `git diff --check` passes. Browser verification in Local was not performed.
+
+Next step: Review the control height in Local.
+
+## 2026-11-17 — White category dropdown
+
+- Removed native select appearance from the category filter so its white background renders consistently, and added a theme-colored dropdown chevron.
+
+Verification: `git diff --check` passes. Browser verification in Local was not performed.
+
+Next step: Review the dropdown appearance in Local.
+
+## 2026-11-17 — White expanded category menu in Safari
+
+- Confirmed in Local that Safari's native expanded select menu remained gray despite the white closed control.
+- Replaced the native popup with a plugin-styled white listbox and matching trigger, preserving the category filtering behavior.
+- Added keyboard navigation with arrow keys, Home/End, Enter/Space, Escape, and dismissal on outside click or focus leaving the picker.
+
+Verification: `node --check assets/js/catalog.js` and `git diff --check` pass. Opened the updated category dropdown in Safari on Local and visually confirmed the expanded menu has a white background.
+
+Next step: Review further product filter controls.
+
+## 2026-11-17 — Category dropdown height adjustment
+
+- Reduced the styled category dropdown trigger minimum height from 48px to 43px and its total vertical padding by 5px.
+
+Verification: `git diff --check` passes. Browser verification was not performed for this spacing adjustment.
+
+Next step: Review the adjusted height in Local.
+## 2026-11-17 — Dynamic product search
+
+- Added a product-name search field on the same filter row as the category dropdown.
+- Search filters cards as the user types and combines with the selected category; result counts and the empty state update accordingly.
+
+Verification: `node --check assets/js/catalog.js` and `git diff --check` pass. WordPress browser verification was not performed.
+
+Next step: Review the combined category and search filters in Local.
+
+## 2026-11-17 — Right-aligned product search
+
+- Right-aligned the search control beside the category dropdown.
+- Removed the placeholder text and added an inline search icon inside the white input.
+
+Verification: `git diff --check` passes. Browser verification was not performed for this styling adjustment.
+
+Next step: Review the filter row in Local.
+
+## 2026-11-17 — Fluid product card grid
+
+- Changed the product grid to use fluid columns that stretch cards across the full catalog width.
+- Cards now fill available space to the right edge of the container and collapse to a single full-width column on mobile.
+
+Verification: `git diff --check` passes. Browser verification was not performed for this layout adjustment.
+
+Next step: Review the responsive card widths in Local.
+
+## 2026-11-17 — Consistent filtered card widths
+
+- Kept empty grid tracks when category or search filters reduce the visible products, preventing one or two results from expanding to half or all of the container.
+- Retained the single-column mobile layout.
+
+Verification: `git diff --check` passes. Browser verification was not performed for this layout adjustment.
+
+Next step: Review filtered card widths in Local.
+
+## 2026-11-17 — A–Z product sort control
+
+- Added a round A–Z sort button immediately to the left of the product search field.
+- Clicking it orders product cards alphabetically by name while keeping the Add Product card at the end.
+
+Verification: `node --check assets/js/catalog.js` and `git diff --check` pass. Browser verification was not performed.
+
+Next step: Review the sort control in Local.
+
+## 2026-11-17 — Adjacent sort and search controls
+
+- Grouped the A–Z button and search field so the sort button remains directly to the left of the search bar.
+
+Verification: `git diff --check` passes. Browser verification was not performed.
+
+## 2026-11-17 — Filter icon weight and scale
+
+- Increased the recent clock icon slightly.
+- Replaced the A–Z text glyph with a heavier paired-arrow SVG so both sort controls share a consistent visual weight.
+
+Verification: `git diff --check` passes. Browser verification was not performed.
+
+## 2026-11-17 — Refined recent icon
+
+- Replaced the rough CSS clock construction with a clean inline SVG clock for sharper, consistent rendering.
+
+Verification: `git diff --check` passes. Browser verification was not performed.
+
+## 2026-11-17 — Reference-matched recent icon
+
+- Replaced the text glyph in the recent-sort button with a compact CSS clock icon to match the supplied reference image.
+
+Verification: `git diff --check` passes. Browser verification was not performed.
+
+## 2026-11-17 — Centered recent sort icon
+
+- Centered the enlarged recent-sort glyph within the circular button using a full-size flex wrapper.
+
+Verification: `git diff --check` passes. Browser verification was not performed.
+
+## 2026-11-17 — Recent sort and clear filters
+
+- Added a recently added sort control beside the existing A–Z option, using each product’s creation date.
+- Added a Clear filters action to reset category, search text, and sort state in one click.
+
+Verification: `node --check assets/js/catalog.js`, PHP syntax check, and `git diff --check` pass. Browser verification was not performed.
+
+Next step: Review the expanded filter controls in Local.
+
+## 2026-11-17 — Enlarged recent sort icon
+
+- Increased the clock-style icon inside the recently added sort button for better visibility.
+
+Verification: `git diff --check` passes. Browser verification was not performed.
+
+## 2026-11-17 — Enlarged sort glyph
+
+- Increased the icon inside the 30px sort button while leaving the circle size unchanged.
+
+Verification: `git diff --check` passes. Browser verification was not performed.
+
+## 2026-11-17 — Smaller sort button
+
+- Reduced the entire circular sort button from 36px to 30px and adjusted its vertical offset to stay centered with the search input.
+
+Verification: `git diff --check` passes. Browser verification was not performed.
+
+## 2026-11-17 — Sort glyph visual scaling
+
+- Added an explicit scale transform to the sort glyph so its smaller size is visible across fallback fonts.
+
+Verification: `git diff --check` passes. Browser verification was not performed.
+
+Next step: Review the filter controls in Local.
+
+## 2026-11-17 — Compact sort icon
+
+- Replaced the A–Z text on the sort control with a compact vertical sort icon.
+- Reduced the circular button to 36px and aligned it vertically with the search input.
+
+Verification: `git diff --check` passes. Browser verification was not performed.
+
+Next step: Review the compact sort control in Local.
+
+## 2026-11-17 — Sort icon refinement
+
+- Replaced the previous sort glyph with a clearer paired up/down arrow icon.
+
+Verification: `git diff --check` passes. Browser verification was not performed.
+
+Next step: Review the updated icon in Local.
+
+## 2026-11-17 — Smaller sort glyph
+
+- Reduced the sort glyph size to 18px while preserving the 36px circular button and its alignment.
+
+Verification: `git diff --check` passes. Browser verification was not performed.
+
+Next step: Review the icon scale in Local.
+
+## 2026-11-17 — Further reduced sort glyph
+
+- Reduced the sort glyph to 15px.
+
+Verification: `git diff --check` passes. Browser verification was not performed.
+
+## 2026-11-17 — Product count placement
+
+- Moved the dynamic product count beneath the category dropdown on the left side of the filter row.
+- Kept the search field aligned to the right on wider layouts and stacked responsively on smaller screens.
+
+Verification: `git diff --check` passes. Browser verification was not performed for this layout adjustment.
+
+Next step: Review the filter row in Local.
+## 2026-11-17 — QBO product CSV import
+
+- Added an administrator-only QBO CSV import form to the product catalog.
+- Imports the QBO product/service export into plugin products, using Sales Description as the product name, Product/Service Name as the fallback name, SKU when supplied, Price as the base price, and Category as the plugin category.
+- Existing products with a matching SKU are updated instead of duplicated. Invalid files and malformed headers receive an error notice; the result reports imported and skipped rows.
+
+Verification: Local PHP 8.2 syntax checks pass for bakery-ordering.php and templates/catalog.php; git diff --check passes. The supplied CSV header was inspected against the importer mapping. The import was not executed in WordPress Local.
+
+Next step: Run the import in Local and review the created products before adding any field-specific enhancements.
+
+## 2026-11-17 — Wholesale Customer Management
+
+- Specified the dedicated application page and the approval, pricing, tax, audit, WooCommerce, and standing-order workflows in [Customer Management](CUSTOMER-MANAGEMENT.md). Both requested RTF references were unavailable.
+- Added the application shortcode, administrator Customers directory and profiles, wholesale role and access check, pricing-group and tax designations, and change history. Updated the Mac Studio setup instructions.
+- Verified syntax with Local PHP 8.2. A rollback-only WP-CLI smoke test against Local WordPress passed for application creation and duplicate handling, pending access, authorization, approval, pricing-group and tax saves, stale saves, directory filters, and suspension. Browser verification and email delivery were outside the smoke test.
+
+Next step: Publish the application shortcode on its dedicated page in Local and verify the browser and Mailpit flow. Resolve the pricing and tax decisions before integrating WooCommerce checkout.
+
+## 2026-11-17 — Manager-added wholesale customers
+
+- Added **Add Customer** to the Customers directory. Authorized administrators can immediately approve a customer using a business name and email. New WordPress accounts receive the setup email. Existing accounts retain their roles, and accounts with a wholesale profile open for review.
+- The new profile records the manager in history and opens for pricing and tax changes. Updated the customer specification, README, and Mac Studio handoff.
+- PHP 8.2 syntax checks, `git diff --check`, and rollback-only WordPress smoke tests in Local passed for both application and direct-add flows. Direct-add checks covered screen rendering, administrator authorization, nonce enforcement, setup email invocation, existing account linkage, and repeated submissions. Browser interaction and email delivery were outside the smoke test.
+
+Next step: Review the add form in the Local browser and verify setup email delivery in Mailpit.
+
+## 2026-11-17 — Customer add form fatal error
+
+- Replaced the admin-only `submit_button()` call in the front-end Add Customer form with a dashboard-native submit button.
+- Confirmed the Add Customer Dashboard form renders under a Local administrator without the fatal error. PHP syntax and diff checks pass.
+
+## 2026-11-17 — Customer profile fatal error
+
+- Replaced the remaining admin-only `submit_button()` call in the customer profile with the Dashboard-native save control.
+- Confirmed the added customer profile renders against Local WordPress with its customer ID and save form. PHP syntax and diff checks pass.
+
+## 2026-11-17 — Customer card view
+
+- Replaced the customer directory table with responsive customer cards showing business, email, status, initials, and a profile link.
+- Added a styled empty state for searches with no matches.
+
+## 2026-11-17 — Broad customer search
+
+- Replaced the narrow name/email filter with a customer search field that matches WordPress login, email, display name, nicename, and any stored user metadata. This covers business, contact, phone, and future WooCommerce billing fields without adding duplicate customer records.
+
+## 2026-11-17 — Customer search control
+
+- Enlarged the customer search field and matched the catalog search styling with an embedded magnifying-glass icon, placeholder guidance, and responsive sizing.
+
+## 2026-11-17 — Live customer search
+
+- Added instant card filtering as the customer types, matching business, contact, email, display name, and other indexed customer text on the current result page.
+- The existing form submission still performs the broad server-side search across all WordPress user metadata for records outside the current page.
+
+## 2026-11-17 — Customer search asset loading
+
+- Fixed the Customers route so it loads the shared catalog JavaScript before rendering. This enables the live card filtering behavior on the Dashboard route.
+- PHP and JavaScript syntax checks plus diff checks pass.
+
+## 2026-11-17 — Inline live customer filter
+
+- Added a self-contained input listener to the rendered Customers view so cards filter on every keystroke, independent of external asset timing.
+- PHP syntax and diff checks pass.
+
+## 2026-11-17 — Customer card hidden state
+
+- Fixed card CSS so live search can hide nonmatching cards instead of the cards remaining visible beneath the empty-state message.
+
+## 2026-11-17 — Customer card contact details
+
+- Reworked customer card details into a clean contact block beneath the business name, with muted person, phone, and email icons.
+- Replaced the outlined contact icons with solid gray person, phone, and email silhouettes.
+- Added an Add Customer card to the directory grid using the same dashed-card styling as the catalog’s Add Product card.
+- Replaced the customer card’s View customer text/arrow footer with an Order History shortcut chip on the left and a standard magnifying-glass profile link on the right.
+- Tightened customer-card footer spacing and linked the Order History chip directly to the customer profile’s order-history section.
+- Added a three-second hover preview to each customer card’s Order History chip. The interactive latest-order card remains open while hovered or focused and links to a plugin-styled Order details Coming soon screen.
+- Reduced the latest-order preview delay to two seconds and added a 350ms hover-intent grace period so the pointer can cross into the popup without dismissing it.
+- Shortened the latest-order hover delay again to 1.5 seconds while retaining the popup-entry grace period.
+- Assigned each customer’s placeholder order a stable, distinct order number derived from the WordPress user ID so sample orders do not collide during future order-number search work.
+
+## 2026-11-17 — Customer history tabs and sample order
+
+- Split the customer profile history area into Profile activity and Order history tabs so account changes are not confused with purchases.
+- Added one clearly labeled sample order card to every customer for layout review. Real order queries and order detail access remain planned and are not implemented.
+- Made Order history the first and default customer-history tab; Profile activity is available as the secondary tab.
+- Changed the order-card chip to display the order type. One-time, recurring, and standing-order chips have distinct color treatments ready for future real order data.
+- Added disabled flag and refund action icons to the lower-left of the sample order card, using the product-card hover-tool style. The View order button remains on the lower right; these actions are visual placeholders only.
+- Made the order actions permanently visible. The flag uses the standard WordPress icon in white on red; the refund action uses WooCommerce’s native refunded-order icon in white on gray.
+
+## 2026-11-17 — Duplicate empty-state message
+
+- Updated the shared live-search script to reuse the Customers view's existing empty-state element, preventing duplicate “No customers match that search” messages.
+
+## 2026-11-17 — Customer search empty-state spacing
+
+- Increased bottom padding on the live-search empty state so the message has balanced space before its lower dotted boundary.
+
+## 2026-11-17 — Empty-state visual balance
+
+- Set a minimum height and centered layout for the live-search empty state so the message has equal breathing room above and below the text.
+
+## 2026-11-17 — Empty-state visibility
+
+- Added an explicit hidden-state rule for the live-search message so it only appears when no customer cards match.
+
+## 2026-11-17 — Empty-state optical centering
+
+- Switched the live-search empty state to explicit flex centering with a controlled line height so the message sits evenly within its box.
+
+## 2026-11-17 — Empty-state inline centering
+
+- Applied the empty-state dimensions and flex alignment directly when the live message is created, ensuring the text remains centered even when cached stylesheet rules are present.
+
+## 2026-11-17 — Rendered customer empty state
+
+- Added the live-search message to the server-rendered customer markup as a hidden element. The input listener now toggles a stable element instead of depending on creating it at runtime.
+
+## 2026-11-17 — Customer profile redesign
+
+- Rebuilt individual customer pages with a profile summary, grouped account details, a three-column wholesale settings row, a right-aligned save action, and card-style audit history.
+- Verified the redesigned profile visually in Local Safari. PHP syntax and diff checks pass.
+
+## 2026-11-17 — Customer phone number
+
+- Added an optional phone number to wholesale applications, manager-created customers, profile editing, customer cards, search text, and audit history.
+- Phone entry formats live as `(999) 999-9999`. Server-side normalization accepts ten digits or eleven digits beginning with `1`, removes that country code, and stores the normalized U.S. format.
+- PHP and JavaScript syntax checks, diff checks, and Local formatter checks pass.
+
+## 2026-11-17 — Customer display names and usernames
+
+- New WordPress/WooCommerce users now use the business name as their display name, falling back to the contact name when business name is blank.
+- Business name is optional throughout customer creation and profile editing. Customer cards and profiles use the same fallback.
+- Replaced UUID usernames with readable, unique usernames derived from the business or contact name. WordPress includes this fixed username in its standard setup email, where the customer chooses a password.
+
+## 2026-11-17 — Tax-exempt form uploads
+
+- Added PDF, JPG, and PNG tax-exempt form uploads to the customer profile’s Wholesale settings area.
+- Files use the WordPress Media system, remain linked to the WordPress customer ID, can be replaced, and appear in profile history.
+- Uploads require customer-management and media-upload capabilities and reuse the existing customer nonce.
+- Fixed the upload interaction so selecting a file immediately submits the customer profile and displays an “Uploading…” state; the control no longer waits silently for the separate Save customer button.
+- Added a compact red delete control beside the current filename. Deletion requires confirmation, permanently removes the Media Library attachment, and is recorded in customer history.
+- The tax-exempt form controls now appear only when the customer’s Tax status is Exempt and update immediately when that selection changes.
+- Fixed a front-end fatal error caused by calling the admin-only `hidden()` helper; the profile template now renders the native `hidden` attribute directly.
+
+Launch blocker: move tax-exemption certificates to private storage with protected downloads before sensitive documents or production launch. The current Media Library upload is approved only for non-sensitive testing.
+
+## 2026-11-17 — Customer contact name
+
+- Added required contact name capture to wholesale applications and manager-created customers.
+- Added editable business and contact fields to customer profiles, displayed contact names on cards, and included these changes in profile history.
+- PHP syntax and diff checks pass. Existing profiles without a contact name fall back to the linked WordPress display name until the profile is edited.
+
+## 2026-11-17 — Customer workspace styling
+
+- Restyled the Dashboard Customers area to use the catalog workspace visual language, including the bakery panel, green actions, rounded filters, customer table, profile form, responsive layout, and shared Dashboard navigation.
+- Removed the separate admin customer workspace route from the visible plugin menu. Customer management remains available within the plugin Dashboard.
+- PHP syntax checks and `git diff --check` pass. Live visual verification requires the Local site to be running.
+
+## 2026-11-17 — Customer action placement
+
+- Moved **Add Customer** into the customer panel header, aligned to the right beside the directory title. Added a stacked mobile layout.
+- PHP syntax and diff checks pass.
+
+## 2026-11-17 — Customers inside the plugin Dashboard
+
+- Moved the customer workspace into the existing front-end plugin Dashboard with a Customers navigation item, directory, profiles, and Add Customer flow.
+- Customer actions retain nonce and capability checks. Successful saves and direct additions return to the Dashboard customer route. The WordPress admin page is no longer a separate customer workspace.
+- PHP syntax checks and `git diff --check` pass. Browser verification remains pending.
+## 2026-11-17 — Active and inactive catalog products
+
+- Added a **Make Inactive** action below Save Dates in each dated product card’s schedule popover, with **Make Active** available for restoring inactive products.
+- Active products remain at the top of the catalog; inactive products appear below a labeled divider and use a subdued card treatment.
+- Category filtering, dynamic product search, and both sort modes operate across both sections while preserving the active/inactive split and hiding the divider when no inactive results match.
+- Editing an inactive product preserves its inactive status. The catalog subtitle now reports active and inactive totals.
+- Product status changes retain the existing manager capability and nonce protections.
+
+## 2026-11-17 — Inactive product card label
+
+- Replaced the persistent end-date label on inactive product cards with an **INACTIVE** pill.
+- The pill retains the schedule popup, date editing, and **Make Active** action, including when an inactive product has no end date.
+
+## 2026-11-17 — Seasonal product status automation
+
+- Products with a future start date automatically remain inactive until that date; products automatically move inactive after their end date passes.
+- Schedule-driven inactive products return to Active when their start date arrives, while manually inactive products without a future start date remain inactive.
+- **Make Active** now checks the entered end date in the browser and on the server. An expired date blocks activation and instructs the manager to update the dates first.

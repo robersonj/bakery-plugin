@@ -31,10 +31,14 @@ Check Git status and confirm the latest local commits have been pushed before re
 5. Open the `bakery-ordering` folder in Codex and read AGENTS.md, PROJECT.md, and DEVELOPMENT-LOG.md.
 6. Start the Local site. Activate **Bakery Ordering** in WordPress Plugins, then open **Bakery Ordering → Open Product Catalog**. Sign in as an administrator. Products and groups are managed inside the dashboard preview route.
 
+7. Create the **Apply for Wholesale Account** page and add `[bakery_ordering_wholesale_application]`. Review submissions inside the plugin Dashboard under **Customers**. Use **Add Customer** to set up an approved customer directly. In Local, check account setup mail in Mailpit.
+
 ## What Git does not transfer
 
 This repository does not include WordPress core, the Local application configuration, the site database, uploads, themes, or other plugins. Use Local's site export/import workflow if the entire site is needed. Keep site exports and credentials outside this repository.
 
 ## Resume point
 
-Review the dashboard catalog workspace. Product catalog records and custom pricing groups are plugin-owned for now; WooCommerce syncing and customer-to-group assignment are not implemented. No dependencies are needed.
+Review the dashboard catalog workspace. Product catalog records and custom pricing groups are plugin-owned for now; Managers can assign wholesale customers to groups. WooCommerce syncing and live price and tax application are planned in the [Customer Management specification](CUSTOMER-MANAGEMENT.md). No dependencies are needed.
+
+Before launch, replace public Media Library storage for tax-exemption certificates with private storage and protected, capability-checked downloads. The current upload is for non-sensitive test files only.

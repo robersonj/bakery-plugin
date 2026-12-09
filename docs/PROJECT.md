@@ -12,15 +12,20 @@
 
 ## Current state
 
-The plugin includes an administrator-only dashboard preview and an in-dashboard catalog workspace for bakery products, photos, base prices, selling units, custom customer pricing groups, and availability settings. Each product can have multiple available weekdays; bakery-wide settings can close multiple weekdays, recurring holidays, or specific calendar dates across all products. Holiday rules include fixed dates and moving dates such as Thanksgiving, and the manager can choose which holidays recur annually. New and legacy products default to all weekdays selected. Product cards show their weekday selection. Catalog records are currently plugin-owned; WooCommerce is not active on Local and sync is not implemented. Customer assignment to price groups and ordering remain future work. Each product has a reusable selling unit (such as each, dozen, pan, or a manager-added unit) and an order increment; prices are per selected unit. Dashboard delivery dates are sample content and are not calculated. There are no dependencies or build tooling.
+The plugin includes an administrator-only dashboard preview and an in-dashboard catalog workspace for bakery products, photos, base prices, selling units, custom customer pricing groups, and availability settings. Products can be made inactive from their date popover and restored later; inactive products remain searchable and appear in a separate catalog section below active products. Seasonal product status follows its schedule when the catalog is loaded: a future start date keeps it inactive until that date, and a passed end date moves it back to inactive. An expired product cannot be manually reactivated until its end date is updated. Each product can have multiple available weekdays; bakery-wide settings can close multiple weekdays, recurring holidays, or specific calendar dates across all products. Holiday rules include fixed dates and moving dates such as Thanksgiving, and the manager can choose which holidays recur annually. New and legacy products default to all weekdays selected. Product cards show their weekday selection. Catalog records are currently plugin-owned; WooCommerce order sync is not implemented. Wholesale application, approval, pricing group assignment, tax designation, and profile history are implemented. Customer profiles distinguish profile activity from order history with tabs. The displayed order card and customer-card latest-order preview are placeholder content only; the order-detail destination is a Coming soon screen. Real customer order queries and order detail access are not implemented. Customer ordering remains future work. Each product has a reusable selling unit (such as each, dozen, pan, or a manager-added unit) and an order increment; prices are per selected unit. Dashboard delivery dates are sample content and are not calculated. There are no dependencies or build tooling.
 
 Visual limitation: the wordmark uses system script fonts rather than an approved brand font. The pastry artwork is generated rather than extracted from the reference.
+
+## Launch blockers
+
+- Move customer tax-exemption certificates out of the public WordPress Media Library before uploading sensitive production documents. Use private storage outside the public web root or private object storage, and serve files only through an authenticated, capability-checked download endpoint with audit logging. Until this is complete, use the current upload field only for non-sensitive test files.
+
+See the [Customer Management specification](CUSTOMER-MANAGEMENT.md) for the implemented workflow and decisions pending for application requirements, staffing, pricing, tax, and standing orders.
 
 ## Decisions to confirm before feature development
 
 - First version's customer workflow and staff workflow.
 - How to map the plugin-owned product catalog and price groups to WooCommerce products and customer pricing once WooCommerce is active.
-- How customer accounts will be assigned to custom pricing groups.
 - Product choices, variations, quantities, and customization requirements.
 - Whether the availability rules apply to delivery only, pickup only, or both; scheduling, lead times, and order cutoffs.
 - Whether holidays that fall on a weekend should also close an observed weekday. The current holiday selector uses the holiday’s actual calendar date.
