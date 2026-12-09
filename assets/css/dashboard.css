@@ -12,3 +12,5 @@
 .bo-nav-item.is-active:hover{background:#437865}
 .bo-help{border-color:#5a8276;background:#ffffff0c}
 .bo-help button{border-color:#668b80;background:#ffffff12}
+
+.bo-view-switch{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:22px 12px 0;padding:5px;border:1px solid #527568;border-radius:12px;background:#ffffff0c}.bo-view-switch>span{grid-column:1/-1;padding:2px 8px;color:#e5eee8;font-size:12px;font-weight:600}.bo-view-switch a{display:flex;align-items:center;justify-content:center;min-height:34px;padding:7px 10px;border-radius:8px;color:#fff;text-align:center;text-decoration:none;font-size:13px;font-weight:600}.bo-view-switch a:hover,.bo-view-switch a.is-active{background:#38695b}

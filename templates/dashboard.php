@@ -3,19 +3,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 $bakery_ordering_pastry = plugins_url( 'assets/images/croissants.png', dirname( __FILE__ ) );
-$bo_view = isset( $_GET['view'] ) ? sanitize_key( wp_unslash( $_GET['view'] ) ) : 'dashboard';
-$bo_nav_view = 'order' === $bo_view ? 'customers' : $bo_view;
+$bo_view = $view;
+$bo_admin = $admin;
+$bo_customer_mode = $customer_mode;
 ?>
-<div class="bo-dashboard">
-	<aside class="bo-sidebar">
-		<a class="bo-brand" href="<?php echo esc_url( add_query_arg( 'bakery_dashboard', '1', home_url( '/' ) ) ); ?>" aria-label="Hos Bakery dashboard"><span class="bo-wheat" aria-hidden="true">❧</span><span class="bo-wordmark">Hos Bakery</span><span class="bo-tagline">WHOLESALE ORDERING</span></a>
-		<nav class="bo-nav" aria-label="Bakery navigation">
-		<?php foreach ( array( 'Dashboard' => 'home', 'My Orders' => 'calendar', 'Standing Orders' => 'layers', 'Products' => 'box', 'Customers' => 'users', 'Order History' => 'history', 'Account' => 'user' ) as $label => $icon ) : ?>
-			<?php if ( in_array( $label, array( 'Products', 'Customers' ), true ) ) : ?><a class="bo-nav-item<?php echo strtolower( $label ) === $bo_nav_view ? ' is-active' : ''; ?>" href="<?php echo esc_url( add_query_arg( array( 'bakery_dashboard' => '1', 'view' => strtolower( $label ) ), home_url( '/' ) ) ); ?>" <?php echo strtolower( $label ) === $bo_nav_view ? 'aria-current="page"' : ''; ?>><?php echo bakery_ordering_icon( $icon ); ?><span><?php echo esc_html( $label ); ?></span></a><?php else : ?><button type="button" class="bo-nav-item<?php echo 'Dashboard' === $label && 'dashboard' === $bo_view ? ' is-active' : ''; ?>" <?php echo 'Dashboard' === $label && 'dashboard' === $bo_view ? 'aria-current="page"' : 'data-bo-preview'; ?>><?php echo bakery_ordering_icon( $icon ); ?><span><?php echo esc_html( $label ); ?></span></button><?php endif; ?>
-		<?php endforeach; ?>
-		</nav>
-		<div class="bo-help"><?php echo bakery_ordering_icon( 'help' ); ?><h2>Need Help?</h2><p>Contact our bakery team.</p><button type="button" data-bo-preview><?php echo bakery_ordering_icon( 'mail' ); ?> Send a Message</button></div>
-	</aside>
+<div class="bo-dashboard<?php echo $bo_customer_mode ? ' bo-customer-view' : ''; ?>">
+	<?php require __DIR__ . '/sidebar.php'; ?>
 	<main class="bo-main">
 	<?php if ( 'customers' === $bo_view ) : ?>
 		<header class="bo-header"><div class="bo-greeting"><p>Wholesale accounts</p><h1>Customers</h1><p class="bo-intro">Manage customer access, pricing groups, and tax status.</p></div></header>
@@ -61,7 +54,7 @@ $bo_nav_view = 'order' === $bo_view ? 'customers' : $bo_view;
 			<section class="bo-card bo-quick" aria-labelledby="bo-quick-title"><div class="bo-card-heading"><h2 id="bo-quick-title"><?php echo bakery_ordering_icon( 'bolt' ); ?>Quick Actions</h2></div><div class="bo-actions"><?php foreach ( array( 'Add a One-Time Order' => 'cart', 'Pause Deliveries' => 'pause', 'View Order History' => 'history' ) as $label => $icon ) : ?><button type="button" data-bo-preview><?php echo bakery_ordering_icon( $icon ); ?><span><?php echo esc_html( $label ); ?></span><?php echo bakery_ordering_icon( 'chevron' ); ?></button><?php endforeach; ?></div></section>
 		</div>
 		<p class="bo-preview-note">Design preview · Sample account, dates, and orders</p>
-		<div class="bo-toast" role="status" aria-live="polite" hidden>This is a design preview. This feature will be added in the next phase.</div>
 	<?php endif; ?>
 	</main>
+	<?php require __DIR__ . '/cart.php'; ?>
 </div>

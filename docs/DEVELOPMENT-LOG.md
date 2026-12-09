@@ -1084,3 +1084,14 @@ Launch blocker: move tax-exemption certificates to private storage with protecte
 - Products with a future start date automatically remain inactive until that date; products automatically move inactive after their end date passes.
 - Schedule-driven inactive products return to Active when their start date arrives, while manually inactive products without a future start date remain inactive.
 - **Make Active** now checks the entered end date in the browser and on the server. An expired date blocks activation and instructs the manager to update the dates first.
+
+## 2026-12-09 — Shared customer sidebar
+
+- Dashboard and Product Catalog now render the same sidebar, preserving the brand, menu order, and View As control. Only the active menu item changes during navigation.
+- Scoped customer card link styles so loading the catalog stylesheet no longer changes the app shell font, alignment, or logo sizes.
+- PHP syntax checks passed for the workspace and Local plugin source. The Local files were updated in place. Visual comparison in the browser remains pending.
+
+## 2026-12-09 — Customer catalog and cart draft
+
+- Show active products of either type with customer cards and a shared cart drawer.
+- Cart and standing order drafts persist in the same browser for the current account. Checkout, standing order scheduling, and account-based product filtering are pending.

@@ -470,6 +470,33 @@
         row.hidden = true;
         updatePreview();
       }
+      const addPackagingButton = event.target.closest('[data-bo-add-packaging]');
+      if (addPackagingButton) {
+        const row = app.querySelector('[data-bo-new-packaging-row]');
+        if (row) {
+          row.hidden = false;
+          row.querySelector('[data-bo-new-packaging]')?.focus();
+        }
+      }
+      const confirmPackagingButton = event.target.closest('[data-bo-confirm-packaging]');
+      if (confirmPackagingButton) {
+        const row = confirmPackagingButton.closest('[data-bo-new-packaging-row]');
+        const input = row?.querySelector('[data-bo-new-packaging]');
+        const select = app.querySelector('[data-bo-packaging-select]');
+        const name = input ? input.value.trim().slice(0, 40) : '';
+        if (!name || !select) {
+          input?.focus();
+          return;
+        }
+        let option = Array.from(select.options).find((item) => item.value.toLowerCase() === name.toLowerCase());
+        if (!option) {
+          option = new Option(name, name);
+          select.add(option);
+        }
+        select.value = option.value;
+        input.value = '';
+        row.hidden = true;
+      }
       const removeImageButton = event.target.closest('[data-bo-remove-image]');
       if (removeImageButton) {
         if (removeImageButton.disabled) return;
