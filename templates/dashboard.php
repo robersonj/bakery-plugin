@@ -40,16 +40,20 @@ $bo_customer_mode = $customer_mode;
 				<div class="bo-buttons"><button type="button" class="bo-button bo-primary" data-bo-preview><?php echo bakery_ordering_icon( 'edit' ); ?>Edit This Order</button><button type="button" class="bo-button" data-bo-preview><?php echo bakery_ordering_icon( 'calendar' ); ?>Skip This Delivery</button></div>
 			</section>
 			<section class="bo-card bo-standing" aria-labelledby="bo-standing-title">
-				<div class="bo-card-heading"><h2 id="bo-standing-title"><?php echo bakery_ordering_icon( 'layers' ); ?>Your Standing Order</h2><span class="bo-badge bo-peach">Every Tuesday</span></div>
+				<div class="bo-card-heading"><h2 id="bo-standing-title"><?php echo bakery_ordering_icon( 'layers' ); ?>Your Standing Order</h2><?php if ( ! $bo_customer_mode ) : ?><span class="bo-badge bo-peach">Every Tuesday</span><?php endif; ?></div>
+				<?php if ( $bo_customer_mode ) : ?>
+					<p>Review recurring schedules and request changes to future deliveries.</p>
+					<a class="bo-button bo-full" href="<?php echo esc_url( bakery_ordering_standing_url( 'standing-orders' ) ); ?>">View Standing Orders</a>
+				<?php else : ?>
 				<ul class="bo-products">
 				<?php foreach ( array( array( 'Croissants', '24', 'croissant' ), array( 'Cinnamon Rolls', '12', 'roll' ), array( 'Sourdough Loaves', '8', 'bread' ) ) as $product ) : ?>
 					<li><span class="bo-product-art bo-art-<?php echo esc_attr( $product[2] ); ?>" aria-hidden="true"><img src="<?php echo esc_url( plugins_url( 'assets/images/' . array( 'croissant' => 'croissants.png', 'roll' => 'cinnamon-roll.png', 'bread' => 'sourdough.png' )[ $product[2] ], dirname( __FILE__ ) ) ); ?>" alt=""></span><span><?php echo esc_html( $product[0] ); ?></span><strong><?php echo esc_html( $product[1] ); ?></strong></li>
 				<?php endforeach; ?>
-				</ul><button type="button" class="bo-button bo-full" data-bo-preview><?php echo bakery_ordering_icon( 'edit' ); ?>Edit Standing Order</button>
+				</ul><button type="button" class="bo-button bo-full" data-bo-preview><?php echo bakery_ordering_icon( 'edit' ); ?>Edit Standing Order</button><?php endif; ?>
 			</section>
 		</div>
 		<div class="bo-bottom-grid">
-			<section class="bo-card bo-upcoming" aria-labelledby="bo-upcoming-title"><div class="bo-card-heading"><h2 id="bo-upcoming-title"><?php echo bakery_ordering_icon( 'calendar' ); ?>Upcoming Deliveries</h2><button class="bo-text-button" type="button" data-bo-preview>View Calendar <?php echo bakery_ordering_icon( 'arrow' ); ?></button></div>
+			<section class="bo-card bo-upcoming" aria-labelledby="bo-upcoming-title"><div class="bo-card-heading"><h2 id="bo-upcoming-title"><?php echo bakery_ordering_icon( 'calendar' ); ?>Upcoming Deliveries</h2><?php if ( $bo_customer_mode ) : ?><a class="bo-text-button" href="<?php echo esc_url( bakery_ordering_standing_url( 'delivery-calendar' ) ); ?>">View Calendar <?php echo bakery_ordering_icon( 'arrow' ); ?></a><?php else : ?><button class="bo-text-button" type="button" data-bo-preview>View Calendar <?php echo bakery_ordering_icon( 'arrow' ); ?></button><?php endif; ?></div>
 			<div class="bo-deliveries"><?php foreach ( array( 'Tue, Nov 11', 'Tue, Nov 18', 'Tue, Nov 25' ) as $index => $date ) : ?><button class="bo-delivery" type="button" data-bo-preview><?php echo bakery_ordering_icon( 'calendar' ); ?><strong><?php echo esc_html( $date ); ?></strong><?php if ( 0 === $index ) : ?><span class="bo-badge">Next Delivery</span><?php endif; ?><span class="bo-delivery-count">3 products <span>•</span> 44 items</span><?php echo bakery_ordering_icon( 'chevron' ); ?></button><?php endforeach; ?></div></section>
 			<section class="bo-card bo-quick" aria-labelledby="bo-quick-title"><div class="bo-card-heading"><h2 id="bo-quick-title"><?php echo bakery_ordering_icon( 'bolt' ); ?>Quick Actions</h2></div><div class="bo-actions"><?php foreach ( array( 'Add a One-Time Order' => 'cart', 'Pause Deliveries' => 'pause', 'View Order History' => 'history' ) as $label => $icon ) : ?><button type="button" data-bo-preview><?php echo bakery_ordering_icon( $icon ); ?><span><?php echo esc_html( $label ); ?></span><?php echo bakery_ordering_icon( 'chevron' ); ?></button><?php endforeach; ?></div></section>
 		</div>

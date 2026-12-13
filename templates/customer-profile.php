@@ -3,32 +3,58 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 $contact_name = $profile['contact'] ?? $user->display_name;
+$display_name_source = $profile['display_name_source'] ?? ( $profile['business'] === $user->display_name ? 'business' : 'contact' );
 $customer_name = bakery_ordering_customer_name( $profile['business'], $contact_name );
 $status_label = $statuses[ $profile['status'] ] ?? '';
+$login_status = bakery_ordering_customer_login_status( $user_id );
+$login_status_labels = array( 'ready' => __( 'Login ready', 'bakery-ordering' ), 'pending' => __( 'Setup pending', 'bakery-ordering' ), 'missing' => __( 'No login', 'bakery-ordering' ) );
+$login_status_tooltips = array( 'ready' => __( 'This customer has set their password from the setup email.', 'bakery-ordering' ), 'pending' => __( 'This customer has not set their password from the setup email yet.', 'bakery-ordering' ), 'missing' => __( 'The WordPress account linked to this profile could not be found.', 'bakery-ordering' ) );
 $initial = function_exists( 'mb_substr' ) ? mb_substr( $customer_name, 0, 1 ) : substr( $customer_name, 0, 1 );
-$sample_order_number = sprintf( 'HB-%04d', 1040 + (int) $user_id );
 ?>
 <div class="bo-customer-profile-header">
 	<span class="bo-customer-profile-avatar"><?php echo esc_html( strtoupper( $initial ) ); ?></span>
-	<div><h2><?php echo esc_html( $customer_name ); ?></h2><p><?php echo esc_html( $contact_name ); ?> <span aria-hidden="true">·</span> <?php echo esc_html( $user->user_email ); ?></p></div>
-	<span class="bo-customer-status"><?php echo esc_html( $status_label ); ?></span>
+	<div class="bo-customer-profile-identity"><div class="bo-customer-profile-title"><h2><?php echo esc_html( $customer_name ); ?></h2><span class="bo-customer-status"><?php echo esc_html( $status_label ); ?></span><span class="bo-customer-status bo-chip-login-<?php echo esc_attr( $login_status ); ?>" title="<?php echo esc_attr( $login_status_tooltips[ $login_status ] ); ?>"><?php echo esc_html( $login_status_labels[ $login_status ] ); ?></span></div><p><?php echo esc_html( $contact_name ); ?> <span aria-hidden="true">·</span> <?php echo esc_html( $user->user_email ); ?></p></div>
+	<div class="bo-customer-profile-header-actions">
+		<button type="submit" form="bo-customer-profile-form" class="bo-button bo-primary" aria-label="<?php esc_attr_e( 'Save', 'bakery-ordering' ); ?>"><?php echo bakery_ordering_icon( 'save' ); ?> <span><?php esc_html_e( 'Save', 'bakery-ordering' ); ?></span></button>
+		<button type="submit" form="bo-customer-delete-form" class="bo-button bo-button-danger" aria-label="<?php esc_attr_e( 'Delete', 'bakery-ordering' ); ?>"><?php echo bakery_ordering_icon( 'delete' ); ?> <span><?php esc_html_e( 'Delete', 'bakery-ordering' ); ?></span></button>
+	</div>
 </div>
 <?php if ( '1' === bakery_ordering_customer_input( $_GET, 'saved' ) ) : ?><div class="notice notice-success"><p><?php esc_html_e( 'Customer saved.', 'bakery-ordering' ); ?></p></div><?php endif; ?>
+<?php $delete_notice = bakery_ordering_customer_input( $_GET, 'customer_deleted' ); ?>
+<?php if ( 'deleted' === $delete_notice ) : ?><div class="notice notice-success"><p><?php esc_html_e( 'Customer and login deleted.', 'bakery-ordering' ); ?></p></div><?php elseif ( 'kept' === $delete_notice ) : ?><div class="notice notice-info"><p><?php esc_html_e( 'Customer removed. WordPress account kept because it has orders or other roles.', 'bakery-ordering' ); ?></p></div><?php endif; ?>
 <?php $added = bakery_ordering_customer_input( $_GET, 'added' ); ?>
 <?php if ( '1' === $added ) : ?><div class="notice notice-success"><p><?php esc_html_e( 'Wholesale customer added and approved.', 'bakery-ordering' ); ?></p></div>
 <?php elseif ( 'existing' === $added ) : ?><div class="notice notice-info"><p><?php esc_html_e( 'This account already has a wholesale profile. You can review its status below.', 'bakery-ordering' ); ?></p></div><?php endif; ?>
 
-<form class="bo-customer-profile-form" method="post" enctype="multipart/form-data" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+<form id="bo-customer-profile-form" class="bo-customer-profile-form" method="post" enctype="multipart/form-data" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 	<input type="hidden" name="action" value="bakery_ordering_save_customer">
 	<input type="hidden" name="customer_id" value="<?php echo esc_attr( $user_id ); ?>">
 	<?php if ( isset( $_GET['bakery_dashboard'] ) ) : ?><input type="hidden" name="dashboard" value="1"><?php endif; ?>
 	<input type="hidden" name="revision" value="<?php echo esc_attr( count( $profile['history'] ) ); ?>">
 	<?php wp_nonce_field( 'bakery_ordering_save_customer_' . $user_id ); ?>
 	<section class="bo-customer-profile-section">
-		<div class="bo-customer-section-heading"><h3><?php esc_html_e( 'Account details', 'bakery-ordering' ); ?></h3><p><?php esc_html_e( 'The business and primary contact for this wholesale account.', 'bakery-ordering' ); ?></p></div>
+		<div class="bo-customer-section-heading"><h3><?php esc_html_e( 'Account details', 'bakery-ordering' ); ?></h3><p><?php esc_html_e( 'Choose a Display Name and click Save to update the name shown in WordPress Users.', 'bakery-ordering' ); ?></p></div>
 		<div class="bo-customer-account-grid">
-			<label><?php esc_html_e( 'Business name (optional)', 'bakery-ordering' ); ?><input type="text" name="business" value="<?php echo esc_attr( $profile['business'] ); ?>" maxlength="150"></label>
-			<label><?php esc_html_e( 'Contact name', 'bakery-ordering' ); ?><input type="text" name="contact" value="<?php echo esc_attr( $contact_name ); ?>" maxlength="150" autocomplete="name" required></label>
+			<div class="bo-customer-account-name-field">
+				<div class="bo-customer-account-field-heading">
+					<label for="bo-customer-business"><?php esc_html_e( 'Business name (optional)', 'bakery-ordering' ); ?></label>
+					<label class="bo-display-name-option">
+						<input type="radio" name="display_name_source" value="business" aria-label="<?php esc_attr_e( 'Use business name as display name', 'bakery-ordering' ); ?>" <?php checked( $display_name_source, 'business' ); ?>>
+						<?php esc_html_e( 'Display Name', 'bakery-ordering' ); ?>
+					</label>
+				</div>
+				<input id="bo-customer-business" type="text" name="business" value="<?php echo esc_attr( $profile['business'] ); ?>" maxlength="150">
+			</div>
+			<div class="bo-customer-account-name-field">
+				<div class="bo-customer-account-field-heading">
+					<label for="bo-customer-contact"><?php esc_html_e( 'Contact name', 'bakery-ordering' ); ?></label>
+					<label class="bo-display-name-option">
+						<input type="radio" name="display_name_source" value="contact" aria-label="<?php esc_attr_e( 'Use contact name as display name', 'bakery-ordering' ); ?>" <?php checked( $display_name_source, 'contact' ); ?>>
+						<?php esc_html_e( 'Display Name', 'bakery-ordering' ); ?>
+					</label>
+				</div>
+				<input id="bo-customer-contact" type="text" name="contact" value="<?php echo esc_attr( $contact_name ); ?>" maxlength="150" autocomplete="name" required>
+			</div>
 			<label><?php esc_html_e( 'Phone number', 'bakery-ordering' ); ?><input type="tel" name="phone" value="<?php echo esc_attr( $profile['phone'] ?? '' ); ?>" maxlength="14" autocomplete="tel" inputmode="tel" data-bo-phone></label>
 			<label><?php esc_html_e( 'Email address', 'bakery-ordering' ); ?><input type="email" value="<?php echo esc_attr( $user->user_email ); ?>" readonly></label>
 		</div>
@@ -51,7 +77,12 @@ $sample_order_number = sprintf( 'HB-%04d', 1040 + (int) $user_id );
 			<?php endif; ?>
 		</div>
 	</section>
-	<div class="bo-customer-profile-actions"><button type="submit" class="bo-button bo-primary"><?php esc_html_e( 'Save customer', 'bakery-ordering' ); ?></button></div>
+</form>
+<form id="bo-customer-delete-form" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" data-bo-confirm="Delete this customer?">
+	<input type="hidden" name="action" value="bakery_ordering_delete_customer">
+	<input type="hidden" name="customer_id" value="<?php echo esc_attr( $user_id ); ?>">
+	<?php if ( isset( $_GET['bakery_dashboard'] ) ) : ?><input type="hidden" name="dashboard" value="1"><?php endif; ?>
+	<?php wp_nonce_field( 'bakery_ordering_delete_customer_' . $user_id ); ?>
 </form>
 
 <section class="bo-customer-history" id="bo-customer-history" data-bo-customer-history-tabs>
@@ -85,26 +116,10 @@ $sample_order_number = sprintf( 'HB-%04d', 1040 + (int) $user_id );
 	</div>
 	</div>
 	<div class="bo-customer-history-panel" id="bo-order-history-<?php echo esc_attr( $user_id ); ?>" role="tabpanel" data-bo-history-panel>
-		<div class="bo-customer-order-grid">
-			<article class="bo-customer-order-card">
-				<div class="bo-customer-order-card-header">
-					<div><span class="bo-order-type-chip is-one-time"><?php esc_html_e( 'One-time order', 'bakery-ordering' ); ?></span><h4><?php echo esc_html( sprintf( __( 'Order #%s', 'bakery-ordering' ), $sample_order_number ) ); ?></h4><p><?php esc_html_e( 'Placed November 10, 2026', 'bakery-ordering' ); ?></p></div>
-					<span class="bo-customer-order-status"><?php esc_html_e( 'Delivered', 'bakery-ordering' ); ?></span>
-				</div>
-				<div class="bo-customer-order-facts">
-					<div><span><?php esc_html_e( 'Delivery date', 'bakery-ordering' ); ?></span><strong><?php esc_html_e( 'Nov 17, 2026', 'bakery-ordering' ); ?></strong></div>
-					<div><span><?php esc_html_e( 'Quantity', 'bakery-ordering' ); ?></span><strong class="bo-customer-order-quantity"><span><?php esc_html_e( '3 products', 'bakery-ordering' ); ?></span><span><?php esc_html_e( '24 total items', 'bakery-ordering' ); ?></span></strong></div>
-					<div><span><?php esc_html_e( 'Total', 'bakery-ordering' ); ?></span><strong><?php esc_html_e( '$128.50', 'bakery-ordering' ); ?></strong></div>
-					<p class="bo-customer-order-products"><?php esc_html_e( 'Croissants, Blueberry Muffins, Sourdough Loaves', 'bakery-ordering' ); ?></p>
-				</div>
-				<div class="bo-customer-order-card-footer">
-					<div class="bo-customer-order-tools" aria-label="<?php esc_attr_e( 'Order actions', 'bakery-ordering' ); ?>">
-						<button type="button" class="bo-card-tool bo-order-flag" disabled aria-label="<?php esc_attr_e( 'Flag order', 'bakery-ordering' ); ?>" title="<?php esc_attr_e( 'Flag order — coming later', 'bakery-ordering' ); ?>"><span class="dashicons dashicons-flag" aria-hidden="true"></span></button>
-						<button type="button" class="bo-card-tool bo-order-refund" disabled aria-label="<?php esc_attr_e( 'Refund order', 'bakery-ordering' ); ?>" title="<?php esc_attr_e( 'Full or partial refund — coming later', 'bakery-ordering' ); ?>"><span class="bo-wc-refund-icon" aria-hidden="true"></span></button>
-					</div>
-					<button type="button" disabled><?php esc_html_e( 'View order', 'bakery-ordering' ); ?></button>
-				</div>
-			</article>
-		</div>
+		<?php
+		$history_owner = (int) $user_id;
+		$report_manager = true;
+		require __DIR__ . '/problem-history.php';
+		?>
 	</div>
 </section>

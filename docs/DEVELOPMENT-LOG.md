@@ -1,5 +1,19 @@
 # Development log
 
+## 2026-12-11 — Restore quantities in standing-order cards
+
+- Seeded each week’s table from the standing-order schedule, so quantities remain visible when a delivery projection has no matching occurrence.
+- Delivery occurrence quantities still take precedence, including zeros for skipped or closed dates, and estimates use the customer’s current product prices.
+
+Verification: PHP syntax and `git diff --check` pass. Local browser rendering was not available to confirm the updated sheet.
+
+## 2026-12-11 — Standing order week arrows
+
+- Fixed per-card week selection by normalizing standing-order IDs before comparing the selected card against the `week_order` query value.
+- Labeled the previous and next controls so their destinations are clear; the previous-week control remains disabled at the current week.
+
+Verification: PHP syntax and `git diff --check` pass. Local browser navigation was not available to confirm the click flow.
+
 ## 2026-11-11 — Repository setup and documentation
 
 - Verified the working directory and Git root are `/Users/mom/Local Sites/hos-bakery/app/public/wp-content/plugins/bakery-ordering`.
@@ -1095,3 +1109,276 @@ Launch blocker: move tax-exemption certificates to private storage with protecte
 
 - Show active products of either type with customer cards and a shared cart drawer.
 - Cart and standing order drafts persist in the same browser for the current account. Checkout, standing order scheduling, and account-based product filtering are pending.
+
+## 2026-12-11 — Wholesale access and WooCommerce visibility
+
+- Restricted the customer dashboard, catalog, product cards, and browser-local cart draft to approved accounts with the Wholesale Customer capability. Administrators retain the customer preview and see catalog management controls in admin view only.
+- Synced active wholesale products as private WooCommerce products and blocked retail purchases of linked wholesale products. Inactive linked products use draft status. Status updates run on save and hourly through WP-Cron, with an upgrade check in WordPress Admin for existing stores.
+- Fixed the dashboard preview link. Plugin activation registers the wholesale role and schedules catalog maintenance. Deactivation clears the schedule. Uninstall also removes the sync marker and preserves customer and product records.
+- Updated the QuickBooks CSV import and WooCommerce documentation. Recorded open decisions about customer catalog pricing, import sync, and seasonal recurrence in PROJECT.md.
+- Local verification covered authenticated and anonymous dashboard requests, the shortcode, administrator controls and form permissions, the preview link, product search and public Store API results, direct wholesale product URLs, retail and wholesale add-to-cart requests, and date transitions through the scheduled hook. A catalog render left product status untouched. PHP syntax and whitespace checks passed.
+
+### Next session
+
+- [ ] Upload a QuickBooks Online products/services CSV in Local. Check that a new SKU creates a catalog record, reimporting that SKU updates it, and saving the catalog product syncs its details to WooCommerce. Confirm whether the import should sync details automatically before changing that behavior.
+- [ ] Complete a retail checkout with a test product in Local.
+- [ ] Test the approved customer’s cart and standing order draft in a browser, including persistence after a reload.
+- [ ] Test activation, deactivation, and uninstall on a disposable Local site. Confirm the role and scheduled job are set up on activation and customer and product records survive uninstall.
+
+## 2026-12-11 — Side cart controls
+
+- Removed the standing order draft tab and drawer-specific switching. The catalog standing-order action still saves to the existing browser draft. Added quantity steppers that honor product order increments, line totals, trash buttons, and a confirmed Clear Cart action.
+- Local PHP 8.2 lint, JavaScript syntax, and whitespace checks passed. A Node check with a mock DOM and storage covered quantity validation, totals, removal, reload persistence, clear cancellation and confirmation, and standing draft isolation.
+- Next step is to run the approved wholesale account flow in Local and check keyboard navigation, a narrow mobile viewport, and the browser console. The Local catalog redirected to WordPress sign-in.
+
+## 2026-12-11 — Side cart product thumbnails
+
+- Show 52px thumbnails from bakery product featured images. Missing images, failed loads, and older saved cart items use the same-size initial placeholder. Cart records can store an optional image URL.
+- Local PHP 8.2 lint, JavaScript syntax, and whitespace checks passed. A Node check with mock DOM and storage exercised thumbnails, failed loads, unsupported URLs, legacy items, reload, quantity changes, removal, and Clear Cart.
+- Next step is to verify layout, keyboard navigation, and the console in Local with an approved wholesale session. The Local HTTP probe could not connect from the shell, and the previous browser attempt reached WordPress sign-in.
+
+## 2026-12-11 — Side cart footer
+
+- Pinned the estimated subtotal, Clear Cart, and disabled View Cart and Checkout actions below the scrolling items. Recorded the open question about the third action in PROJECT.md.
+- Local PHP 8.2 lint, JavaScript syntax, and whitespace checks passed. A PHP render with WordPress stubs verified the control order and disabled buttons. A Node check with mock DOM and storage verified the subtotal, quantity changes, Clear Cart cancellation and confirmation, and the empty state.
+- Next step is to verify the approved wholesale flow in Local, including a long cart, a narrow viewport, keyboard navigation, and console output. The Local HTTP probe could not connect from the shell.
+
+## 2026-12-11 — Customer WordPress display name choice
+
+- Added a required contact-name or business-name choice when creating a new wholesale WordPress user. The selected value becomes the WordPress display name. Existing accounts keep their current display name.
+- PHP syntax checks passed for the customer handler and form, and git diff --check passed. Local user creation was not runtime-tested.
+- Next step is to create a test customer in Local using each display-name choice and confirm the WordPress Users list shows the selected value.
+
+## 2026-12-11 — Existing customer display name choice
+
+- Added a WordPress display-name choice to the existing customer profile. Saving the profile now uses the selected contact or business name and records the choice in the customer profile history.
+- PHP lint passed for the profile template and customer handler, and git diff --check passed. Local profile editing was not runtime-tested.
+- Next step is to change each display-name choice on an existing test customer in Local and confirm the WordPress Users list reflects it.
+
+## 2026-12-11 — Display-name update error handling
+
+- The existing customer profile now reports WordPress errors from updating the account display name instead of silently redirecting as if the update succeeded.
+- PHP syntax and whitespace checks passed. The WordPress Users list was not runtime-tested in Local.
+- Next step is to save each display-name option on a test profile and verify the Name column in WordPress Users.
+
+## 2026-12-11 — Avoid username validation when changing display name
+
+- Changed the existing customer display-name update to write only the WordPress users-table display_name field and clear the user cache. This avoids revalidating an established account's username while applying the profile's selected display name.
+- PHP syntax and whitespace checks passed. The affected account was not available for runtime verification in Local.
+- Next step is to save the display-name choice and verify the WordPress Users Name column for the affected account.
+
+## 2026-12-11 — WordPress Users Name column
+
+- Confirmed in the installed WordPress source that the Users Name column reads first and last name metadata. New accounts and existing customer saves now populate those fields so the selected name appears as entered. Saving an existing customer replaces the WordPress first and last name fields with the selected name in the first name field.
+- PHP lint and whitespace checks passed. Confirm the result by saving an existing customer in Local and checking Users.
+
+## 2026-12-11 — Customer display name form controls
+
+- Gave the text fields and display name radios independent labels. The profile explains that Save applies the choice to WordPress Users.
+- PHP lint and whitespace checks passed. The Local HTTP endpoint was unreachable, so an authenticated save and Users list check remain pending.
+
+## 2026-12-11 — QuickBooks catalog import and product taxability
+
+- Added a read-only QuickBooks details panel, a Taxable product checkbox, and per-row QuickBooks import and preview results.
+- Verified with Local WordPress and WooCommerce in rolled-back database transactions. The supplied CSV preview showed 74 creates and 8 skips, split into 61 Wholesale and 13 Wholesale Donuts products, and reported the cleanup of item 2052. A test import created 74 linked taxable products and assigned SKU 1001-1 when 1001 was occupied. Re-import updated all 74 without duplicating products, changed only the one edited price, and preserved inactive status, unit, photo, description, and taxability. The rendered editor and product save handler also passed the Taxable checkbox check.
+- PHP syntax and whitespace checks passed. After explicit authorization, imported the original CSV into Local permanently: 74 created, 8 skipped, and 0 errors. A fresh WordPress process verified all 74 unique two-way WooCommerce links, names, SKUs, prices, categories, publication statuses, and taxable settings. A re-import preview showed 74 updates and 0 creates.
+- Uploaded the original CSV in the Local admin UI with Preview only checked. The results table showed 74 updates, 8 skips, 0 creates, and 0 errors. Before and after database fingerprints matched for bakery and WooCommerce product records, metadata, term relationships, and categories.
+- Added Dismiss to QuickBooks preview results. Verified in Local Safari that clicking it hides the table, leaves Products open, clears the results URL parameter, and focuses Preview only. PHP and JavaScript syntax checks passed.
+
+## 2026-12-11 — Editable QuickBooks preview
+
+- Made names and base prices editable for rows marked Create or Update. Import products applies the reviewed CSV and edits through the existing importer. A blank base price on an update keeps the existing price. Dismiss leaves the catalog untouched.
+- In Local Safari, uploaded the original CSV, entered a test name and price in the preview, then dismissed the edits. The Local WordPress apply handler separately passed a rolled-back import test with 74 updates and 8 skips, including WooCommerce name and price changes, blank-price preservation, and rejection of invalid edits. PHP and JavaScript syntax checks and whitespace checks passed.
+
+## 2026-12-11 — Catalog SKU search and QuickBooks upload dialog
+
+- Catalog search matches names and SKUs for administrators and wholesale customers. Customer catalog cards display the SKU when available.
+- Replaced the inline QuickBooks upload controls with one button that opens a rounded dialog showing the selected filename and a preview choice. Preview only starts checked.
+- Verified in Local Safari that SKU 2052 returned the same single product in the admin and customer preview views. The dialog displayed the whole filename, changed its action when Preview only was toggled, and submitted a preview showing 74 updates, 8 skips, and 0 errors. Direct import was not submitted. PHP and JavaScript syntax checks and whitespace checks passed.
+- Verified the complete Import dialog flow in Local Safari. Edited the preview name and price for SKU 6008, applied the import, and confirmed the edits in both linked records. The import reported 74 updates, 8 skips, and 0 errors. The snapshot rollback hit PHP's memory limit, so restored the original name and price from the CSV and audited all 74 names, prices, and WooCommerce links. Import timestamps were not restored.
+
+## 2026-12-11 — Skip duplicate QuickBooks SKUs
+
+- Preview and import now skip incoming item codes already used as a SKU in Bakery Ordering or WooCommerce. The row names the catalog with the conflict, or identifies an earlier row in the same CSV that claimed the SKU. SKU suffixes are no longer assigned.
+- Verified in Local Safari that the original CSV preview showed 82 skips, 0 creates, 0 updates, and 0 errors, including a reason naming both catalogs. In a rolled-back Local test, both preview and real import recognized Bakery-only, WooCommerce-only, and same-file conflicts and created only the unique SKU. PHP syntax and whitespace checks passed.
+
+## 2026-12-11 — Bulk product editor
+
+- Added an administrator Bulk Edit dialog with editable names, prices, categories, units, order increments, included quantities, and packaging types. Added row selection, select all, and delete buttons styled like the cart delete control. Saves sync edited products to WooCommerce.
+- Verified the dialog renders in Local Safari with all requested fields and packaging controls. PHP and JavaScript syntax checks and whitespace checks passed. The browser was left on the open Bulk Edit dialog for review.
+- Updated the Bulk Edit deletion controls: row checkboxes select products, and the bottom delete action appears only after selection. The Local dialog now opens with no visible delete action. PHP and JavaScript syntax and whitespace checks passed.
+
+## 2026-12-11 — Add options from Bulk Edit
+
+- Added inline creation for categories, selling units, and packaging types. Adding an option saves it to the catalog choices, selects it in the current row, and leaves Bulk Edit open. Product assignments are applied through Save changes.
+- Verified in Local Safari that Add Option opened the selling unit dialog, reused an existing option, and selected it in the current row. A rolled-back Local server check covered creating all three option types, reusing an existing category, and rejecting blank names. PHP and JavaScript syntax and whitespace checks passed.
+- Added space below Add Option and Add Category, and inspected a dropdown in Local Safari. Tested all three option creators and the Bulk Edit save handler together in Local, reloaded the saved product assignments, and verified the linked WooCommerce selling unit and category. Confirmed the database rollback removed the temporary product, WooCommerce link, and options. PHP syntax and whitespace checks passed.
+- Reduced the space after Add Option and Add Category by replacing the blank dropdown row with a native separator. PHP syntax and whitespace checks passed. The revised spacing was not visually verified in Local.
+- Added a discard confirmation for unsaved Bulk Edit fields when closing with Cancel, the close button, or Escape. Declining keeps edits in place. Confirming resets the form and closes the dialog. JavaScript checks covered all three paths and closing without edits. The Local Safari check was interrupted before the confirmation could be exercised.
+- Narrowed Price, Order increment, and Quantity included in Bulk Edit and added photo pickers before Product name. Selected photos preview immediately and upload on Save changes through the existing image validation. Photo-only edits send no product fields, and selected photos count as unsaved edits. Verified the controls and multipart form render for every current product in Local. PHP and JavaScript syntax and whitespace checks passed. A browser upload was not submitted.
+- Gave the Bulk Edit option menus a small bottom inset and replaced the default croissant with the first letter of the product name on a neutral tile. Existing photos and selected replacements still display in the photo column. PHP and JavaScript syntax and whitespace checks passed. Verified the updated Bulk Edit controls rendered in Local Safari. The browser timed out before visual inspection of the open menu.
+- Moved the Add Product card to the first slot in the admin product grid. Verified that it renders first in Local and stays first after sorting, including when inactive products are present. PHP and JavaScript syntax and whitespace checks passed.
+
+## 2026-12-11 — QuickBooks category mapping and recategorization
+
+- Added a filterable item-code map for Donuts, Muffins, Pastries, Cookies & Bars, Bread & Bagels, Breakfast & Sandwiches, and Deli, plus the ordered case-insensitive name fallback. The CSV Category column is ignored; unmatched products remain uncategorized and show “needs category.”
+- New imports default to Wholesale, and matched updates preserve product type. Import results show the type alongside the mapped category. Product categories are replaced with the mapped category on import and synchronized to WooCommerce. A matching product can update its own SKU; unrelated SKU conflicts remain skipped.
+- Added an administrator-only, nonce-protected, preview-first action for recategorizing existing QBO-coded products (or products with a numeric SKU when no QBO code exists). It fills a missing product type with Wholesale, reports old/new categories and flags, syncs each product with per-product error reporting, and cleans up unused legacy terms. WooCommerce terms are deleted only when empty and marked as plugin-created; terms whose usage cannot be verified are retained.
+- PHP lint passed for `bakery-ordering.php`, `includes/qbo-import.php`, and `templates/catalog.php`; `node --check assets/js/catalog.js` and `git diff --check` passed. An isolated importer preview using 74 mapped codes and 8 skip rows returned 74 creates, 8 skips, 0 errors, with category counts Donuts 13, Muffins 21, Pastries 8, Cookies & Bars 9, Bread & Bagels 9, Breakfast & Sandwiches 7, and Deli 7. Keyword fallback examples (“Maple Bar,” “Sourdough Loaf,” and “Mystery Item”) passed. A separate preview check confirmed a matched product can update its own SKU while an unrelated Bakery Ordering SKU is skipped.
+- The original CSV was not present in the attachments, so the actual CSV import and its preview counts were not re-run. The Local PHP CLI could not connect to MySQL, but Local Safari was available. Its admin recategorization preview reviewed 63 products with no flags; applying it updated all 63 Bakery Ordering categories and synced their WooCommerce products. The WooCommerce category filters showed 63 linked products across Donuts 13, Muffins 16, Pastries 6, Cookies & Bars 8, Bread & Bagels 8, Breakfast & Sandwiches 5, and Deli 7. The old Bakery Ordering terms Wholesale and Wholesale Donuts were deleted. WooCommerce Wholesale remained because other store products still use it; WooCommerce Wholesale Donuts was kept because its plugin ownership marker is absent.
+- Retail product save/sync and actual CSV import/re-import remain unverified in Local.
+
+Next step: provide `ProductsServicesList_HOS_Bakery_LLC_12_11_2026.csv` if the real CSV preview/import counts still need confirmation.
+
+## 2026-12-11 — Quick product end-date control
+
+- Added a small calendar button at the upper-right of every admin product card. It opens the existing start/end date editor, including for products with no assigned dates; products with an end date show the date in an expanded pill.
+- Kept customer cards on their separate display path. They show the end-date label only when an end date is assigned.
+- PHP and JavaScript syntax checks and `git diff --check` passed. Local browser verification was not performed.
+- Enlarged the circular date button slightly and refined the shared calendar icon with dot dates.
+
+## 2026-12-11 — Standing Orders settings and closures
+
+- Added the Standing Orders submenu in WordPress Admin with placeholder scheduling settings and editable single-day or inclusive multi-day closure rows. Added site-timezone cutoff and lock helpers and a filterable clock.
+- PHP lint and whitespace checks passed. In the Local WordPress runtime, rendered the admin template and exercised saves in a rolled-back transaction. Covered access and nonce denials, settings validation, closure creation/edit/delete, invalid date rejection, cutoff shifts across adjacent closures, daylight saving time, and locking at the cutoff. Browser interaction was not tested.
+- Next step is the private standing-order data model and shared delivery query. Documented the customer screen design and open scheduling decisions in PROJECT.md.
+
+## 2026-12-11 — Standing Orders data model and delivery query
+
+- Registered private standing-order records and their metadata. Added recurring schedule validation and the shared owner-scoped delivery query with pending previews, one-off overrides, closure flags, site-timezone cutoffs, and base-price estimates.
+- Verified in Local WordPress with temporary records inside a rolled-back transaction. Covered manager and owner access, cross-customer and unauthorized denials, invalid schedules, recurrence, date bounds, pending and inactive states, adjustments, skips, closure resolution, exact cutoff, changed catalog increments, and missing prices. Confirmed the fixture rollback. PHP syntax and whitespace checks passed. Browser interaction was not tested.
+- Next phase is customer mutation handlers. Customer screens, approvals, and fulfillment remain later phases.
+
+## 2026-12-11 — Standing Orders customer actions
+
+- Added authenticated, nonce-protected customer POST handlers for new requests, proposed edits, pause/resume, skips, one-off quantities, closure responses, and undo. Date-specific writes recompute the occurrence and cutoff server-side. Pause and resume preserve the status of deliveries that already reached cutoff.
+- Exercised the registered handlers in Local WordPress with rolled-back fixtures and intercepted mail. Verified access, ownership, nonce and method denials, request notification, pending edits, pause and resume across a cutoff, exact cutoff enforcement, one-off effects, skip-next retry protection, each closure resolution and undo, and audit history. Confirmed fixture rollback. PHP syntax and whitespace checks passed. Browser forms and email transport were not tested.
+- Next step is the customer screens and their form and notice integration.
+
+## 2026-12-11 — Standing Orders customer screens
+
+- Added the customer standing-order overview and request/edit drawer, weekly delivery filters and inline adjustments, closure actions, and the Month/Agenda calendar with day details. Existing customer forms return to the originating view and show a result.
+- In Local Safari, opened the drawer, toggled a delivery day, added a catalog product, increased its quantity, observed the change summary, dismissed the drawer with Escape, and switched the calendar to Agenda. The Safari session had no saved deliveries. In Local WordPress, rendered the forms with temporary records and submitted their actual fields to the registered handlers. Covered requests, edits, pause/resume, skip next, adjustments, closure actions and undo, route preservation, calendar markers and date bounds, and access denials. Rolled back the fixtures and intercepted test email. PHP and JavaScript syntax and whitespace checks passed.
+- Next step is the management approval queue, closure requests, and production planning screens.
+
+## 2026-12-11 — Standing Orders management and layout
+
+- Added administrator order filters, a current-versus-proposed approval queue with customer notifications, closure follow-up, and deliveries by date with per-customer breakdowns and product totals. Saved approved versions preserve the schedule in effect before each delivery cutoff.
+- Reworked the customer header so the account, heading, and introduction have separate layout rows. Long labels wrap, and management comparisons and tables adapt to narrower widths.
+- In Local WordPress, exercised rendered review and closure forms with rolled-back fixtures. Verified approvals and rejections, stale submissions, permission and nonce denials, exact cutoff and multiple-revision behavior, closure handling, customer views, and production totals. Intercepted decision email; transport was not tested. In Safari, verified management tab navigation and inspected desktop header spacing. A narrow Safari layout was not visually verified. PHP and JavaScript syntax and whitespace checks passed.
+- WooCommerce fulfillment remains outside this phase.
+
+## 2026-12-11 — Front-end standing-order management and WooCommerce fulfillment
+
+- Moved management and scheduling settings into the bakery workspace. WordPress Admin has one bakery launcher.
+- Added hourly and on-demand fulfillment for eligible locked deliveries. The WooCommerce order and its durable delivery link commit together. Retries recover existing links or roll back partial writes. The dedicated Standing fulfillment status is unpaid and carries the catalog price, delivery date, and effective quantities without calculating tax or creating invoices.
+- Local WordPress checks covered the front-end management and settings render, manual action redirect and access denial, exact and shifted cutoffs, excluded delivery states, quantity overrides, group and base pricing, missing-link recovery, repeated runs, and a simulated failure after saving the WooCommerce order. Repeated the save, failure, and retry checks using Local’s HPOS tables with a process-only override. Removed temporary orders and fixtures. The Safari launcher check did not complete. PHP syntax and whitespace checks passed.
+
+## 2026-12-11 — Standing-order types and bulk product picker
+
+- Added Daily and Weekly types for new standing orders. Daily schedules use bakery-enabled delivery days. Weekly schedules use a single enabled day. A separate weekly ordering day and submission deadline remain open.
+- Added catalog search by name or SKU, category filtering, product checkboxes, and Select all matching products. The no-JavaScript picker supports bulk addition before quantities are entered.
+- Verified form rendering and request validation in Local WordPress with rolled-back data, including persistence of a weekly schedule, rejection of disallowed days, and the bulk-picker fallback. PHP lint, JavaScript syntax, and whitespace checks passed. Browser interaction was not tested.
+
+## 2026-12-11 — Standing-order product picker layout
+
+- Matched the category selector and product search heights, reduced the search field's share of the row, and changed the catalog results to a compact two-column scroll area with consistent checkbox alignment.
+- `git diff --check` passed. PHP lint was unavailable. The pre-change Local screen was inspected; updated browser rendering still needs a reload and visual check.
+- Next step is verifying the picker at desktop and mobile widths.
+
+## 2026-12-11 — Roomier standing-order editor
+
+- Changed the modal editor from a right-side drawer to a large centered dialog, widened the product-name column and its header, and reduced the quantity stepper footprint. Small screens use an almost full-screen dialog.
+- `git diff --check` passed. Browser verification of the updated modal is still needed.
+- Next step is checking the editor at desktop and mobile widths.
+
+## 2026-12-11 — Empty standing orders and bulk-clear actions
+
+- Added separate customer editor actions to zero all quantities or remove every product row. Empty schedules can now be submitted and approved; the delivery query already excludes occurrences with no products. Customer order cards and the approval queue explain that empty orders schedule no deliveries.
+- `git diff --check` passed. PHP was unavailable; browser verification is still needed.
+- Next step is checking both actions and empty-order approval in Local.
+
+## 2026-12-11 — Standing-order product row layout
+
+- Replaced the text Remove control under unit price with an accessible trash icon in its own column to the right of each Per week total. Increased the unit-price text slightly and enlarged the product image placeholder to align with the name and price lines.
+- `git diff --check` passed. PHP lint and browser verification were unavailable.
+- Next step is checking individual product removal and row alignment in Local.
+
+## 2026-12-11 — Standing-order quantity entry usability
+
+- Quantity inputs and steppers remain editable before a weekday is selected. Totals only include selected days, and a live note explains that quantities on unselected days are excluded from submission.
+- `node --check assets/js/standing-orders.js` and `git diff --check` passed. Browser verification is still needed.
+- Next step is checking quantity entry before and after selecting delivery days in Local.
+
+## 2026-12-11 — Gate product selection on order type
+
+- The catalog picker is visibly disabled and cannot be opened until a new standing order has Daily or Weekly selected. A nearby instruction tells the customer to choose an order type first.
+- `node --check assets/js/standing-orders.js` and `git diff --check` passed. Browser verification is still needed.
+- Next step is confirming the picker unlocks immediately after choosing an order type in Local.
+
+## 2026-12-11 — Standing order billing preferences and shortages
+
+- Added billing preferences to standing order requests and approvals. Added customer shortage reports and a manager-authorized correction function with an audit entry and adjusted billable line amounts.
+- The next billing phase can use the corrected amounts when generating invoices. Manager correction screens are deferred.
+- PHP lint, JavaScript syntax, and whitespace checks passed. The customer report and correction flows were not exercised in Local WordPress.
+
+## Standing order edit scope
+
+- Added a confirmation dialog for recurring edits. The weekly option opens the current week’s deliveries for the selected order so customers can save date-specific changes.
+
+## Customer standing order change summaries
+
+- Added an order card summary above the actions for pending permanent changes and upcoming temporary delivery adjustments.
+
+- Added date-specific pending, approved permanent, and recorded temporary indicators to Upcoming Deliveries. Standing order cards now show temporary changes in an expandable chip and in the action-area summary.
+
+## 2026-12-11 — Manager workspace and Today
+
+- Added the administrator Today screen, shared attention counts, delivery summaries, and recent standing-order activity. The manager sidebar reuses the existing approval, production-by-date, and settings screens. New wholesale orders and unresolved standing closure conflicts have read-only queues.
+- PHP lint passed for all seven PHP files changed in this phase. A direct Local WordPress PHP smoke test rendered the manager views and existing standing-management tabs, checked the rendered counts, and verified access as logged out and as a non-admin wholesale account. Local had zero attention items during the test. Nonzero states, browser keyboard navigation, print preview, and mockup fidelity remain unverified.
+- Stopped at the Phase A checkpoint. Phase B adds the combined Incoming Orders queue, details, and fulfillment actions.
+
+- Just this week now saves draft quantity differences to eligible deliveries in the current week and shows the result. Delivery adjustment chips expand to show before and after quantities.
+
+## 2026-12-11 — Incoming Orders and fulfillment
+
+- Added the combined and paginated Incoming Orders queue, order and delivery details, search and filters, per-customer links, and an order print view. Connected Today’s New orders tile to the combined queue’s New filter.
+- Added nonce-bound fulfillment actions with stale-state checks, a flag confirmation form and required reason, and audit history. Existing WooCommerce order statuses remain independent.
+- PHP lint, JavaScript syntax, and whitespace checks passed. A Local PHP smoke test created and removed temporary WooCommerce and standing-order fixtures. It verified filtering, linked-order deduplication, detail and print markup, all four WooCommerce fulfillment steps, date-specific standing updates, audit records, rollback after a simulated note failure, and rejection of stale, tampered, or unauthorized submissions. Local used legacy WooCommerce storage. Browser keyboard navigation, actual print preview, and an HPOS-enabled runtime were not verified.
+- Stopped at the Phase B checkpoint. Phase C adds problem reporting and resolutions.
+
+- Disabled the weekly edit option when changed delivery days are unavailable. The popup names the affected days, and the server rejects edits that include a delivery past cutoff.
+
+- Added delivery week navigation, a tinted future-week view, dated adjustment instructions, and an explicit warning after tomorrow’s cutoff. Saving an adjustment returns to the selected week.
+
+- Added week arrows to each standing order card. The dated product table shows that week’s scheduled quantities and estimates, including temporary adjustments, with a link to adjust the selected week’s deliveries.
+
+## 2026-12-11 — Problem reports and refund requests
+
+- Added customer reporting, private photo evidence, manager review and confirmed resolutions, email notifications, and real customer order history with working Flag order and Open refund request actions. Re-deliveries appear in Production & Deliveries with manager-entered quantities.
+- Added a responsive report queue and detail pane, a simpler customer form, and improvements to manager card spacing, focus, and action sizing. Reporting window, photo requirement, and customer wording are editable placeholders.
+- Local smoke tests covered customer ownership, duplicate reports, report and profile rendering, manual WooCommerce refunds with line items, simulated gateway success and failure, replay prevention, credit, re-delivery, decline, Mark as handled, and notification calls. A Local multipart test verified image validation, storage outside the public root, owner and manager photo access, denial to another wholesale customer and signed-out viewers, and a 404 at a direct uploads URL. PHP lint and whitespace checks passed.
+- Tests cleaned up their temporary records and files. Mail transport, a live gateway, HPOS runtime, and visual browser checks remain unverified. Stopped at the Phase C checkpoint.
+
+## 2026-12-12 — Standing order management
+
+- Reworked approval cards with Now and Requested schedules, changed quantities, a plain-language summary, and a proposed start date. Added a required note and confirmation for rejection.
+- Added per-customer standing order records, deliveries, open problems and history, with immediate manager edits and confirmed pauses for unlocked deliveries. Later approved schedule dates stay in place.
+- Added customer replies and confirmation for closure follow-up. Today and its sidebar count link to unresolved replies, including older requests.
+- PHP lint and whitespace checks passed. A Local smoke test used temporary standing orders, a fixed site-local clock, and intercepted email calls. It covered initial and revised start dates, rejection, edits, pauses, closure replies, locked delivery protection, customer access, and tampered and stale submissions. Temporary records were removed. Browser visual checks and email delivery were not exercised.
+- Stopped at the Phase D checkpoint. Phase E expands Production & Deliveries and adds the manager calendar.
+
+## 2026-12-12 — Production, delivery sheets, and manager calendar
+
+- Added the seven-day production picker, totals in selling units, grouped customer deliveries, and printable production and delivery sheets. Production, Calendar and Today share the same dated delivery rows and closure follow-up.
+- Added the month calendar, selected-day panel, cutoff markers, and confirmed closure add, edit and removal. The preview shows the affected delivery count and asks for a fresh confirmation when that count or its underlying deliveries change.
+- Local fixture tests verified two customers and 14 dozen across standing quantities, an adjustment, a re-delivery and a wholesale WooCommerce order. The tests also checked pending flags, a cross-month cutoff, closure saves and removal, confirmation refresh, matching Today and sidebar counts of five, and rejection of unauthorized or tampered requests. Temporary records and closure changes were removed.
+- Safari print preview showed a single production page and two delivery pages for two customers. Checked the real Local calendar, visible keyboard focus and the closure form in Safari. PHP lint and whitespace checks passed. Actual printer output, other browsers, and HPOS runtime remain unverified.
+- Stopped at Phase E. The next phase finishes the Settings and permissions presentation.
+
+## 2026-12-12 — Manager workspace design and Phase F Settings
+
+- Applied the supplied design references to Today, standing order approvals, Production & Deliveries, and the customer and manager problem drawers. Cards, counts, estimates, and activity use Local WordPress data. The existing approval, reporting, and resolution workflows still handle submissions.
+- Completed Phase F with a read-only “Who can do what” panel. Reporting window, photo requirement, and customer-facing refund and credit wording remain editable. Manager actions require a WordPress Administrator.
+- Local WordPress and WooCommerce fixture checks passed for Settings validation and access control, customer reporting, manager review, Today activity, approval comparisons, production totals, and print markup. Temporary records were removed. Browser visual and keyboard checks remain pending because the test session reached WordPress sign-in.
+- All phases in the brief are implemented. The next check is a signed-in desktop and mobile review of the updated layouts and drawer keyboard interactions.

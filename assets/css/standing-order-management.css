@@ -1,0 +1,103 @@
+.bo-standing-management {
+	overflow-wrap: anywhere;
+}
+.bo-standing-management .bo-management-tabs {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 5px;
+}
+.bo-standing-management .nav-tab {
+	margin: 0;
+}
+.bo-standing-management .bo-management-form {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: end;
+	gap: 10px;
+	margin: 12px 0;
+}
+.bo-management-form label, .bo-management-decision label {
+	display: grid;
+	gap: 5px;
+	font-weight: 600;
+}
+.bo-management-form select {
+	max-width: min(100%, 24rem);
+}
+.bo-management-card {
+	margin: 16px 0;
+	padding: 16px;
+	border: 1px solid #dcdcde;
+	border-radius: 7px;
+	background: #fff;
+}
+.bo-management-card h3, .bo-management-card h4 {
+	margin: 0 0 6px;
+}
+.bo-management-card header p {
+	margin: 0;
+	color: #50575e;
+}
+.bo-management-diff, .bo-management-plan {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 16px;
+}
+.bo-management-diff {
+	margin: 14px 0;
+}
+.bo-management-diff section {
+	padding: 13px;
+	border: 1px solid #dcdcde;
+	background: #f6f7f7;
+}
+.bo-management-plan {
+	grid-template-columns: minmax(220px, 1fr) minmax(0, 2fr);
+}
+.bo-management-table-scroll {
+	overflow-x: auto;
+}
+.bo-management-table th, .bo-management-table td {
+	vertical-align: top;
+}
+.bo-management-table :is(ul, p) {
+	margin: 0;
+}
+.bo-management-table td .bo-management-message {
+	margin-top: 4px;
+	max-width: 45rem;
+	white-space: pre-wrap;
+}
+.bo-management-changed {
+	background: #fff3d6;
+}
+.bo-management-decision textarea {
+	max-width: 42rem;
+}
+@media (max-width: 1050px) {
+	.bo-management-plan, .bo-management-diff {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+.bo-standing-management .bo-management-main { padding-top: 32px; }
+.bo-management-main > h1 { margin-bottom: 18px; }
+.bo-standing-management .bo-management-tabs { margin-bottom: 20px; border-bottom: 1px solid var(--bo-border); padding-bottom: 10px; }
+.bo-management-tab { color: #225541; text-decoration: none; font-size: 14px; font-weight: 700; padding: 8px 12px; border-radius: 10px; }
+.bo-management-tab[aria-current] { background: #225541; color: #fff; }
+.bo-management-main h2 { margin: 0 0 10px; }
+.bo-management-main h3 { margin: 12px 0 8px; }
+.bo-management-main > :is(p, .notice) { margin-bottom: 12px; }
+.bo-management-main .notice { background: #eef4ed; color: #224536; padding: 10px 14px; border-radius: 10px; margin: 0 0 14px; }
+.bo-management-main .notice-warning, .bo-management-main .notice-error { background: #fff1df; color: #733910; }
+.bo-management-main .bo-button { min-height: 39px; padding: 6px 13px; font-size: 14px !important; }
+.bo-management-main :is(select, textarea, input:not([type=checkbox])) { background: #fff; border: 1px solid #cecfc9; border-radius: 7px; color: inherit; padding: 7px 9px; min-height: 38px; font: inherit; }
+.bo-management-table { width: 100%; border-collapse: collapse; background: #fff; font-size: 14px; }
+.bo-management-table :is(th, td) { text-align: left; min-width: 5rem; border: 1px solid #e7e2db; padding: 9px 12px; }
+.bo-management-table thead { background: #ede9e3; }
+.bo-management-table .description, .bo-management-main p.description { color: #505c55; font-size: 13px; }
+.bo-management-settings form { margin: 0 0 22px; padding: 15px; background: white; border: 1px solid var(--bo-border); border-radius: 12px; }
+.bo-management-settings fieldset { border: 0; padding: 0; }
+.bo-management-settings legend { margin: 0 0 9px; }
+.bo-management-settings label { display: inline-flex; align-items: center; gap: 6px; margin: 4px 12px 4px 0; }
+.bo-management-settings p, .bo-management-settings .bo-management-table-scroll { margin-bottom: 12px; }
+.bo-management-settings input[type="number"] { width: 6rem; }

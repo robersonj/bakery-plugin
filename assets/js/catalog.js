@@ -1,4 +1,342 @@
 (() => {
+  const importTrigger = document.querySelector('[data-bo-open-qbo-import]');
+  const importDialog = document.querySelector('#bo-qbo-import-dialog');
+  if (importTrigger && importDialog) {
+    const uploadForm = importDialog.querySelector('form');
+    const fileInput = uploadForm.elements.qbo_products_file;
+    const previewCheckbox = uploadForm.elements.qbo_preview;
+    const fileName = uploadForm.querySelector('[data-bo-qbo-file-name]');
+    const submitButton = uploadForm.querySelector('[data-bo-qbo-submit]');
+    const updateUploadForm = () => {
+      fileName.textContent = fileInput.files[0]?.name || 'No file selected';
+      submitButton.textContent = previewCheckbox.checked ? 'Preview import' : 'Import products';
+    };
+    importTrigger.addEventListener('click', () => {
+      updateUploadForm();
+      importDialog.showModal();
+    });
+    importDialog.querySelector('[data-bo-close-qbo-import]').addEventListener('click', () => importDialog.close());
+    importDialog.addEventListener('close', () => importTrigger.focus());
+    fileInput.addEventListener('change', updateUploadForm);
+    previewCheckbox.addEventListener('change', updateUploadForm);
+  }
+
+  const bulkDialog = document.querySelector('[data-bo-bulk-edit-dialog]');
+  const bulkTrigger = document.querySelector('[data-bo-open-bulk-edit]');
+  if (bulkDialog && bulkTrigger) {
+    const bulkForm = bulkDialog.querySelector('[data-bo-bulk-edit-form]');
+    const deleteBoxes = Array.from(bulkDialog.querySelectorAll('[data-bo-bulk-delete]'));
+    const selectedCount = bulkDialog.querySelector('[data-bo-bulk-selected-count]');
+    const selectAll = bulkDialog.querySelector('[data-bo-bulk-select-all]');
+    const deleteButton = bulkDialog.querySelector('[data-bo-bulk-delete-submit]');
+    const updateSelection = () => {
+      const count = deleteBoxes.filter((box) => box.checked).length;
+      selectedCount.textContent = count + ' selected';
+      selectAll.checked = count === deleteBoxes.length;
+      selectAll.indeterminate = count > 0 && count < deleteBoxes.length;
+      deleteButton.hidden = count === 0;
+      deleteButton.textContent = count ? 'Delete ' + count + ' selected' : 'Delete selected';
+    };
+    const photoInputs = Array.from(bulkForm.querySelectorAll('[data-bo-bulk-photo]'));
+    photoInputs.forEach((input) => {
+      const preview = input.parentElement.querySelector('img');
+      const original = preview.getAttribute('src');
+      const initial = input.parentElement.querySelector('.bo-bulk-photo-initial');
+      const productName = input.closest('tr').querySelector('[aria-label="Product name"]');
+      productName.addEventListener('input', () => {
+        initial.textContent = productName.value.match(/\p{L}/u)?.[0] || '?';
+      });
+      let previewUrl;
+      const updatePreview = (file) => {
+        if (previewUrl) URL.revokeObjectURL(previewUrl);
+        previewUrl = file ? URL.createObjectURL(file) : undefined;
+        const photo = previewUrl || original;
+        if (photo) preview.src = photo;
+        else preview.removeAttribute('src');
+        preview.hidden = !photo;
+        initial.hidden = Boolean(photo);
+      };
+      input.addEventListener('change', () => updatePreview(input.files[0]));
+      bulkForm.addEventListener('reset', () => {
+        updatePreview();
+        queueMicrotask(() => { initial.textContent = productName.value.match(/\p{L}/u)?.[0] || '?'; });
+      });
+    });
+    let initialValues = new Map();
+    bulkTrigger.addEventListener('click', () => {
+      const fields = bulkForm.querySelectorAll('[name^="products["]');
+      initialValues = new Map(Array.from(fields, (field) => [field, field.value]));
+      bulkDialog.showModal();
+    });
+    const cancelBulkEdit = () => {
+      const hasEdits = Array.from(initialValues).some(([field, originalValue]) =>
+        field.isConnected && (field.value !== originalValue || field.validity.badInput)
+      );
+      const hasPhotos = photoInputs.some((input) => input.isConnected && input.files.length);
+      if ((hasEdits || hasPhotos) && !window.confirm('Discard your unsaved product changes and close Bulk Edit?')) return;
+      bulkForm.reset();
+      updateSelection();
+      bulkDialog.close();
+    };
+    bulkDialog.querySelectorAll('[data-bo-close-bulk-edit]').forEach((button) => button.addEventListener('click', cancelBulkEdit));
+    bulkDialog.addEventListener('cancel', (event) => {
+      event.preventDefault();
+      cancelBulkEdit();
+    });
+    bulkDialog.addEventListener('close', () => bulkTrigger.focus());
+    deleteBoxes.forEach((box) => box.addEventListener('change', updateSelection));
+    selectAll.addEventListener('change', () => {
+      deleteBoxes.forEach((box) => { box.checked = selectAll.checked; });
+      updateSelection();
+    });
+    bulkForm.addEventListener('submit', (event) => {
+      const selected = deleteBoxes.filter((box) => box.checked);
+      if (event.submitter === deleteButton && selected.length === 0) {
+        event.preventDefault();
+        return;
+      }
+      if (event.submitter !== deleteButton) {
+        deleteBoxes.forEach((box) => { box.disabled = true; });
+      }
+      if (event.submitter === deleteButton) {
+        if (!window.confirm('Permanently delete ' + selected.length + ' selected products and their linked WooCommerce products?')) {
+          event.preventDefault();
+          return;
+        }
+        event.preventDefault();
+        deleteButton.disabled = true;
+        deleteButton.textContent = 'Deleting…';
+        const payload = new FormData();
+        payload.append('action', 'bakery_ordering_bulk_delete_products');
+        payload.append('nonce', bulkForm.elements.delete_nonce.value);
+        selected.forEach((box) => payload.append('product_ids[]', box.value));
+        fetch(bulkForm.elements.ajax_url.value, { method: 'POST', credentials: 'same-origin', body: payload })
+          .then((response) => response.json())
+          .then((result) => {
+            if (!result.success) throw new Error(result.data?.message || 'Products could not be deleted.');
+            const deleted = new Set(result.data.deleted.map(String));
+            deleteBoxes.filter((box) => deleted.has(box.value)).forEach((box) => box.closest('tr').remove());
+            bulkDialog.querySelector('[data-bo-bulk-message]').textContent = deleted.size + ' products deleted.';
+            selectAll.checked = false;
+            selectAll.indeterminate = false;
+            updateSelection();
+          })
+          .catch((error) => {
+            bulkDialog.querySelector('[data-bo-bulk-message]').textContent = error.message;
+          })
+          .finally(() => {
+            deleteButton.disabled = false;
+            updateSelection();
+          });
+        return;
+      }
+      bulkForm.querySelectorAll('[data-bo-bulk-row]').forEach((row) => {
+        const fields = Array.from(row.querySelectorAll('[name^="products["]'));
+        if (!fields.some((field) => field.value !== initialValues.get(field))) {
+          fields.forEach((field) => { field.disabled = true; });
+        }
+      });
+      bulkForm.elements.bulk_photo_count.value = photoInputs.filter((input) => input.isConnected && input.files.length).length;
+    });
+    updateSelection();
+  }
+
+  const optionDialog = document.querySelector('[data-bo-bulk-option-dialog]');
+  if (optionDialog && bulkDialog) {
+    const optionForm = optionDialog.querySelector('form');
+    const nameInput = optionForm.elements.option_name;
+    const addButton = optionForm.querySelector('[type="submit"]');
+    const message = optionForm.querySelector('[data-bo-bulk-option-message]');
+    const headings = { category: 'Add category', unit: 'Add selling unit', packaged_by: 'Add packaging type' };
+    const selectedValues = new WeakMap();
+    let sourceSelect;
+    const picker = document.createElement('div');
+    const triggers = new Map();
+    if (typeof picker.showPopover === 'function') {
+      picker.className = 'bo-bulk-option-picker';
+      picker.setAttribute('popover', 'auto');
+      picker.id = 'bo-bulk-option-picker';
+      picker.setAttribute('role', 'group');
+      bulkDialog.append(picker);
+    }
+    const focusSelect = (select) => (triggers.get(select) || select)?.focus();
+    const refreshTrigger = (select) => {
+      const trigger = triggers.get(select);
+      if (!trigger) return;
+      trigger.textContent = select.selectedOptions[0]?.textContent || '';
+      trigger.setAttribute('aria-label', select.getAttribute('aria-label') + ': ' + trigger.textContent);
+    };
+    let activeTrigger;
+
+    const configurePicker = (select) => {
+      if (!picker.isConnected) return;
+      const trigger = document.createElement('button');
+      trigger.type = 'button';
+      trigger.className = 'bo-bulk-option-trigger';
+      trigger.setAttribute('aria-controls', picker.id);
+      trigger.setAttribute('aria-expanded', 'false');
+      select.hidden = true;
+      select.after(trigger);
+      triggers.set(select, trigger);
+      refreshTrigger(select);
+
+      trigger.addEventListener('click', () => {
+        const wasOpen = picker.matches(':popover-open');
+        if (wasOpen) picker.hidePopover();
+        if (wasOpen && activeTrigger === trigger) return;
+        activeTrigger?.setAttribute('aria-expanded', 'false');
+        activeTrigger = trigger;
+        picker.setAttribute('aria-label', select.getAttribute('aria-label'));
+        picker.replaceChildren();
+        Array.from(select.options).forEach((option) => {
+          if (option.disabled) return;
+          const item = document.createElement('button');
+          const isAdd = option.hasAttribute('data-bo-add-option');
+          item.type = 'button';
+          item.textContent = option.textContent;
+          item.classList.toggle('bo-bulk-option-add', isAdd);
+          if (option.selected) item.setAttribute('aria-current', 'true');
+          item.addEventListener('click', () => {
+            picker.hidePopover();
+            select.selectedIndex = option.index;
+            select.dispatchEvent(new Event('change'));
+            if (!isAdd) trigger.focus();
+          });
+          picker.append(item);
+        });
+        const bounds = trigger.getBoundingClientRect();
+        picker.style.minWidth = Math.min(bounds.width, window.innerWidth - 16) + 'px';
+        picker.showPopover();
+        const left = Math.max(8, Math.min(bounds.left, window.innerWidth - picker.offsetWidth - 8));
+        const bottom = bounds.bottom + 4;
+        const top = bottom + picker.offsetHeight > window.innerHeight - 8
+          ? Math.max(8, bounds.top - picker.offsetHeight - 4) : bottom;
+        picker.style.left = left + 'px';
+        picker.style.top = top + 'px';
+        trigger.setAttribute('aria-expanded', 'true');
+        (picker.querySelector('[aria-current]') || picker.firstElementChild).focus();
+      });
+    };
+
+    picker.addEventListener('toggle', (event) => {
+      if (event.newState === 'closed') activeTrigger?.setAttribute('aria-expanded', 'false');
+    });
+    picker.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        picker.hidePopover();
+        activeTrigger?.focus();
+        return;
+      }
+      const items = Array.from(picker.children);
+      const index = items.indexOf(document.activeElement);
+      const next = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: items.length - 1 }[event.key];
+      if (next === undefined) return;
+      event.preventDefault();
+      items[(next + items.length) % items.length]?.focus();
+    });
+
+
+    bulkDialog.querySelectorAll('[data-bo-bulk-option]').forEach((select) => {
+      selectedValues.set(select, select.value);
+      configurePicker(select);
+      select.addEventListener('change', () => {
+        if (!select.selectedOptions[0].hasAttribute('data-bo-add-option')) {
+          selectedValues.set(select, select.value);
+          refreshTrigger(select);
+          return;
+        }
+        select.value = selectedValues.get(select);
+        sourceSelect = select;
+        const type = select.dataset.boBulkOption;
+        optionDialog.querySelector('h3').textContent = headings[type];
+        nameInput.maxLength = type === 'category' ? 80 : 40;
+        optionForm.reset();
+        message.textContent = '';
+        optionDialog.showModal();
+      });
+    });
+
+    bulkDialog.querySelector('[data-bo-bulk-edit-form]').addEventListener('reset', () => {
+      queueMicrotask(() => {
+        bulkDialog.querySelectorAll('[data-bo-bulk-option]').forEach((select) => {
+          selectedValues.set(select, select.value);
+          refreshTrigger(select);
+        });
+      });
+    });
+
+    optionDialog.querySelector('[data-bo-cancel-bulk-option]').addEventListener('click', () => optionDialog.close());
+    optionDialog.addEventListener('cancel', (event) => {
+      if (addButton.disabled) event.preventDefault();
+    });
+    optionDialog.addEventListener('close', () => focusSelect(sourceSelect));
+    optionForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (addButton.disabled) return;
+      const type = sourceSelect.dataset.boBulkOption;
+      const payload = new FormData(optionForm);
+      payload.set('action', 'bakery_ordering_add_bulk_option');
+      payload.set('type', type);
+      payload.set('name', nameInput.value.trim());
+      payload.delete('option_name');
+      const cancelButton = optionForm.querySelector('[data-bo-cancel-bulk-option]');
+      addButton.disabled = true;
+      cancelButton.disabled = true;
+      message.textContent = '';
+      try {
+        const response = await fetch(bulkDialog.querySelector('[name="ajax_url"]').value, { method: 'POST', body: payload });
+        const result = await response.json();
+        if (!result.success) throw new Error(result.data?.message || 'The option could not be saved.');
+        const { value, label } = result.data;
+        bulkDialog.querySelectorAll('[data-bo-bulk-option]').forEach((select) => {
+          if (select.dataset.boBulkOption === type && !Array.from(select.options).some((option) => option.value === value && !option.hasAttribute('data-bo-add-option'))) {
+            select.add(new Option(label, value), select.querySelector('[data-bo-option-divider]'));
+          }
+        });
+        sourceSelect.value = value;
+        selectedValues.set(sourceSelect, value);
+        refreshTrigger(sourceSelect);
+        optionDialog.close();
+      } catch (error) {
+        message.textContent = error instanceof SyntaxError ? 'The option could not be saved.' : error.message;
+      } finally {
+        addButton.disabled = false;
+        cancelButton.disabled = false;
+      }
+    });
+  }
+
+  const dismissPreview = document.querySelector('[data-bo-dismiss-qbo-preview]');
+  dismissPreview?.addEventListener('click', () => {
+    const url = new URL(window.location.href);
+    url.searchParams.delete('qbo_results');
+    window.history.replaceState(window.history.state, '', url);
+    dismissPreview.closest('.bo-qbo-results').remove();
+    importTrigger?.focus();
+  });
+
+  const previewForm = document.querySelector('[data-bo-qbo-preview-form]');
+  if (previewForm) {
+    const importButton = previewForm.querySelector('button[type="submit"]');
+    importButton.disabled = false;
+    previewForm.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' && event.target.matches('[data-bo-qbo-field]')) event.preventDefault();
+    });
+    previewForm.addEventListener('submit', () => {
+      const edits = {};
+      previewForm.querySelectorAll('[data-bo-qbo-field]').forEach((input) => {
+        if (input.value === input.defaultValue) return;
+        const row = input.closest('[data-bo-qbo-row]').dataset.boQboRow;
+        edits[row] ??= {};
+        edits[row][input.dataset.boQboField] = input.value;
+      });
+      previewForm.elements.qbo_edits.value = JSON.stringify(edits);
+      importButton.disabled = true;
+    });
+  }
+
   const formatPhone = (value) => {
     let digits = value.replace(/\D/g, '');
     if (digits.length > 10 && digits.startsWith('1')) digits = digits.slice(1);
@@ -102,11 +440,9 @@
       const clearFilters = app.querySelector('[data-bo-clear-filters]');
       const sortCards = (compare, active) => {
         const grid = app.querySelector('#bo-product-grid');
-        const addCard = grid?.querySelector('.bo-add-product-card');
 		const divider = grid?.querySelector('[data-bo-inactive-divider]');
         cards.sort(compare);
-		cards.filter((card) => card.dataset.boProductStatus === 'active').forEach((card) => grid?.insertBefore(card, divider || addCard));
-		if (addCard && divider) grid.insertBefore(addCard, divider);
+		cards.filter((card) => card.dataset.boProductStatus === 'active').forEach((card) => grid?.insertBefore(card, divider));
 		cards.filter((card) => card.dataset.boProductStatus === 'inactive').forEach((card) => grid?.appendChild(card));
         [sortAz, sortRecent].forEach((button) => {
           if (!button) return;
@@ -123,7 +459,8 @@
 		let visibleInactive = 0;
         cards.forEach((card) => {
           const matchesCategory = !selected || card.dataset.boProductCategories.split(' ').includes(selected);
-          const matchesSearch = !query || card.dataset.boProductName.toLowerCase().includes(query);
+          const matchesSearch = !query || card.dataset.boProductName.toLowerCase().includes(query)
+            || (card.dataset.boProductSku || '').toLowerCase().includes(query);
           const matches = matchesCategory && matchesSearch;
           card.hidden = !matches;
           if (matches) visible += 1;
@@ -559,15 +896,22 @@
         const card = cardScheduleButton.closest('.bo-product-card');
         const popover = card?.querySelector('[data-bo-card-schedule-popover]');
         const shouldOpen = popover?.hidden;
-        app.querySelectorAll('[data-bo-card-schedule-popover]').forEach((panel) => { panel.hidden = true; });
+        app.querySelectorAll('[data-bo-card-schedule-popover]').forEach((panel) => {
+          panel.hidden = true;
+          panel.closest('.bo-product-card')?.querySelector('[data-bo-open-card-schedule]')?.setAttribute('aria-expanded', 'false');
+        });
         app.querySelectorAll('[data-bo-card-category-popover], [data-bo-card-category-edit-popover]').forEach((panel) => { panel.hidden = true; });
         if (popover) {
           popover.hidden = !shouldOpen;
+          cardScheduleButton.setAttribute('aria-expanded', shouldOpen ? 'true' : 'false');
           if (shouldOpen) popover.querySelector('input[type="date"]')?.focus();
         }
       }
       if (!cardScheduleButton && !event.target.closest('.bo-card-schedule-popover')) {
-        app.querySelectorAll('[data-bo-card-schedule-popover]').forEach((panel) => { panel.hidden = true; });
+        app.querySelectorAll('[data-bo-card-schedule-popover]').forEach((panel) => {
+          panel.hidden = true;
+          panel.closest('.bo-product-card')?.querySelector('[data-bo-open-card-schedule]')?.setAttribute('aria-expanded', 'false');
+        });
       }
       const menuButton = event.target.closest('[data-bo-menu]');
       app.querySelectorAll('.bo-product-menu').forEach((menu) => {

@@ -1,5 +1,6 @@
 <?php
 $base_price = get_post_meta( $product->ID, '_bo_base_price', true );
+$cart_image = is_numeric( $base_price ) ? wp_get_attachment_image_url( get_post_thumbnail_id( $product ), 'thumbnail' ) : false;
 ?>
 <div class="bo-product-photo">
 	<?php
@@ -14,12 +15,13 @@ $base_price = get_post_meta( $product->ID, '_bo_base_price', true );
 </div>
 <div class="bo-product-details">
 	<div class="bo-product-title-row"><h3><?php echo esc_html( $product->post_title ); ?></h3></div>
+	<?php if ( '' !== $product_sku ) : ?><p class="bo-sku">SKU <?php echo esc_html( $product_sku ); ?></p><?php endif; ?>
 	<p class="bo-product-description"><?php echo esc_html( wp_trim_words( $product->post_content, 16 ) ); ?></p>
 	<p class="bo-card-order-rule"><?php echo esc_html( bakery_ordering_product_order_rule( $product_unit, $order_increment, get_post_meta( $product->ID, '_bo_unit_quantity', true ), get_post_meta( $product->ID, '_bo_packaged_by', true ) ) ); ?></p>
 	<div class="bo-shop-actions">
 		<strong><?php echo is_numeric( $base_price ) ? esc_html( '$' . number_format_i18n( (float) $base_price, 2 ) . ' / ' . $unit_suffix ) : 'Price unavailable'; ?></strong>
 		<?php if ( is_numeric( $base_price ) ) : ?>
-			<div class="bo-shop-purchase" data-product="<?php echo esc_attr( wp_json_encode( array( 'id' => $product->ID, 'name' => $product->post_title, 'price' => (float) $base_price, 'step' => $order_increment, 'unit' => $unit_suffix ) ) ); ?>">
+			<div class="bo-shop-purchase"<?php if ( $cart_image ) : ?> data-bo-cart-image="<?php echo esc_url( $cart_image, array( 'http', 'https' ) ); ?>"<?php endif; ?> data-product="<?php echo esc_attr( wp_json_encode( array( 'id' => $product->ID, 'name' => $product->post_title, 'price' => (float) $base_price, 'step' => $order_increment, 'unit' => $unit_suffix ) ) ); ?>">
 				<div class="bo-quantity-stepper" aria-label="Choose quantity">
 					<button type="button" data-quantity-change="-1" aria-label="Decrease quantity">−</button>
 					<output data-quantity-value><?php echo esc_html( $order_increment ); ?></output>

@@ -12,13 +12,20 @@ function bakery_ordering_register_wholesale_role() {
 		array( 'read' => true, 'bakery_ordering_access_wholesale' => true )
 	);
 }
-add_action( 'init', 'bakery_ordering_register_wholesale_role' );
 
 function bakery_ordering_customer_meta_key() {
 	return '_bakery_ordering_customer_' . get_current_blog_id();
 }
 
-/** Use this gate for future customer-facing wholesale features. */
+function bakery_ordering_customer_login_status( $user_id ) {
+	$user = get_userdata( $user_id );
+	if ( ! $user ) {
+		return 'missing';
+	}
+	return '' === $user->user_activation_key ? 'ready' : 'pending';
+}
+
+/** Check both the site's approval and the user's wholesale capability. */
 function bakery_ordering_can_access_wholesale( $user_id ) {
 	$profile = get_user_meta( $user_id, bakery_ordering_customer_meta_key(), true );
 	return 'approved' === ( $profile['status'] ?? '' ) && user_can( $user_id, 'bakery_ordering_access_wholesale' );
@@ -175,22 +182,42 @@ function bakery_ordering_customer_login( $name, $email ) {
 	return $login;
 }
 
-function bakery_ordering_insert_customer_user( $email, $name ) {
-	return wp_insert_user(
+function bakery_ordering_insert_customer_user( $email, $name, $username = '' ) {
+	$user_id = wp_insert_user(
 		array(
-			'user_login' => bakery_ordering_customer_login( $name, $email ),
+			'user_login' => $username ?: bakery_ordering_customer_login( $name, $email ),
 			'user_email' => $email,
 			'user_pass'  => wp_generate_password( 32 ),
 			'display_name' => $name,
+			'first_name' => $name,
 			'role'       => 'subscriber',
 		)
 	);
+	if ( ! is_wp_error( $user_id ) ) {
+		update_user_meta( $user_id, '_bakery_ordering_created_user', '1' );
+	}
+	return $user_id;
 }
 
 function bakery_ordering_add_customer_profile( $user_id, $actor, $business, $contact, $phone, $status ) {
 	$profile = array( 'status' => $status, 'business' => $business, 'contact' => $contact, 'phone' => $phone, 'group' => 0, 'tax' => 'taxable' );
 	$profile['history'] = array( bakery_ordering_customer_event( $actor, array(), $profile ) );
 	return add_user_meta( $user_id, bakery_ordering_customer_meta_key(), wp_slash( $profile ), true );
+}
+
+function bakery_ordering_customer_add_error( $code, $posted ) {
+	$key = 'bakery_ordering_customer_form_' . get_current_user_id();
+	$values = array();
+	foreach ( array( 'business', 'contact', 'phone', 'email', 'username', 'display_name_source' ) as $field ) {
+		$values[ $field ] = isset( $posted[ $field ] ) && is_string( $posted[ $field ] ) ? sanitize_text_field( wp_unslash( $posted[ $field ] ) ) : '';
+	}
+	set_transient( $key, $values, 5 * MINUTE_IN_SECONDS );
+	$dashboard = isset( $posted['dashboard'] );
+	$redirect = $dashboard
+		? add_query_arg( array( 'bakery_dashboard' => '1', 'view' => 'customers', 'customer_action' => 'add', 'error' => $code ), home_url( '/' ) )
+		: add_query_arg( array( 'page' => 'bakery-ordering-customers', 'view' => 'add', 'error' => $code ), admin_url( 'admin.php' ) );
+	wp_safe_redirect( $redirect );
+	exit;
 }
 
 function bakery_ordering_create_customer() {
@@ -204,6 +231,11 @@ function bakery_ordering_create_customer() {
 	$phone_input = trim( sanitize_text_field( bakery_ordering_customer_input( $_POST, 'phone' ) ) );
 	$phone = bakery_ordering_clean_phone( $phone_input );
 	$email = trim( bakery_ordering_customer_input( $_POST, 'email' ) );
+	$username = trim( bakery_ordering_customer_input( $_POST, 'username' ) );
+	$display_name_source = bakery_ordering_customer_input( $_POST, 'display_name_source' );
+	if ( ! in_array( $display_name_source, array( 'contact', 'business' ), true ) || ( 'business' === $display_name_source && '' === $business ) ) {
+		bakery_ordering_customer_add_error( 'display_name_source', $_POST );
+	}
 	if ( '' === $contact || ( '' !== $phone_input && '' === $phone ) || strlen( $business ) > 150 || strlen( $contact ) > 150 || ! is_email( $email ) || strlen( $email ) > 100 ) {
 		wp_die( esc_html__( 'Enter a contact name and a valid email address.', 'bakery-ordering' ), '', array( 'response' => 400, 'back_link' => true ) );
 	}
@@ -215,7 +247,22 @@ function bakery_ordering_create_customer() {
 			wp_die( esc_html__( 'You cannot use this WordPress account.', 'bakery-ordering' ), '', array( 'response' => 403 ) );
 		}
 	} else {
-		$user_id = bakery_ordering_insert_customer_user( $email, bakery_ordering_customer_name( $business, $contact ) );
+		$clean_username = sanitize_user( $username, true );
+		if ( $username !== $clean_username ) {
+			bakery_ordering_customer_add_error( 'username_characters', $_POST );
+		}
+		if ( strlen( $username ) < 3 || strlen( $username ) > 60 || ! validate_username( $username ) ) {
+			bakery_ordering_customer_add_error( 'username_invalid', $_POST );
+		}
+		$illegal_logins = apply_filters( 'illegal_user_logins', array() );
+		if ( username_exists( $username ) ) {
+			bakery_ordering_customer_add_error( 'username_taken', $_POST );
+		}
+		if ( in_array( strtolower( $username ), array_map( 'strtolower', (array) $illegal_logins ), true ) ) {
+			bakery_ordering_customer_add_error( 'username_illegal', $_POST );
+		}
+		$display_name = 'business' === $display_name_source ? $business : $contact;
+		$user_id = bakery_ordering_insert_customer_user( $email, $display_name, $username );
 		if ( is_wp_error( $user_id ) ) {
 			wp_die( esc_html( $user_id->get_error_message() ), '', array( 'response' => 400, 'back_link' => true ) );
 		}
@@ -265,12 +312,13 @@ function bakery_ordering_save_customer() {
 	$contact = trim( sanitize_text_field( bakery_ordering_customer_input( $_POST, 'contact' ) ) );
 	$phone_input = trim( sanitize_text_field( bakery_ordering_customer_input( $_POST, 'phone' ) ) );
 	$phone = bakery_ordering_clean_phone( $phone_input );
+	$display_name_source = bakery_ordering_customer_input( $_POST, 'display_name_source' );
 	$tax = bakery_ordering_customer_input( $_POST, 'tax' );
 	$group_id = absint( bakery_ordering_customer_input( $_POST, 'group' ) );
 	$tax_exempt_attachment = absint( $before['tax_exempt_attachment'] ?? 0 );
 	$tax_exempt_attachment_to_delete = 0;
 	$groups = wp_list_pluck( bakery_ordering_price_groups(), 'ID' );
-	if ( '' === $contact || ( '' !== $phone_input && '' === $phone ) || strlen( $business ) > 150 || strlen( $contact ) > 150 || ! isset( bakery_ordering_customer_statuses()[ $status ] ) || ! in_array( $tax, array( 'taxable', 'exempt' ), true )
+	if ( '' === $contact || ( '' !== $phone_input && '' === $phone ) || strlen( $business ) > 150 || strlen( $contact ) > 150 || ! in_array( $display_name_source, array( 'contact', 'business' ), true ) || ( 'business' === $display_name_source && '' === $business ) || ! isset( bakery_ordering_customer_statuses()[ $status ] ) || ! in_array( $tax, array( 'taxable', 'exempt' ), true )
 		|| ( $group_id && ! in_array( $group_id, $groups, true ) ) ) {
 		wp_die( esc_html__( 'Select a valid status, pricing group, and tax setting.', 'bakery-ordering' ), '', array( 'response' => 400 ) );
 	}
@@ -302,7 +350,7 @@ function bakery_ordering_save_customer() {
 		update_post_meta( $attachment_id, '_bakery_ordering_customer_id', $user_id );
 	}
 
-	$after = array_replace( $before, array( 'status' => $status, 'business' => $business, 'contact' => $contact, 'phone' => $phone, 'group' => $group_id, 'tax' => $tax, 'tax_exempt_attachment' => $tax_exempt_attachment ) );
+	$after = array_replace( $before, array( 'status' => $status, 'business' => $business, 'contact' => $contact, 'phone' => $phone, 'group' => $group_id, 'tax' => $tax, 'display_name_source' => $display_name_source, 'tax_exempt_attachment' => $tax_exempt_attachment ) );
 	if ( $after !== $before ) {
 		$after['history'][] = bakery_ordering_customer_event( get_current_user_id(), $before, $after );
 		if ( ! update_user_meta( $user_id, $key, wp_slash( $after ), $before ) ) {
@@ -313,9 +361,26 @@ function bakery_ordering_save_customer() {
 		wp_delete_attachment( $tax_exempt_attachment_to_delete, true );
 	}
 
-	$display_name = bakery_ordering_customer_name( $business, $contact );
-	if ( $display_name !== $user->display_name ) {
-		wp_update_user( array( 'ID' => $user_id, 'display_name' => $display_name ) );
+	$display_name = 'business' === $display_name_source ? $business : $contact;
+	global $wpdb;
+	$updated = $wpdb->update(
+		$wpdb->users,
+		array( 'display_name' => $display_name ),
+		array( 'ID' => $user_id ),
+		array( '%s' ),
+		array( '%d' )
+	);
+	if ( false === $updated ) {
+		wp_die( esc_html__( 'The WordPress display name could not be saved.', 'bakery-ordering' ), '', array( 'response' => 500 ) );
+	}
+	// The Users list builds its Name column from first_name and last_name.
+	// Keep the selected name together so business names and single names render verbatim.
+	update_user_meta( $user_id, 'first_name', wp_slash( $display_name ) );
+	delete_user_meta( $user_id, 'last_name' );
+	clean_user_cache( $user_id );
+	$user = get_userdata( $user_id );
+	if ( ! $user || $user->display_name !== $display_name || $user->first_name !== $display_name || '' !== (string) $user->last_name ) {
+		wp_die( esc_html__( 'WordPress did not save the selected display name. Reload the profile and try again.', 'bakery-ordering' ), '', array( 'response' => 500 ) );
 	}
 
 	// Preserve existing roles. Read the latest profile in case another manager saved concurrently.
@@ -332,6 +397,49 @@ function bakery_ordering_save_customer() {
 }
 add_action( 'admin_post_bakery_ordering_save_customer', 'bakery_ordering_save_customer' );
 
+function bakery_ordering_delete_customer() {
+	if ( 'POST' !== $_SERVER['REQUEST_METHOD'] ) {
+		wp_die( esc_html__( 'Invalid request method.', 'bakery-ordering' ), '', array( 'response' => 405 ) );
+	}
+	$user_id = absint( bakery_ordering_customer_input( $_POST, 'customer_id' ) );
+	if ( ! $user_id || ! current_user_can( 'manage_options' ) || ! current_user_can( 'delete_user', $user_id ) ) {
+		wp_die( esc_html__( 'You cannot delete this customer.', 'bakery-ordering' ), '', array( 'response' => 403 ) );
+	}
+	check_admin_referer( 'bakery_ordering_delete_customer_' . $user_id );
+	$user = get_userdata( $user_id );
+	$profile = get_user_meta( $user_id, bakery_ordering_customer_meta_key(), true );
+	if ( ! $user || $user_id === get_current_user_id() || in_array( 'administrator', $user->roles, true ) || in_array( 'shop_manager', $user->roles, true ) || user_can( $user_id, 'manage_options' ) || user_can( $user_id, 'manage_woocommerce' ) ) {
+		wp_die( esc_html__( 'This account cannot be deleted.', 'bakery-ordering' ), '', array( 'response' => 403 ) );
+	}
+	$attachment_id = absint( $profile['tax_exempt_attachment'] ?? 0 );
+	delete_user_meta( $user_id, bakery_ordering_customer_meta_key() );
+	$user->remove_role( 'bakery_ordering_wholesale' );
+	if ( $attachment_id && absint( get_post_meta( $attachment_id, '_bakery_ordering_customer_id', true ) ) === $user_id ) {
+		wp_delete_attachment( $attachment_id, true );
+	}
+	$remaining_roles = array_diff( $user->roles, array( 'subscriber', 'customer' ) );
+	$has_orders = function_exists( 'wc_get_orders' ) && wc_get_orders( array( 'customer_id' => $user_id, 'limit' => 1, 'return' => 'ids' ) );
+	$can_delete_account = '1' === get_user_meta( $user_id, '_bakery_ordering_created_user', true ) && ! $remaining_roles && ! $has_orders;
+	if ( $can_delete_account ) {
+		wp_delete_user( $user_id );
+		$notice = 'deleted';
+	} else {
+		$notice = 'kept';
+	}
+	$dashboard = isset( $_POST['dashboard'] );
+	$redirect = $dashboard
+		? add_query_arg( array( 'bakery_dashboard' => '1', 'view' => 'customers', 'customer_deleted' => $notice ), home_url( '/' ) )
+		: add_query_arg( array( 'page' => 'bakery-ordering-customers', 'customer_deleted' => $notice ), admin_url( 'admin.php' ) );
+	wp_safe_redirect( $redirect );
+	exit;
+}
+add_action( 'admin_post_bakery_ordering_delete_customer', 'bakery_ordering_delete_customer' );
+
+function bakery_ordering_customer_status_meta_query( $status ) {
+	// Status is the first key. Exclude old statuses inside the history.
+	return array( 'key' => bakery_ordering_customer_meta_key(), 'compare' => 'REGEXP', 'value' => '^a:[0-9]+:[{]' . serialize( 'status' ) . serialize( $status ) );
+}
+
 function bakery_ordering_customers_page() {
 	if ( ! current_user_can( 'manage_options' ) ) {
 		return;
@@ -344,6 +452,12 @@ function bakery_ordering_customers_page() {
 	$can_add = current_user_can( 'create_users' );
 	$show_add = $dashboard_mode ? 'add' === bakery_ordering_customer_input( $_GET, 'customer_action' ) : 'add' === bakery_ordering_customer_input( $_GET, 'view' );
 	echo '<div class="bo-customer-area"><div class="bo-card bo-catalog-panel bo-customer-panel">';
+	$deleted_notice = bakery_ordering_customer_input( $_GET, 'customer_deleted' );
+	if ( 'deleted' === $deleted_notice ) {
+		echo '<div class="notice notice-success"><p>' . esc_html__( 'Customer and login deleted.', 'bakery-ordering' ) . '</p></div>';
+	} elseif ( 'kept' === $deleted_notice ) {
+		echo '<div class="notice notice-info"><p>' . esc_html__( 'Customer removed. WordPress account kept because it has orders or other roles.', 'bakery-ordering' ) . '</p></div>';
+	}
 	if ( $user_id ) {
 		echo '<p class="bo-customer-back"><a href="' . esc_url( $base_url ) . '">← ' . esc_html__( 'All customers', 'bakery-ordering' ) . '</a></p>';
 	}
@@ -383,8 +497,7 @@ function bakery_ordering_customers_page() {
 		array(
 			'meta_query'     => array(
 				isset( $statuses[ $status ] )
-					// Status is the first key. Exclude old statuses inside the history.
-					? array( 'key' => bakery_ordering_customer_meta_key(), 'compare' => 'REGEXP', 'value' => '^a:[0-9]+:[{]' . serialize( 'status' ) . serialize( $status ) )
+					? bakery_ordering_customer_status_meta_query( $status )
 					: array( 'key' => bakery_ordering_customer_meta_key(), 'compare' => 'EXISTS' ),
 			),
 			'include'        => '' === $search ? array() : $search_ids,
