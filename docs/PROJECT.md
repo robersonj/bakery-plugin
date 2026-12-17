@@ -219,3 +219,5 @@ Confirm the permanent file types, upload limits, and attachment retention and cl
 Senders can delete their own messages from both sides of a conversation. Deleted messages leave a placeholder, and quoted replies to them show “Message deleted.” This action removes access to attachments through chat. Permanent storage retention and cleanup remain open.
 
 Deleting a message sent by someone else hides it only for the account that chose Delete. The confirmation distinguishes this from deleting a message for everyone.
+
+Senders can right-click their own sent text and choose **Edit** in either Messages view. Editing uses the reply box and restores any unsent draft, queued attachments, and quoted reply when the sender saves or cancels. The edited message and its quoted excerpts update for both sides. The conversation shows an Edited label, and the original send time, receipts, and attachments stay with the message.

@@ -311,7 +311,6 @@ body:has(.bo-cart-launch) .bo-messenger { bottom: 96px; }
 .bo-inbox-message { align-self: flex-start; max-width: 72%; overflow-wrap: anywhere; }
 .bo-inbox-message.is-own { align-self: flex-end; }
 .bo-dashboard .bo-inbox-message > .bo-inbox-bubble-text {
-	white-space: pre-wrap;
 	background: #f1f4f2;
 	color: #1a2420;
 	border-radius: 18px 18px 18px 5px;
@@ -319,6 +318,7 @@ body:has(.bo-cart-launch) .bo-messenger { bottom: 96px; }
 	padding: 10px 16px;
 	line-height: 1.45;
 }
+.bo-dashboard .bo-inbox-bubble-text > .bo-message-body { white-space: pre-wrap; }
 .bo-dashboard .bo-inbox-message.is-own > .bo-inbox-bubble-text { background: #275846; color: #fff; border-radius: 18px 18px 5px 18px; }
 .bo-inbox-message > footer { font-size: 13px; color: #455c51; margin-top: 4px; }
 .bo-inbox-message.is-own > footer { text-align: right; }
@@ -552,7 +552,17 @@ body:has(.bo-cart-launch) .bo-messenger-window { max-height: calc(100dvh - 184px
 	cursor: pointer;
 }
 .bo-message-action-menu button:hover, .bo-message-action-menu button:focus-visible { background: #e8f1eb; outline: 2px solid #739889; }
-.bo-message-action-menu > button + button { color: #902e24; }
+.bo-message-action-menu > .bakery-ordering-message-delete-action { color: #902e24; }
+.bakery-ordering-message-edited {
+	display: inline-block;
+	margin-inline-start: .45em;
+	font-size: 11px;
+	opacity: .82;
+}
+[data-bakery-ordering-editing] > :is([data-bo-reply-preview], [data-bo-attachment-preview], [data-bo-attachment-control]) {
+	display: none;
+}
+[data-bakery-ordering-editing] > .bakery_ordering_emoji_field { grid-column: 1 / -2; }
 .bakery_ordering_reaction_quick {
 	display: flex;
 	flex-wrap: wrap;

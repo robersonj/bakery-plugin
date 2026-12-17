@@ -107,7 +107,7 @@ foreach ( bakery_ordering_standing_order_customer_actions() as $bakery_ordering_
 foreach ( $bakery_ordering_customer_view_actions as $bakery_ordering_customer_view_action ) {
 	add_action( 'admin_post_bakery_ordering_' . $bakery_ordering_customer_view_action, 'bakery_ordering_enter_customer_action', 0 );
 }
-foreach ( array( 'poll', 'thread', 'send', 'mark_read', 'delete', 'react' ) as $bakery_ordering_customer_view_action ) {
+foreach ( array( 'poll', 'thread', 'send', 'mark_read', 'delete', 'react', 'edit' ) as $bakery_ordering_customer_view_action ) {
 	add_action( 'wp_ajax_bakery_ordering_messages_' . $bakery_ordering_customer_view_action, 'bakery_ordering_enter_customer_action', 0 );
 }
 add_action( 'wp_ajax_bakery_ordering_message_typing', 'bakery_ordering_enter_customer_action', 0 );

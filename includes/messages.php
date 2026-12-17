@@ -125,11 +125,28 @@ function bakery_ordering_messages_encode_legacy_text( $text, $table, $column ) {
 }
 
 function bakery_ordering_messages_body( $post ) {
+	$edit = bakery_ordering_messages_edit_payload( $post->ID );
+	if ( $edit ) {
+		return $edit['body'];
+	}
 	if ( get_post_meta( $post->ID, '_bo_message_body_json', true ) ) {
 		$decoded = json_decode( $post->post_content, true );
 		return is_string( $decoded ) ? $decoded : '';
 	}
 	return $post->post_content;
+}
+
+function bakery_ordering_messages_edit_payload( $id ) {
+	$edit = get_post_meta( $id, '_bo_message_edit', true );
+	if ( ! is_array( $edit ) ) {
+		return null;
+	}
+	$body = base64_decode( $edit['body'], true );
+	return array(
+		'version' => (int) $edit['version'],
+		'body' => $body,
+		'excerpt' => wp_html_excerpt( $body, 120, '…' ),
+	);
 }
 
 function bakery_ordering_messages_quote( $id, $thread ) {
@@ -138,10 +155,12 @@ function bakery_ordering_messages_quote( $id, $thread ) {
 		return null;
 	}
 	$deleted = get_post_meta( $id, '_bo_message_deleted', true );
+	$edit = $deleted ? null : bakery_ordering_messages_edit_payload( $id );
 	return array(
 		'id' => (int) $id,
 		'name' => get_post_meta( $id, '_bo_sender_name', true ),
-		'excerpt' => $deleted ? 'Message deleted' : ( wp_html_excerpt( bakery_ordering_messages_body( $post ), 120, '…' ) ?: 'Attachment' ),
+		'excerpt' => $deleted ? 'Message deleted' : ( $edit['excerpt'] ?? ( wp_html_excerpt( bakery_ordering_messages_body( $post ), 120, '…' ) ?: 'Attachment' ) ),
+		'edit_version' => $edit['version'] ?? 0,
 	);
 }
 
@@ -173,6 +192,7 @@ function bakery_ordering_messages_valid_reaction( $emoji ) {
 function bakery_ordering_messages_payload( $id ) {
 	$post = get_post( $id );
 	$deleted = (bool) get_post_meta( $id, '_bo_message_deleted', true );
+	$edit = $deleted ? null : bakery_ordering_messages_edit_payload( $id );
 	$sender_role = get_post_meta( $id, '_bo_sender_role', true );
 	$sender_id = (int) get_post_meta( $id, '_bo_sender_id', true );
 	$avatar = ! $deleted && 'customer' === $sender_role ? bakery_ordering_messages_customer_avatar( $sender_id ) : array();
@@ -189,7 +209,8 @@ function bakery_ordering_messages_payload( $id ) {
 		'reactions' => $deleted ? array() : bakery_ordering_messages_reactions( $id ),
 		'attachments' => $deleted ? array() : bakery_ordering_message_attachment_payload( $id ),
 		'id' => (int) $id, 'role' => $sender_role,
-		'name' => $name, 'body' => $deleted ? '' : bakery_ordering_messages_body( $post ),
+		'name' => $name, 'body' => $deleted ? '' : ( $edit['body'] ?? bakery_ordering_messages_body( $post ) ),
+		'edit_version' => $edit['version'] ?? 0,
 		'at' => get_post_meta( $id, '_bo_message_at', true ),
 		'display_at' => wp_date( 'M j, Y g:i a', strtotime( get_post_meta( $id, '_bo_message_at', true ) ), wp_timezone() ),
 	);
@@ -200,6 +221,13 @@ function bakery_ordering_messages_header( $thread ) {
 	$preview = get_post_meta( $thread, '_bo_last_message_preview', true );
 	if ( is_array( $preview ) ) {
 		$preview = json_decode( $preview['json'] ?? 'null', true );
+	}
+	$last_id = (int) get_post_meta( $thread, '_bo_last_message_id', true );
+	if ( $last_id && ! get_post_meta( $last_id, '_bo_message_deleted', true ) ) {
+		$edit = bakery_ordering_messages_edit_payload( $last_id );
+		if ( $edit ) {
+			$preview = wp_html_excerpt( $edit['body'], 100, '…' );
+		}
 	}
 	return array(
 		'id' => (int) $thread, 'customer_id' => $id, 'name' => bakery_ordering_messages_name( $id ),
@@ -604,6 +632,55 @@ function bakery_ordering_messages_ajax_delete() {
 	wp_send_json_success( array( 'id' => $id, 'hidden_for_me' => 'hidden' === $result ) );
 }
 
+function bakery_ordering_messages_ajax_edit() {
+	bakery_ordering_messages_ajax_guard();
+	list( $customer, $role, $thread ) = bakery_ordering_messages_request_access();
+	$id = absint( bakery_ordering_customer_input( $_POST, 'message_id' ) );
+	$version = filter_var( bakery_ordering_customer_input( $_POST, 'version' ), FILTER_VALIDATE_INT, array( 'options' => array( 'min_range' => 0 ) ) );
+	$text = bakery_ordering_customer_input( $_POST, 'body' );
+	$length = preg_match_all( '/./us', $text );
+	$body = sanitize_textarea_field( $text );
+	if ( false === $version || false === $length || $length > 2000 || '' === trim( $body ) ) {
+		wp_send_json_error( array( 'message' => 'Enter a message of up to 2,000 characters.' ), 400 );
+	}
+
+	$result = bakery_ordering_with_standing_customer_lock( 'message-thread-' . $customer, static function () use ( $id, $thread, $role, $body, $version ) {
+		$post = $id ? get_post( $id ) : null;
+		$user = get_current_user_id();
+		if ( ! $thread || ! $post || 'bo_message' !== $post->post_type || 'private' !== $post->post_status
+			|| (int) $post->post_parent !== (int) $thread || $role !== get_post_meta( $id, '_bo_sender_role', true )
+			|| $user !== (int) get_post_meta( $id, '_bo_sender_id', true ) || get_post_meta( $id, '_bo_message_deleted', true )
+			|| in_array( $user, array_map( 'intval', get_post_meta( $id, '_bo_message_hidden_by', false ) ), true ) ) {
+			return new WP_Error( 'unavailable', 'This message is unavailable for editing.', 403 );
+		}
+		$edit = bakery_ordering_messages_edit_payload( $id );
+		$current = $edit['body'] ?? bakery_ordering_messages_body( $post );
+		if ( '' === $current ) {
+			return new WP_Error( 'unavailable', 'This message has no text to edit.', 403 );
+		}
+		if ( $body === $current ) {
+			return $edit;
+		}
+		$current_version = $edit['version'] ?? 0;
+		if ( $version !== $current_version ) {
+			return new WP_Error( 'changed', 'This message changed in another window. Copy your draft, then reopen Edit.', 409 );
+		}
+		// Store the body and version together. Base64 preserves Unicode on legacy database connections.
+		if ( ! update_post_meta( $id, '_bo_message_edit', array( 'version' => $current_version + 1, 'body' => base64_encode( $body ) ) ) ) {
+			return new WP_Error( 'save', 'Could not save your edit. Try again.', 500 );
+		}
+		bakery_ordering_messages_bump_revision();
+		return bakery_ordering_messages_edit_payload( $id );
+	} );
+	if ( 'busy' === $result ) {
+		wp_send_json_error( array( 'message' => 'Conversation is busy. Try again.' ), 409 );
+	}
+	if ( is_wp_error( $result ) ) {
+		wp_send_json_error( array( 'message' => $result->get_error_message() ), $result->get_error_data() );
+	}
+	wp_send_json_success( $result );
+}
+
 function bakery_ordering_messages_ajax_mark_read() {
 	bakery_ordering_messages_ajax_guard();
 	list( $customer, $role ) = bakery_ordering_messages_request_access();
@@ -650,6 +727,7 @@ function bakery_ordering_messages_ajax_poll() {
 	$deleted = array();
 	$hidden = array();
 	$reactions = array();
+	$edits = array();
 	foreach ( array( 'receipt_thread', 'receipt_popup' ) as $field ) {
 		$receipt_thread = $manager ? absint( bakery_ordering_customer_input( $_POST, $field ) ) : bakery_ordering_messages_thread_id( get_current_user_id() );
 		if ( $receipt_thread && bakery_ordering_messages_access( $receipt_thread, 0, $manager ? 'manager' : 'customer' ) ) {
@@ -677,6 +755,19 @@ function bakery_ordering_messages_ajax_poll() {
 				}
 			}
 
+			if ( ! isset( $edits[ $receipt_thread ] ) && $receipt_thread === absint( bakery_ordering_customer_input( $_POST, $field ) ) ) {
+				$edits[ $receipt_thread ] = array();
+				$edited = get_posts( array(
+					'post_type' => 'bo_message', 'post_status' => 'private', 'post_parent' => $receipt_thread,
+					'fields' => 'ids', 'posts_per_page' => -1, 'meta_key' => '_bo_message_edit',
+				) );
+				$edited = array_diff( $edited, $deleted[ $receipt_thread ], $hidden[ $receipt_thread ] );
+				update_meta_cache( 'post', $edited );
+				foreach ( $edited as $id ) {
+					$edits[ $receipt_thread ][ $id ] = bakery_ordering_messages_edit_payload( $id );
+				}
+			}
+
 			$reader = $manager ? 'customer' : 'manager';
 			$receipts[ $receipt_thread ] = (int) get_post_meta( $receipt_thread, '_bo_' . $reader . '_last_read_id', true );
 		}
@@ -691,7 +782,7 @@ function bakery_ordering_messages_ajax_poll() {
 	}
 
 	if ( $since >= $last ) {
-		wp_send_json_success( array( 'changed' => false, 'last_id' => $last, 'unread' => $unread, 'receipts' => $receipts, 'deleted' => $deleted, 'hidden' => $hidden, 'reactions' => $reactions, 'threads' => $threads, 'revision' => $revision, 'typing' => $typing ) );
+		wp_send_json_success( array( 'changed' => false, 'last_id' => $last, 'unread' => $unread, 'receipts' => $receipts, 'deleted' => $deleted, 'hidden' => $hidden, 'reactions' => $reactions, 'edits' => $edits, 'threads' => $threads, 'revision' => $revision, 'typing' => $typing ) );
 	}
 	global $wpdb;
 	$args = array( 'bo_message', 'private', $since, '_bo_sender_role', $manager ? 'customer' : 'manager' );
@@ -724,10 +815,10 @@ function bakery_ordering_messages_ajax_poll() {
 	$message_sql .= ' ORDER BY ID DESC LIMIT 100';
 	$message_ids = $wpdb->get_col( $wpdb->prepare( $message_sql, $message_args ) );
 	$messages = array_map( 'bakery_ordering_messages_payload', array_reverse( $message_ids ) );
-	wp_send_json_success( array( 'changed' => true, 'last_id' => $last, 'revision' => $revision, 'unread' => $unread, 'incoming' => $incoming, 'receipts' => $receipts, 'deleted' => $deleted, 'hidden' => $hidden, 'messages' => $messages, 'threads' => $threads, 'typing' => $typing ) );
+	wp_send_json_success( array( 'changed' => true, 'last_id' => $last, 'revision' => $revision, 'unread' => $unread, 'incoming' => $incoming, 'receipts' => $receipts, 'deleted' => $deleted, 'hidden' => $hidden, 'edits' => $edits, 'messages' => $messages, 'threads' => $threads, 'typing' => $typing ) );
 }
 
-foreach ( array( 'poll', 'thread', 'send', 'mark_read', 'customers', 'delete', 'react' ) as $action ) {
+foreach ( array( 'poll', 'thread', 'send', 'mark_read', 'customers', 'delete', 'react', 'edit' ) as $action ) {
 	add_action( 'wp_ajax_bakery_ordering_messages_' . $action, 'bakery_ordering_messages_ajax_' . $action );
 }
 

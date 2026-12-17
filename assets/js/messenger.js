@@ -42,6 +42,7 @@
   const pendingIds = new WeakMap();
   const attachmentDrafts = new Map();
   const replyDrafts = new Map();
+  const bakery_ordering_message_edits = new WeakMap();
   const attachmentPickers = new WeakMap();
   let last = config.last;
   let revision = config.revision;
@@ -365,6 +366,7 @@
     const quote = document.createElement('blockquote');
     quote.className = 'bo-message-quote';
     quote.dataset.boQuoteId = reply.id;
+    quote.dataset.bakeryOrderingEditVersion = reply.edit_version || 0;
     const author = document.createElement('strong');
     author.textContent = 'Reply to ' + reply.name;
     const excerpt = document.createElement('span');
@@ -500,8 +502,10 @@
       const text = document.createElement('span');
       text.className = 'bo-message-body';
       text.textContent = message.body;
+      text.dataset.bakeryOrderingEditVersion = message.edit_version || 0;
       if (avatar) bubble.append(avatar);
       bubble.append(text);
+      if (message.edit_version) text.after(bakery_ordering_edited_label());
       if (!message.attachments?.length) bubble.append(time);
       article.append(bubble);
     }
@@ -726,6 +730,7 @@
   }
 
   function selectPopupCustomer(item) {
+    bakery_ordering_restore_message_draft(compose);
     bakery_ordering_stop_typing(compose);
     drafts.set(customer, body.value);
     customer = Number(item.customer_id);
@@ -786,6 +791,7 @@
   }
 
   async function openPopupPicker() {
+    bakery_ordering_restore_message_draft(compose);
     bakery_ordering_stop_typing(compose);
     generation++;
     history.hidden = true;
@@ -954,7 +960,7 @@
     latest = data.messages.at(-1)?.id || 0;
     history.scrollTop = follow ? history.scrollHeight : top;
     compose.hidden = false;
-    fitPopupDraft();
+    fitMessageDraft(compose);
     const item = config.manager ? threads.find((entry) => Number(entry.id) === Number(thread)) || draftCustomer : null;
     const name = config.manager ? data.name : 'Hos Bakery';
     setPopupHeader(name, config.manager ? 'Wholesale customer' : 'Direct message', item);
@@ -967,6 +973,7 @@
 
   function showPopup(id = 0, customerId = 0, manual = true) {
     if (config.manager && id && id !== thread) {
+      bakery_ordering_restore_message_draft(compose);
       bakery_ordering_stop_typing(compose);
       compose.hidden = true;
       drafts.set(customer, body.value);
@@ -990,6 +997,8 @@
     loading.then(() => {
       if (config.manager && open) renderRail();
       if (config.manager && thread && !threads.some((item) => Number(item.id) === thread) && !id) {
+        bakery_ordering_restore_message_draft(compose);
+        drafts.set(customer, body.value);
         thread = 0;
         customer = 0;
         body.value = '';
@@ -1001,6 +1010,7 @@
   }
 
   function hidePopup() {
+    bakery_ordering_restore_message_draft(compose);
     bakery_ordering_stop_typing(compose);
     open = false;
     hideRailTooltip();
@@ -1108,7 +1118,7 @@
     }
 
     function add(incoming) {
-      if (form.dataset.sending) return;
+      if (form.dataset.sending || bakery_ordering_message_edits.has(form)) return;
       const pending = [...files()];
       const errors = new Set();
       incoming.forEach((file) => {
@@ -1186,6 +1196,7 @@
     const isPopup = history.contains(article);
     const form = isPopup ? compose : document.querySelector('[data-bo-message-compose]');
     if (!form || article.hasAttribute('data-message-deleted')) return;
+    bakery_ordering_restore_message_draft(form);
     const text = article.querySelector('.bo-message-body')?.textContent || 'Attachment';
     replyDrafts.set(replyKey(form), {
       id: Number(article.dataset.messageId),
@@ -1216,6 +1227,127 @@
     if (!container || !ids.length) return;
     ids.forEach((id) => container.querySelector('[data-message-id="' + Number(id) + '"]')?.remove());
     groupMessages(container === history ? history : stream);
+  }
+
+  function bakery_ordering_edited_label() {
+    const label = document.createElement('span');
+    label.className = 'bakery-ordering-message-edited';
+    label.textContent = 'Edited';
+    return label;
+  }
+
+  function bakery_ordering_apply_message_edit(container, form, id, edit) {
+    if (!container || !edit) return;
+    const body = container.querySelector('[data-message-id="' + Number(id) + '"] .bo-message-body');
+    if (body && Number(body.dataset.bakeryOrderingEditVersion || 0) < edit.version) {
+      body.textContent = edit.body;
+      body.dataset.bakeryOrderingEditVersion = edit.version;
+      if (!body.nextElementSibling?.classList.contains('bakery-ordering-message-edited')) {
+        body.after(bakery_ordering_edited_label());
+      }
+    }
+    container.querySelectorAll('[data-bo-quote-id="' + Number(id) + '"]').forEach((quote) => {
+      if (Number(quote.dataset.bakeryOrderingEditVersion || 0) >= edit.version) return;
+      quote.querySelector('span').textContent = edit.excerpt;
+      quote.dataset.bakeryOrderingEditVersion = edit.version;
+    });
+    const draft = form && replyDrafts.get(replyKey(form));
+    if (draft?.id === Number(id) && (draft.editVersion || 0) < edit.version) {
+      draft.excerpt = edit.excerpt;
+      draft.editVersion = edit.version;
+      renderReply(form);
+    }
+  }
+
+  function bakery_ordering_restore_message_draft(form, focus = false) {
+    const edit = bakery_ordering_message_edits.get(form);
+    if (!edit) return;
+    bakery_ordering_message_edits.delete(form);
+    form.removeAttribute('data-bakery-ordering-editing');
+    edit.banner.remove();
+    edit.submit.textContent = edit.submitLabel;
+    edit.submit.disabled = false;
+    edit.feedback.textContent = edit.previousFeedback;
+    const field = form.elements.body;
+    field.value = edit.draft;
+    field.readOnly = false;
+    field.setSelectionRange(...edit.selection);
+    fitMessageDraft(form);
+    if (focus) field.focus({ preventScroll: true });
+  }
+
+  function bakery_ordering_edit_message(form, article, threadId, customerId) {
+    if (form.dataset.sending) return;
+    const existing = bakery_ordering_message_edits.get(form);
+    const field = form.elements.body;
+    const id = Number(article.dataset.messageId);
+    closeMessageActions();
+    if (existing?.id === id || existing?.saving) {
+      field.focus({ preventScroll: true });
+      return;
+    }
+    bakery_ordering_restore_message_draft(form);
+    bakery_ordering_stop_typing(form);
+
+    const message = article.querySelector('.bo-message-body');
+    const submit = form.querySelector('button[type="submit"]');
+    const feedback = form.querySelector('[data-bo-message-status], [data-bo-messenger-status]');
+    const banner = document.createElement('div');
+    banner.className = 'bo-message-reply-preview';
+    const heading = document.createElement('strong');
+    heading.className = 'bo-message-reply-context';
+    heading.textContent = 'Editing message';
+    heading.setAttribute('role', 'status');
+    const cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.textContent = 'Cancel';
+    cancel.setAttribute('aria-label', 'Cancel edit');
+    cancel.addEventListener('click', () => bakery_ordering_restore_message_draft(form, true));
+    banner.append(heading, cancel);
+    bakery_ordering_message_edits.set(form, {
+      id, threadId, customerId, version: Number(message.dataset.bakeryOrderingEditVersion || 0),
+      draft: field.value, selection: [field.selectionStart, field.selectionEnd, field.selectionDirection],
+      submit, submitLabel: submit.textContent, feedback, previousFeedback: feedback.textContent, banner, cancel
+    });
+
+    form.setAttribute('data-bakery-ordering-editing', '');
+    form.prepend(banner);
+    submit.textContent = 'Save';
+    feedback.textContent = '';
+    field.value = message.textContent;
+    fitMessageDraft(form);
+    field.focus({ preventScroll: true });
+    field.setSelectionRange(field.value.length, field.value.length);
+  }
+
+  async function bakery_ordering_save_message_edit(form, edit) {
+    if (edit.saving) return;
+    const field = form.elements.body;
+    const text = field.value.trim();
+    if (!text) {
+      edit.feedback.textContent = 'Enter a message.';
+      field.focus({ preventScroll: true });
+      return;
+    }
+    edit.saving = field.readOnly = edit.cancel.disabled = edit.submit.disabled = true;
+    edit.feedback.textContent = 'Saving…';
+    try {
+      const update = await request('edit', {
+        message_id: edit.id, thread_id: edit.threadId, customer_id: edit.customerId,
+        body: text, version: edit.version
+      });
+      if (Number(full?.dataset.thread) === edit.threadId) bakery_ordering_apply_message_edit(full, fullForm, edit.id, update);
+      if (open && Number(thread) === edit.threadId) bakery_ordering_apply_message_edit(history, compose, edit.id, update);
+      if (bakery_ordering_message_edits.get(form) === edit) {
+        bakery_ordering_restore_message_draft(form, true);
+      }
+      bakery_ordering_schedule_poll(true);
+    } catch (error) {
+      if (bakery_ordering_message_edits.get(form) !== edit) return;
+      edit.feedback.textContent = error.message;
+      edit.saving = field.readOnly = edit.cancel.disabled = edit.submit.disabled = false;
+      field.focus({ preventScroll: true });
+    }
   }
 
   const bakery_ordering_reaction_pending = new Set();
@@ -1303,15 +1435,19 @@
     if (trigger) bakery_ordering_show_reaction_menu(article, contextMenu);
     else actionMenu.setAttribute('aria-label', 'Message actions');
     if (contextMenu) {
-      const addAction = (text, handler) => {
+      const addAction = (text, handler, className = '') => {
         const button = document.createElement('button');
         button.type = 'button';
         button.textContent = text;
+        button.className = className;
         button.addEventListener('click', handler);
         actionMenu.append(button);
       };
       addAction('Reply', () => bakery_ordering_reply_to_message(article));
       const deleteForEveryone = article.hasAttribute('data-can-delete');
+      if (deleteForEveryone && article.querySelector('.bo-message-body')) {
+        addAction('Edit', () => bakery_ordering_edit_message(form, article, chatThread, chatCustomer));
+      }
       addAction('Delete', async () => {
         closeMessageActions(true);
         const prompt = deleteForEveryone ? 'Delete this message for everyone in the conversation?' : 'Delete this message from your view? Other participants will still see it.';
@@ -1335,7 +1471,7 @@
         } catch (error) {
           feedback.textContent = error.message;
         }
-      });
+      }, 'bakery-ordering-message-delete-action');
     }
     const anchor = activeTrigger.getBoundingClientRect();
     actionMenu.hidden = false;
@@ -1882,10 +2018,20 @@
     });
     const draft = form.elements.body;
     draft.addEventListener('input', () => {
+      fitMessageDraft(form);
+      if (bakery_ordering_message_edits.has(form)) return;
       pendingIds.delete(form);
       bakery_ordering_track_typing(form);
     });
     draft.addEventListener('keydown', (event) => {
+      const edit = bakery_ordering_message_edits.get(form);
+      if (event.key === 'Escape' && !event.isComposing && edit &&
+          !form.querySelector('.bakery_ordering_emoji_picker:not([hidden])')) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (!edit.saving) bakery_ordering_restore_message_draft(form, true);
+        return;
+      }
       // Safari can report the IME confirmation key after composition has ended.
       if (event.key !== 'Enter' || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey ||
           event.isComposing || event.keyCode === 229) return;
@@ -1893,14 +2039,19 @@
       if (!event.repeat && !form.dataset.sending) form.requestSubmit();
     });
   });
-  function fitPopupDraft() {
-    body.style.height = 'auto';
-    body.style.height = Math.min(108, body.scrollHeight + 2) + 'px';
+  function fitMessageDraft(form) {
+    const field = form.elements.body;
+    field.style.height = 'auto';
+    field.style.height = Math.min(form === compose ? 108 : 118, field.scrollHeight + 2) + 'px';
   }
-  body.addEventListener('input', fitPopupDraft);
 
   compose.addEventListener('submit', (event) => {
     event.preventDefault();
+    const edit = bakery_ordering_message_edits.get(compose);
+    if (edit) {
+      bakery_ordering_save_message_edit(compose, edit);
+      return;
+    }
     const text = body.value.trim();
     if (config.manager && !customer) return;
     if (!text && !attachmentPickers.get(compose).files().length) {
@@ -1917,7 +2068,7 @@
         return;
       }
       body.value = '';
-      fitPopupDraft();
+      fitMessageDraft(compose);
       thread = result.thread;
       if (config.manager) {
         fullLink.href = config.fullUrl + '&thread=' + thread;
@@ -1939,14 +2090,13 @@
   if (fullForm && full) {
     const fullHistory = full.querySelector('[data-bo-message-history]');
     const fullStatus = fullForm.querySelector('[data-bo-message-status]');
-    const draft = fullForm.elements.body;
-    const fitDraft = () => {
-      draft.style.height = 'auto';
-      draft.style.height = Math.min(118, draft.scrollHeight + 2) + 'px';
-    };
-    draft.addEventListener('input', fitDraft);
     fullForm.addEventListener('submit', (event) => {
       event.preventDefault();
+      const edit = bakery_ordering_message_edits.get(fullForm);
+      if (edit) {
+        bakery_ordering_save_message_edit(fullForm, edit);
+        return;
+      }
       const text = fullForm.elements.body.value.trim();
       if (!text && !attachmentPickers.get(fullForm).files().length) {
         fullStatus.textContent = 'Enter a message or attach a file.';
@@ -1954,7 +2104,7 @@
       }
       send(fullForm, { body: text, thread_id: full.dataset.thread, customer_id: full.dataset.customer }, fullStatus, async (result) => {
         fullForm.elements.body.value = '';
-        fitDraft();
+        fitMessageDraft(fullForm);
         full.dataset.thread = result.thread;
         fullForm.elements.thread_id.value = result.thread;
         const previouslyLoaded = Number([...fullHistory.querySelectorAll('[data-message-id]')].at(-1)?.dataset.messageId || 0);
@@ -2047,18 +2197,20 @@
           if (claim(incomingId, '-sound')) bakery_ordering_play_message_sound(true);
         }
         const exactFull = full && stream?.getClientRects().length && (!config.manager || Number(full.dataset.thread) === Number(incoming.thread));
-        if (exactFull && document.visibilityState === 'visible' && document.hasFocus()) {
+        if (exactFull) {
           await refreshFull();
-        } else if (document.visibilityState === 'visible' && claim(incoming.message.id)) {
+        } else if (!inboxShell && !bakery_ordering_message_edits.has(compose) &&
+            document.visibilityState === 'visible' && claim(incoming.message.id)) {
           announce.textContent = 'New message from ' + incoming.message.name;
           showPopup(incoming.thread, data.threads?.find((item) => Number(item.id) === Number(incoming.thread))?.customer_id || 0, false);
-        } else if (exactFull) {
-          await refreshFull();
         }
-
       }
       if (fullId && changedReceipts.has(fullId)) await refreshFull();
       if (open && (changedReceipts.has(Number(thread)) || (incoming && (!config.manager || Number(thread) === Number(incoming.thread))))) await loadPopup(interacted || document.hasFocus(), true);
+      Object.entries(data.edits?.[full?.dataset.thread] || {}).forEach(([id, edit]) => bakery_ordering_apply_message_edit(full, fullForm, id, edit));
+      if (open) {
+        Object.entries(data.edits?.[thread] || {}).forEach(([id, edit]) => bakery_ordering_apply_message_edit(history, compose, id, edit));
+      }
       Object.entries(data.receipts || {}).forEach(([id, cursor]) => readCursors.set(Number(id), cursor));
       last = data.last_id;
       // Keep the old revision if this snapshot may predate a local reaction write.

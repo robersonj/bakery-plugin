@@ -30,7 +30,7 @@ $history = bakery_ordering_messages_history( $message_thread, $before );
 						<div class="bo-message-deleted">Message deleted</div>
 					<?php else : ?>
 					<?php if ( $message['reply'] ) : ?>
-						<blockquote class="bo-message-quote" data-bo-quote-id="<?php echo esc_attr( $message['reply']['id'] ); ?>"><strong><?php echo esc_html( 'Reply to ' . $message['reply']['name'] ); ?></strong><span><?php echo esc_html( $message['reply']['excerpt'] ); ?></span></blockquote>
+						<blockquote class="bo-message-quote" data-bo-quote-id="<?php echo esc_attr( $message['reply']['id'] ); ?>" data-bakery-ordering-edit-version="<?php echo esc_attr( $message['reply']['edit_version'] ); ?>"><strong><?php echo esc_html( 'Reply to ' . $message['reply']['name'] ); ?></strong><span><?php echo esc_html( $message['reply']['excerpt'] ); ?></span></blockquote>
 					<?php endif; ?>
 					<?php if ( '' !== $message['body'] ) : ?>
 						<div class="bo-inbox-bubble-text">
@@ -40,7 +40,8 @@ $history = bakery_ordering_messages_history( $message_thread, $before );
 							<?php if ( $message['sender_avatar'] ) : ?><img src="<?php echo esc_url( $message['sender_avatar'] ); ?>" alt="" loading="lazy"><?php endif; ?>
 						</span>
 					<?php endif; ?>
-							<span class="bo-message-body"><?php echo esc_html( $message['body'] ); ?></span>
+							<span class="bo-message-body" data-bakery-ordering-edit-version="<?php echo esc_attr( $message['edit_version'] ); ?>"><?php echo esc_html( $message['body'] ); ?></span>
+							<?php if ( $message['edit_version'] ) : ?><span class="bakery-ordering-message-edited">Edited</span><?php endif; ?>
 							<?php if ( empty( $message['attachments'] ) ) : ?><time class="bo-message-time" datetime="<?php echo esc_attr( $message['at'] ); ?>"><?php echo esc_html( wp_date( 'g:i A', $at ) ); ?></time><?php endif; ?>
 						</div>
 					<?php endif; ?>

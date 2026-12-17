@@ -1,5 +1,22 @@
 # Development log
 
+## 2026-12-17 — Edit sent messages
+
+- Added Edit to the context menu for sent text in both Messages views. Edits keep the original message and update the conversation, quotes, and thread preview. The server checks the sender and conversation, and rejects a stale edit from another window.
+- PHP and JavaScript syntax checks and Git whitespace checks passed. Isolated checks covered sender permissions, stale edits, and delivery to the recipient through polling. Jessie will verify editing from both sides in Local.
+- Moved editing into the reply box in both Messages views. Save, Cancel, and Escape restore the unsent draft. Editing keeps pending attachments and quoted replies available for the restored draft.
+- Isolated composer checks covered saving, retrying after an error, and canceling while preserving the draft, quote, and attachments. Jessie will check the inline layout in Local.
+
+## 2026-12-17 — Popup behavior on the Messages tab
+
+- Incoming messages refresh the full Messages tab without automatically opening the floating messenger. Automatic popups still work elsewhere in the workspace.
+- JavaScript syntax and Git whitespace checks passed. Jessie will verify in Local.
+
+## 2026-12-17 — Full Messages bubble sizing
+
+- Limited preserved whitespace to the message body so template indentation no longer stretches short messages. Sender-entered line breaks still display in the full Messages tab.
+- Git whitespace check passed. Jessie will verify the layout in Local.
+
 ## 2026-12-17 — Message sounds
 
 - Added a soft send confirmation and a higher incoming-message chime in both Messages views. Tabs coordinate incoming sounds through the same browser storage used for popup notifications.
