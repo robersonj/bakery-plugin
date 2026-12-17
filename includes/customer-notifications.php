@@ -96,8 +96,18 @@ function bakery_ordering_notification_delete() {
 		}
 		return 'missing';
 	} );
+	if ( $confirmed && '1' === bakery_ordering_customer_input( $_POST, 'delete_in_place' ) ) {
+		if ( 'deleted' === $result ) {
+			$entries = (array) get_user_meta( $user_id, '_bo_notifications', true );
+			$unread = count( array_filter( $entries, static function ( $entry ) {
+				return is_array( $entry ) && empty( $entry['deleted_at'] ) && empty( $entry['read_at'] );
+			} ) );
+			wp_send_json_success( array( 'unread' => $unread ) );
+		}
+		wp_send_json_error( array( 'message' => 'This update could not be deleted. Please try again.' ), 409 );
+	}
 	if ( 'confirm' === $result ) {
-		wp_safe_redirect( bakery_ordering_standing_url( 'dashboard', array( 'delete_update' => $id ) ) . '#bo-delete-update-confirm', 303 );
+		wp_safe_redirect( bakery_ordering_standing_url( 'dashboard', array( 'delete_update' => $id ) ), 303 );
 		exit;
 	}
 	if ( 'deleted' !== $result ) {

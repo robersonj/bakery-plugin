@@ -306,14 +306,14 @@
 .bo-manager-main > .bo-card,
 .bo-manager-main .bo-issue-panel,
 .bo-manager-main .bo-issue-queue {
-	border: 1px solid #dedbd2;
+	border: 1px solid var(--bakery_ordering_border_subtle);
 	background: #fffdf9;
 }
 
 .bo-manager .bo-manager-tile {
 	min-height: 150px;
 	padding: 20px;
-	border: 1px solid #d9e1d6;
+	border: 1px solid var(--bakery_ordering_border_subtle);
 	background: #fbfdf9;
 }
 
@@ -358,7 +358,7 @@
 	gap: 12px;
 	margin: 8px 0;
 	padding: 12px;
-	border: 1px solid #dedbd2;
+	border: 1px solid var(--bakery_ordering_border_subtle);
 	border-radius: 8px;
 }
 
@@ -467,7 +467,7 @@
 	min-inline-size: 0;
 	margin: 0;
 	padding: 12px;
-	border: 1px solid #d9e1d6;
+	border: 1px solid var(--bakery_ordering_border_subtle);
 	border-radius: 8px;
 }
 
@@ -759,7 +759,7 @@
 }
 
 .bo-manager-calendar-grid :is(th, td) {
-	border: 1px solid #c6d0c7;
+	border: 1px solid var(--bakery_ordering_border_subtle);
 }
 
 .bo-manager-calendar-grid th {
@@ -981,7 +981,7 @@
 	align-items: center;
 	gap: 8px;
 	padding: 10px 15px;
-	border: 1px solid #dfdfd7;
+	border: 1px solid var(--bakery_ordering_border_subtle);
 	border-radius: 32px;
 	background: #fffefa;
 	color: #183d32;
@@ -1034,7 +1034,7 @@
 	gap: 8px;
 	align-items: stretch;
 	min-height: 255px;
-	border: 1px solid #dedad3;
+	border: 1px solid var(--bakery_ordering_border_subtle);
 	border-top: 7px solid #275846;
 	border-radius: 15px;
 	background: #fff;
@@ -1113,7 +1113,7 @@
 }
 
 .bo-standing-workspace-tabs .bo-management-tab {
-	border: 1px solid #c1cec2;
+	border: 1px solid var(--bakery_ordering_border_subtle);
 	border-radius: 28px;
 	padding-inline: 16px;
 	background: #fff;
@@ -1361,7 +1361,7 @@ body:has(.bo-workspace-drawer) {
 	min-width: 0;
 	margin: 0 0 14px;
 	padding: 16px;
-	border: 1px solid #dedad3;
+	border: 1px solid var(--bakery_ordering_border_subtle);
 	border-radius: 12px;
 	background: #fff;
 }
@@ -1660,7 +1660,7 @@ body:has(.bo-workspace-drawer) {
 .bo-broadcast-dialog input[type="text"] {
   width: 100%;
   padding: 12px;
-  border: 1px solid #cfcdca;
+  border: 1px solid var(--bakery_ordering_border_subtle);
   border-radius: 10px;
   font: inherit;
 }
@@ -1668,7 +1668,7 @@ body:has(.bo-workspace-drawer) {
 .bo-broadcast-dialog textarea {
   width: 100%;
   padding: 12px;
-  border: 1px solid #cfcdca;
+  border: 1px solid var(--bakery_ordering_border_subtle);
   border-radius: 10px;
   font: inherit;
   resize: vertical;

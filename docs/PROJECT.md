@@ -158,6 +158,8 @@ A manual WooCommerce refund records the manager's confirmed amount. Gateway refu
 
 ### Manager standing-order edits and customer view
 
+Administrators can open the customer workspace from an approved profile with **Use as customer**. That workspace uses the selected account’s pricing and saved records, and customer submissions follow the usual customer workflow. The selection applies to Bakery Ordering customer routes in the administrator’s current login session. **Return to Manager** clears the selection and reopens the customer profile.
+
 The customer view shows standing orders, upcoming deliveries, open problems, and review history. Administrators can edit an active or paused schedule or pause an active order on the customer's behalf. The edit or pause takes effect for open cutoffs, attributes the change to the manager and customer, and emails the customer. A later approved schedule keeps its effective date. A customer proposal already awaiting review remains in the queue. Whether managers should edit standing orders on a customer's behalf remains an open bakery policy decision.
 
 ### Production, deliveries, and calendar
@@ -180,9 +182,20 @@ Open questions remain about whether moving a standing delivery to an earlier ope
 
 ### Customer dashboard updates
 
-Managers can publish a message from Today to the Bakery Updates feed of all currently approved wholesale customers. These in-app updates carry the Bakery Manager Announcement badge and record the manager ID. Publishing does not send email. Individual customer messaging remains future work.
+Managers can publish a message from Today to the Bakery Updates feed of all currently approved wholesale customers. These in-app updates carry the Bakery Manager Announcement badge and record the manager ID. Publishing does not send email.
 
-The manager sidebar includes a Messages page below Calendar. It currently explains where customer conversations will appear. Direct messaging, replies, and notifications remain to be designed and implemented.
+### Direct messages
+
+Each approved wholesale customer has one private conversation with the bakery. Managers can open or start conversations from Messages. Customers can access only their own thread. Both sides can send from the full view or floating messenger. Messages use in-app unread counts and polling, with no email or sound. Full-page forms also work without JavaScript.
+
+The messenger pauses polling while the page is hidden or a workspace drawer is open. Browser tabs coordinate popup notifications through local storage. A customer preview can use messaging only when the signed-in account has an approved wholesale profile.
+
+Open messaging decisions remain.
+
+- Should unread chat messages trigger an email notification, and after how long?
+- Which staff roles can answer messages, and should there be business hours or auto-replies?
+- Should customers be able to attach photos or link a chat message to a specific order?
+- What is the message retention and archiving policy?
 
 New announcements require a title of up to 120 characters. The title appears in the customer’s Bakery Updates feed and in manager activity.
 
@@ -191,3 +204,15 @@ Customers can confirm deletion of individual updates from their own feed. Deleti
 Approved wholesale customers can see live delivery conflicts and read private bakery updates about report resolutions, standing order decisions, and manager closure actions. Closure conflicts are recalculated from scheduled deliveries. Saved updates are independent of email success, and the dashboard badge combines unresolved conflicts with unread updates.
 
 Open questions for Jessie include whether to notify customers about wholesale account approval status changes, internal WooCommerce fulfillment status changes, or a newly added closure before a manager acts.
+
+Open messaging design question: should staff manage customer logos and location tags? The popup uses available local avatar attachments and derives initials and location labels when needed.
+
+### Message attachments
+
+Messages accept PNG, JPEG, WebP, GIF, and PDF files. Defaults are three files per message and 10 MB per file, capped by the WordPress upload limit. Files use the plugin's outside-web-root private storage and authenticated download endpoint. They are excluded from the public Media Library.
+
+Confirm the permanent file types, upload limits, and attachment retention and cleanup policy.
+
+Senders can delete their own messages from both sides of a conversation. Deleted messages leave a placeholder, and quoted replies to them show “Message deleted.” This action removes access to attachments through chat. Permanent storage retention and cleanup remain open.
+
+Deleting a message sent by someone else hides it only for the account that chose Delete. The confirmation distinguishes this from deleting a message for everyone.

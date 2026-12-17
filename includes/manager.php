@@ -112,6 +112,7 @@ function bakery_ordering_attention_counts() {
 		'approvals' => $snapshot['approvals'],
 		'problems'  => $snapshot['problems'],
 		'conflicts' => count( $snapshot['conflicts'] ),
+		'messages'  => bakery_ordering_messages_unread_total_for_manager(),
 	) : array();
 }
 

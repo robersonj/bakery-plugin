@@ -27,7 +27,7 @@
 .bo-management-card {
 	margin: 16px 0;
 	padding: 16px;
-	border: 1px solid #dcdcde;
+	border: 1px solid var(--bakery_ordering_border_subtle);
 	border-radius: 7px;
 	background: #fff;
 }
@@ -48,7 +48,7 @@
 }
 .bo-management-diff section {
 	padding: 13px;
-	border: 1px solid #dcdcde;
+	border: 1px solid var(--bakery_ordering_border_subtle);
 	background: #f6f7f7;
 }
 .bo-management-plan {
@@ -90,12 +90,12 @@
 .bo-management-main .notice { background: #eef4ed; color: #224536; padding: 10px 14px; border-radius: 10px; margin: 0 0 14px; }
 .bo-management-main .notice-warning, .bo-management-main .notice-error { background: #fff1df; color: #733910; }
 .bo-management-main .bo-button { min-height: 39px; padding: 6px 13px; font-size: 14px !important; }
-.bo-management-main :is(select, textarea, input:not([type=checkbox])) { background: #fff; border: 1px solid #cecfc9; border-radius: 7px; color: inherit; padding: 7px 9px; min-height: 38px; font: inherit; }
+.bo-management-main :is(select, textarea, input:not([type=checkbox])) { background: #fff; border: 1px solid var(--bakery_ordering_border_subtle); border-radius: 7px; color: inherit; padding: 7px 9px; min-height: 38px; font: inherit; }
 .bo-management-table { width: 100%; border-collapse: collapse; background: #fff; font-size: 14px; }
-.bo-management-table :is(th, td) { text-align: left; min-width: 5rem; border: 1px solid #e7e2db; padding: 9px 12px; }
+.bo-management-table :is(th, td) { text-align: left; min-width: 5rem; border: 1px solid var(--bakery_ordering_border_subtle); padding: 9px 12px; }
 .bo-management-table thead { background: #ede9e3; }
 .bo-management-table .description, .bo-management-main p.description { color: #505c55; font-size: 13px; }
-.bo-management-settings form { margin: 0 0 22px; padding: 15px; background: white; border: 1px solid var(--bo-border); border-radius: 12px; }
+.bo-management-settings form { margin: 0 0 22px; padding: 15px; background: white; border: 1px solid var(--bakery_ordering_border_subtle); border-radius: 12px; }
 .bo-management-settings fieldset { border: 0; padding: 0; }
 .bo-management-settings legend { margin: 0 0 9px; }
 .bo-management-settings label { display: inline-flex; align-items: center; gap: 6px; margin: 4px 12px 4px 0; }

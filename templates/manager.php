@@ -61,10 +61,7 @@ $heading_description = array(
 		<?php elseif ( 'manager-calendar' === $view ) : ?>
 			<?php require __DIR__ . '/manager-calendar.php'; ?>
 		<?php elseif ( 'manager-messages' === $view ) : ?>
-			<section class="bo-card" aria-labelledby="bo-messages-heading">
-				<h2 id="bo-messages-heading">Customer messages</h2>
-				<p>Customer conversations will appear here when direct messaging is available.</p>
-			</section>
+			<?php require __DIR__ . '/manager-messages.php'; ?>
 		<?php else : ?>
 			<?php require __DIR__ . '/manager-problems.php'; ?>
 		<?php endif; ?>

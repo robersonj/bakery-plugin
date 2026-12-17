@@ -1,5 +1,52 @@
 # Development log
 
+## 2026-12-17 — Quick reply icon
+
+- Added a reply arrow beside the reaction smiley on incoming messages in both chat views. The arrow and context-menu Reply use the same quoted composer action.
+- Verification was left to Jessie. Next, try replying from the full Messages tab and the floating popup.
+
+## 2026-12-17 — Shared subtle outlines
+
+- Used the reaction badge’s faint one-pixel border for neutral outlines in the dashboard, catalog, manager tools, standing orders, cart, order actions, and Messages. Focus, status, and higher-contrast control borders retain their own styles.
+- Applied the same faint border to selected reaction badges. The green fill indicates the viewer’s reaction.
+- Verification was left to Jessie. Next, spot-check cards, panels, and forms in the Manager and Customer workspaces.
+
+## 2026-12-17 — Reactions on received messages
+
+- Moved the reaction smiley to the right of received messages. Sent messages display incoming reaction badges, and their context menu offers Reply and Delete. The server rejects reactions to messages sent from the viewer’s side of the conversation.
+- Verification was left to Jessie. Next, check a sent and received message in each chat view.
+
+## 2026-12-17 — Reaction badges
+
+- Moved saved reactions to smaller oval badges on the upper-right corner of the message bubble or attachment group. Shared reactions show a count. Verification was left to Jessie. Next, check single and shared reactions in both chat views.
+
+## 2026-12-17 — Reaction picker alignment
+
+- Anchored the smiley to the vertical midpoint of the message bubble or attachment group and aligned the quick reaction row with it. Verification was left to Jessie. Next, check a multiline message and an attachment-only message in both chat views.
+
+## 2026-12-17 — Message reactions
+
+- Replaced the three-dot control with a muted smiley centered to the left of messages. The smiley opens six quick reactions and a plus button for the shared emoji picker. The right-click and keyboard context menus also provide Reply and Delete.
+- Each account can add, change, or remove one reaction per message. Both chat views show grouped reaction counts, persist them across reloads, and update through the existing polling endpoint.
+- Verified the Manager and Use as customer views in Local, including quick and custom reactions, polling, reload persistence, removal, keyboard context actions, and composer emoji insertion. Removed the test reactions afterward. PHP and JavaScript syntax checks passed. Next, spot-check the compact popup on a touch device.
+
+## 2026-12-17 — Messages emoji picker
+
+- Added a muted inline smiley and a keyboard-accessible picker with 195 searchable emojis and 16 browser-local recents per account. The same picker works in the full and floating Messages composers and replaces the current selection when inserting.
+- Message bodies and thread previews keep native Unicode on utf8mb4. Legacy connections or columns use reversible ASCII storage. The existing nonce and access checks still apply to sending and polling.
+- Verified PHP and JavaScript syntax, the emoji catalog, and the legacy encoding round trip in isolation. In Local, exercised both composers as Manager and through Use as customer. A text-and-emoji message and an emoji-only reply arrived through live polling. The emoji-only preview and message survived a reload. Two verification messages remain in the Local conversation.
+- Next, repeat the live checks with independent Manager and Customer logins and a database configured for utf8mb3.
+
+## 2026-12-17 — Confirm customer deletion
+
+- The customer profile’s Delete action opens a named confirmation dialog, with Cancel focused first. Without JavaScript, a confirmation appears on the profile after navigating. The deletion handler requires the confirmation form’s customer-specific nonce.
+- Verified PHP and JavaScript syntax, the dialog’s open and cancel handlers, and the diff. Local was unreachable. Next, verify the dialog and deletion with a disposable wholesale account in Local.
+
+## 2026-12-17 — Use Bakery Ordering as a customer
+
+- Added an administrator action on approved customer profiles. The selected account applies to the customer workspace and its standing orders, problem reports, updates, and messaging actions for the current WordPress login session. The sidebar identifies the account and returns to its manager profile.
+- Verified PHP syntax, the diff, and isolated request checks. Local was unreachable. Next, use a dedicated Local customer to submit a standing order and confirm that it appears under that customer in the manager approval queue.
+
 ## 2026-12-17 — Partial problem handling
 
 - Allow managers to resolve selected items and leave others in review. Completed items retain their decisions and cannot be refunded again through the report.
@@ -1464,3 +1511,66 @@ Next step: provide `ProductsServicesList_HOS_Bakery_LLC_12_11_2026.csv` if the r
 
 - Added a same-size Delete action beside the customer update actions and a confirmation step. Only the signed-in owner can delete an update, with an action-specific nonce.
 - Deleted updates leave the feed and unread count. A minimal source-key record prevents retries from restoring them. Local browser verification remains pending.
+
+## 2026-12-17 — Centered update deletion confirmation
+
+- Replaced the inline confirmation with a viewport-centered dialog and dimmed backdrop. Cancel and Escape return to the dashboard without deleting.
+- PHP lint, JavaScript syntax, and whitespace checks passed. Verify the dialog while scrolled down in Local next.
+
+## 2026-12-17 — In-place update deletion
+
+- Open the centered confirmation without navigation and submit confirmed deletions in place. Remove the deleted card and refresh the unread tile count without scrolling. The server confirmation remains available when JavaScript is unavailable.
+- PHP lint, JavaScript syntax, and whitespace checks passed. Verify scrolling and error handling in Local next.
+
+## 2026-12-17 — Direct bakery messaging
+
+- Added private customer conversations, manager and customer Messages pages, a floating messenger, unread badges, and polling. Full-page sending and marking read also support standard forms.
+- Local browser checks used an administrator with an approved wholesale profile in two tabs. Customer sending, manager inbox rendering, unread count clearing, and replies from the full inbox and popup succeeded.
+- Separate-account automatic popup timing, no-JavaScript submissions, print and responsive layouts, and adversarial endpoint tests remain to be verified in Local. No chat emails or attachments were added.
+
+## 2026-12-17 — Messages tab redesign
+
+- Replaced the manager inbox cards with a searchable split view, inline customer picker, and default conversation. Matched the customer chat to the same message stream and composer.
+- Local browser verification covered manager default selection, the inline picker, live filtering, and the customer chat. PHP lint, JavaScript syntax, and whitespace checks passed. Sending, live unread updates, and narrow-screen navigation still need end-to-end verification.
+
+## 2026-12-17 — Message bubble text alignment
+
+- Scoped bubble typography to the dashboard and set equal top and bottom padding with an explicit line height. Whitespace check passed. Local browser verification remains pending.
+
+- Local confirmed that paragraph styling removed the bottom padding. Used a dedicated bubble text element for both server-rendered and live messages. After reload, all four visible bubbles measured 10px of padding above and below. PHP lint, JavaScript syntax, and whitespace checks passed.
+
+## 2026-12-17 — Customer read receipts
+
+- Manager messages show Sent or Read by customer in the inbox and popup using the customer’s existing read position. Active conversations update through polling.
+- Verified existing receipts in the Local manager inbox. PHP lint, JavaScript syntax, and whitespace checks passed. A fresh two-account receipt transition remains unverified.
+
+## 2026-12-17 — Messenger popup redesign
+
+- Added the round launcher, manager avatar rail, searchable customer picker, and customer chat pane. Existing conversations open from the rail. Selecting a new customer prepares a draft and the first successful send saves the thread.
+- Added real UTC read timestamps to newly read messages and formatted receipts in site time. Older receipts retain their recorded read status without an invented timestamp.
+- PHP lint, JavaScript syntax, and whitespace checks passed. Local manager verification covered opening the launcher, searching approved customers, and opening a new conversation draft. The customer account, shared-logo fixtures, sending, and the live two-account receipt transition still need verification.
+
+- Centered the popup launcher and New conversation icons with fixed-size SVGs and flex alignment. PHP lint and whitespace checks passed. Visual verification in Local remains pending.
+
+- The manager popup rail compares initials and shared logos across approved customers, including customers without an active thread. Node checks confirmed CAR, MAD, and NV appear for matching initials and a distinct customer stays untagged. Local visual verification remains pending.
+
+## 2026-12-17 — Message attachments
+
+- Added file selection, screenshot paste, drag and drop, removable previews, and private downloads in both chat composers. Files can accompany text or be sent on their own. The full Messages form supports multipart submission without JavaScript.
+- Used the existing outside-web-root private storage pattern to protect attachments on nginx as well as Apache. Local browser checks covered PNG selection, preview and removal, and the popup Attach control. PHP lint, JavaScript syntax, and whitespace checks passed.
+- End-to-end sending, clipboard paste, PDF upload, live recipient rendering, download access checks, and the no-JavaScript form still need Local verification with test conversations.
+
+## 2026-12-17 — Attachment previews and customer-view access
+
+- Routed customer-view attachment requests through the same identity switch used to generate their nonces. Conversation permissions still apply. Reload the chat to regenerate links created before the fix.
+- Store a private WebP preview up to 480 × 400 pixels for large new image uploads when the site image editor supports it. Chat uses the preview and opens the original on demand. Existing images and images without an available preview use the original.
+- PHP lint, JavaScript syntax, and whitespace checks passed. Local download and thumbnail generation still need an end-to-end check.
+
+## 2026-12-17 — Message replies and deletion
+
+- Added a right-click and keyboard-accessible message menu to both chat views. Replies carry a same-conversation quote. Senders can delete their own messages for both parties after confirmation, leaving a placeholder and blocking attachment access.
+- Verified the incoming Reply menu, quoted draft, and outgoing Reply and Delete menu in Local. Also verified the popup menu. PHP lint, JavaScript syntax, and whitespace checks passed. Sending a quoted reply and confirming deletion between two accounts remain unverified.
+
+- Made Delete available for received messages as a per-account hide. Sent messages retain deletion for everyone. Reply now clearly labels its quote above the composer and keeps focus in place. Verified both menu items and the incoming-message quote in the Local popup. Confirmed deletion and sending a reply remain untested.
+
+- Added sender avatars beside incoming message groups in Messages and the popup. Customer logos use the existing avatar source with initials as a fallback. Bakery messages use the bakery mark. PHP lint, JavaScript syntax, and whitespace checks passed. Local visual verification remains pending.

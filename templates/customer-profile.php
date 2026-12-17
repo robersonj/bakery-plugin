@@ -10,13 +10,26 @@ $login_status = bakery_ordering_customer_login_status( $user_id );
 $login_status_labels = array( 'ready' => __( 'Login ready', 'bakery-ordering' ), 'pending' => __( 'Setup pending', 'bakery-ordering' ), 'missing' => __( 'No login', 'bakery-ordering' ) );
 $login_status_tooltips = array( 'ready' => __( 'This customer has set their password from the setup email.', 'bakery-ordering' ), 'pending' => __( 'This customer has not set their password from the setup email yet.', 'bakery-ordering' ), 'missing' => __( 'The WordPress account linked to this profile could not be found.', 'bakery-ordering' ) );
 $initial = function_exists( 'mb_substr' ) ? mb_substr( $customer_name, 0, 1 ) : substr( $customer_name, 0, 1 );
+$customer_profile_url = add_query_arg( 'customer', $user_id, $base_url );
+$confirm_customer_delete = 'delete' === bakery_ordering_customer_input( $_GET, 'customer_action' );
+$can_delete_customer = current_user_can( 'delete_user', $user_id );
 ?>
 <div class="bo-customer-profile-header">
 	<span class="bo-customer-profile-avatar"><?php echo esc_html( strtoupper( $initial ) ); ?></span>
 	<div class="bo-customer-profile-identity"><div class="bo-customer-profile-title"><h2><?php echo esc_html( $customer_name ); ?></h2><span class="bo-customer-status"><?php echo esc_html( $status_label ); ?></span><span class="bo-customer-status bo-chip-login-<?php echo esc_attr( $login_status ); ?>" title="<?php echo esc_attr( $login_status_tooltips[ $login_status ] ); ?>"><?php echo esc_html( $login_status_labels[ $login_status ] ); ?></span></div><p><?php echo esc_html( $contact_name ); ?> <span aria-hidden="true">·</span> <?php echo esc_html( $user->user_email ); ?></p></div>
 	<div class="bo-customer-profile-header-actions">
+		<?php if ( bakery_ordering_can_use_customer_view( $user_id ) ) : ?>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<input type="hidden" name="action" value="bakery_ordering_customer_view_start">
+				<input type="hidden" name="customer_id" value="<?php echo esc_attr( $user_id ); ?>">
+				<?php wp_nonce_field( 'bakery_ordering_customer_view_start_' . $user_id, '_wpnonce', false ); ?>
+				<button type="submit" class="bo-button"><?php esc_html_e( 'Use as customer', 'bakery-ordering' ); ?></button>
+			</form>
+		<?php endif; ?>
 		<button type="submit" form="bo-customer-profile-form" class="bo-button bo-primary" aria-label="<?php esc_attr_e( 'Save', 'bakery-ordering' ); ?>"><?php echo bakery_ordering_icon( 'save' ); ?> <span><?php esc_html_e( 'Save', 'bakery-ordering' ); ?></span></button>
-		<button type="submit" form="bo-customer-delete-form" class="bo-button bo-button-danger" aria-label="<?php esc_attr_e( 'Delete', 'bakery-ordering' ); ?>"><?php echo bakery_ordering_icon( 'delete' ); ?> <span><?php esc_html_e( 'Delete', 'bakery-ordering' ); ?></span></button>
+		<?php if ( $can_delete_customer ) : ?>
+			<a href="<?php echo esc_url( add_query_arg( 'customer_action', 'delete', $customer_profile_url ) . '#bo-customer-delete-confirmation' ); ?>" class="bo-button bo-button-danger" data-bo-open-customer-delete aria-haspopup="dialog"><?php echo bakery_ordering_icon( 'delete' ); ?> <span><?php esc_html_e( 'Delete', 'bakery-ordering' ); ?></span></a>
+		<?php endif; ?>
 	</div>
 </div>
 <?php if ( '1' === bakery_ordering_customer_input( $_GET, 'saved' ) ) : ?><div class="notice notice-success"><p><?php esc_html_e( 'Customer saved.', 'bakery-ordering' ); ?></p></div><?php endif; ?>
@@ -78,12 +91,22 @@ $initial = function_exists( 'mb_substr' ) ? mb_substr( $customer_name, 0, 1 ) : 
 		</div>
 	</section>
 </form>
-<form id="bo-customer-delete-form" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" data-bo-confirm="Delete this customer?">
-	<input type="hidden" name="action" value="bakery_ordering_delete_customer">
-	<input type="hidden" name="customer_id" value="<?php echo esc_attr( $user_id ); ?>">
-	<?php if ( isset( $_GET['bakery_dashboard'] ) ) : ?><input type="hidden" name="dashboard" value="1"><?php endif; ?>
-	<?php wp_nonce_field( 'bakery_ordering_delete_customer_' . $user_id ); ?>
-</form>
+<?php if ( $can_delete_customer ) : ?>
+	<dialog id="bo-customer-delete-confirmation" class="bo-customer-delete-dialog" aria-labelledby="bo-customer-delete-title" aria-describedby="bo-customer-delete-description"<?php echo $confirm_customer_delete ? ' open' : ''; ?>>
+		<h2 id="bo-customer-delete-title"><?php echo esc_html( sprintf( __( 'Delete %s?', 'bakery-ordering' ), $customer_name ) ); ?></h2>
+		<p id="bo-customer-delete-description"><?php esc_html_e( 'This permanently removes the wholesale profile and revokes wholesale access. It may also delete the WordPress login.', 'bakery-ordering' ); ?></p>
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+			<input type="hidden" name="action" value="bakery_ordering_delete_customer">
+			<input type="hidden" name="customer_id" value="<?php echo esc_attr( $user_id ); ?>">
+			<?php if ( isset( $_GET['bakery_dashboard'] ) ) : ?><input type="hidden" name="dashboard" value="1"><?php endif; ?>
+			<?php wp_nonce_field( 'bakery_ordering_confirm_delete_customer_' . $user_id ); ?>
+			<div class="bo-qbo-dialog-actions">
+				<a href="<?php echo esc_url( $customer_profile_url ); ?>" class="bo-button" data-bo-cancel-customer-delete autofocus><?php esc_html_e( 'Cancel', 'bakery-ordering' ); ?></a>
+				<button type="submit" class="bo-button bo-button-danger"><?php esc_html_e( 'Delete customer', 'bakery-ordering' ); ?></button>
+			</div>
+		</form>
+	</dialog>
+<?php endif; ?>
 
 <section class="bo-customer-history" id="bo-customer-history" data-bo-customer-history-tabs>
 	<div class="bo-customer-history-heading">

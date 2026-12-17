@@ -38,7 +38,7 @@
 	width: 310px;
 	gap: 9px;
 	padding: 16px;
-	border: 1px solid #ddd8d1;
+	border: 1px solid var(--bakery_ordering_border_subtle);
 	border-radius: 14px;
 	background: #fff;
 	box-shadow: 0 18px 42px #1c2c2426;
@@ -124,7 +124,7 @@
 	width: 30px;
 	height: 30px;
 	place-items: center;
-	border: 1px solid #dededb;
+	border: 1px solid var(--bakery_ordering_border_subtle);
 	border-radius: 9px;
 	background: #fff;
 	color: #285c46;

@@ -44,3 +44,5 @@ Before launch, replace public Media Library storage for tax-exemption certificat
 ### Private problem photos
 
 Problem photos use `bakery-ordering-private/uploads` beside the site's public document root by default. The PHP worker must be able to create and write there. If hosting requires a different location, configure an absolute `BAKERY_ORDERING_PRIVATE_UPLOAD_DIR` in WordPress configuration. Keep that directory outside every public web root, upload directory, and web-server alias. Back up its `problem-photos-<site ID>` subfolder separately and restore it with the corresponding WordPress database. Keep private photos out of Git and public Media Library exports.
+
+Message attachments use the same private upload base as issue photos, in the per-site `message-attachments-<blog ID>` directory. Include that directory in private backups and restores alongside the WordPress database.

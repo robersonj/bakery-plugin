@@ -22,12 +22,15 @@ require_once __DIR__ . '/includes/manager.php';
 require_once __DIR__ . '/includes/manager-activity.php';
 require_once __DIR__ . '/includes/manager-incoming.php';
 require_once __DIR__ . '/includes/customer-notifications.php';
+require_once __DIR__ . '/includes/messages.php';
+require_once __DIR__ . '/includes/message-attachments.php';
 require_once __DIR__ . '/includes/problem-reports.php';
 require_once __DIR__ . '/includes/problem-photos.php';
 require_once __DIR__ . '/includes/problem-resolutions.php';
 require_once __DIR__ . '/includes/manager-planning.php';
 require_once __DIR__ . '/includes/manager-calendar.php';
 require_once __DIR__ . '/includes/standing-order-fulfillment.php';
+require_once __DIR__ . '/includes/customer-view.php';
 
 function bakery_ordering_ajax_bulk_delete_products() {
 	if ( ! current_user_can( 'manage_options' ) ) {
@@ -1361,6 +1364,8 @@ function bakery_ordering_assets() {
 	wp_enqueue_script( 'bakery-ordering-cart', plugins_url( 'assets/js/cart.js', __FILE__ ), array(), filemtime( __DIR__ . '/assets/js/cart.js' ), true );
 	wp_enqueue_script( 'bakery-ordering-dashboard', plugins_url( 'assets/js/dashboard.js', __FILE__ ), array(), filemtime( __DIR__ . '/assets/js/dashboard.js' ), true );
 	$view = sanitize_key( bakery_ordering_customer_input( $_GET, 'view' ) );
+	wp_enqueue_style( 'bakery-ordering-messenger', plugins_url( 'assets/css/messenger.css', __FILE__ ), array(), filemtime( __DIR__ . '/assets/css/messenger.css' ) );
+	wp_enqueue_script( 'bakery-ordering-messenger', plugins_url( 'assets/js/messenger.js', __FILE__ ), array(), filemtime( __DIR__ . '/assets/js/messenger.js' ), true );
 	if ( in_array( $view, array( 'order-history', 'report-problem' ), true ) || ( bakery_ordering_can_manage_orders() && 'customer' !== sanitize_key( bakery_ordering_customer_input( $_GET, 'mode' ) ) ) ) {
 		wp_enqueue_style( 'bakery-ordering-manager', plugins_url( 'assets/css/manager.css', __FILE__ ), array( 'bakery-ordering-dashboard' ), filemtime( __DIR__ . '/assets/css/manager.css' ) );
 	}
@@ -1402,7 +1407,7 @@ function bakery_ordering_dashboard() {
 
 	$customer_mode = ! $admin || 'customer' === sanitize_key( bakery_ordering_customer_input( $_GET, 'mode' ) );
 	$view = sanitize_key( bakery_ordering_customer_input( $_GET, 'view' ) ) ?: 'dashboard';
-	if ( $customer_mode && ! in_array( $view, array_merge( array( 'dashboard', 'products', 'order-history', 'report-problem' ), bakery_ordering_standing_views() ), true ) ) {
+	if ( $customer_mode && ! in_array( $view, array_merge( array( 'dashboard', 'products', 'order-history', 'report-problem', 'messages' ), bakery_ordering_standing_views() ), true ) ) {
 		$view = 'dashboard';
 	}
 
@@ -1417,12 +1422,18 @@ function bakery_ordering_dashboard() {
 		require __DIR__ . '/templates/catalog.php';
 	} elseif ( 'standing-management' === $view && ! $customer_mode ) {
 		bakery_ordering_standing_management_page();
+	} elseif ( $customer_mode && 'messages' === $view ) {
+		require __DIR__ . '/templates/customer-messages.php';
 	} elseif ( $customer_mode && in_array( $view, array( 'order-history', 'report-problem' ), true ) ) {
 		require __DIR__ . '/templates/customer-problems.php';
 	} elseif ( $customer_mode && in_array( $view, bakery_ordering_standing_views(), true ) ) {
 		require __DIR__ . '/templates/standing-orders.php';
 	} else {
 		require __DIR__ . '/templates/dashboard.php';
+	}
+	if ( '1' !== bakery_ordering_customer_input( $_GET, 'print' ) && ! in_array( sanitize_key( bakery_ordering_customer_input( $_GET, 'sheet' ) ), array( 'production', 'deliveries' ), true )
+		&& ( ! $customer_mode || bakery_ordering_can_access_wholesale( get_current_user_id() ) ) ) {
+		require __DIR__ . '/templates/messenger.php';
 	}
 	return ob_get_clean();
 }
@@ -1461,6 +1472,13 @@ function bakery_ordering_preview() {
 	nocache_headers();
 	if ( ! current_user_can( 'manage_options' ) && ! bakery_ordering_can_access_wholesale( get_current_user_id() ) ) {
 		status_header( 403 );
+	}
+	if ( isset( $_GET['bakery_dashboard'] ) && 'customer' === bakery_ordering_customer_input( $_GET, 'mode' ) ) {
+		global $bakery_ordering_customer_view;
+		$bakery_ordering_customer_view = bakery_ordering_enter_customer_view();
+		if ( $bakery_ordering_customer_view ) {
+			show_admin_bar( false );
+		}
 	}
 	$title = __( 'Hos Bakery — Dashboard Preview', 'bakery-ordering' );
 	$sheet = bakery_ordering_production_sheet( $_GET );

@@ -58,7 +58,7 @@
 .bo-standing-toolbar { justify-content: space-between; gap: 12px; margin-bottom: 17px; }
 .bo-standing-toolbar h2, .bo-standing-toolbar h3 { margin: 0; }
 .bo-standing-muted { color: var(--standing-muted); margin: 0; font-size: 14px; }
-.bo-standing-segments { display: flex; flex-wrap: wrap; gap: 4px; padding: 5px; background: var(--standing-paper); border: 1px solid var(--standing-border); border-radius: 13px; }
+.bo-standing-segments { display: flex; flex-wrap: wrap; gap: 4px; padding: 5px; background: var(--standing-paper); border: 1px solid var(--bakery_ordering_border_subtle); border-radius: 13px; }
 .bo-standing-segments a {
 	display: inline-flex;
 	gap: 7px;
@@ -103,7 +103,7 @@
 .bo-standing-card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
 .bo-standing-app .bo-standing-order-card {
 	padding: 22px;
-	border: 1px solid var(--standing-border);
+	border: 1px solid var(--bakery_ordering_border_subtle);
 	border-left: 5px solid var(--standing-accent);
 	background: var(--standing-paper);
 	min-width: 0;
@@ -130,9 +130,9 @@
 .bo-standing-pill.is-pending { background: #f8e7cd; color: #684713; }
 .bo-standing-pill.is-adjusted { background: #eee4f5; color: #5e416d; }
 .bo-standing-weekdays { margin: 0 0 14px; }
-.bo-standing-weekdays .bo-standing-pill { border: 1px solid #d7ddd9; background: #fff; }
+.bo-standing-weekdays .bo-standing-pill { border: 1px solid var(--bakery_ordering_border_subtle); background: #fff; }
 .bo-standing-weekdays .is-selected { border-color: var(--standing-accent); background: var(--standing-tint); font-weight: 700; }
-.bo-standing-table-wrap { overflow-x: auto; border: 1px solid #e6dfd7; border-radius: 12px; }
+.bo-standing-table-wrap { overflow-x: auto; border: 1px solid var(--bakery_ordering_border_subtle); border-radius: 12px; }
 .bo-standing-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .bo-standing-table :is(th, td) { padding: 8px 10px; border-bottom: 1px solid #eee9e3; text-align: center; white-space: nowrap; }
 .bo-standing-table th:first-child { text-align: left; white-space: normal; min-width: 8rem; }
@@ -168,10 +168,10 @@
 .bo-standing-new-card span { display: grid; place-items: center; width: 43px; height: 43px; border-radius: 50%; background: #e2ede5; font-size: 22px; }
 .bo-standing-new-card small { max-width: 25ch; color: var(--standing-muted); }
 .bo-standing-filters { margin: 18px 0 24px; }
-.bo-standing-filters a { padding: 8px 13px; background: var(--standing-paper); border: 1px solid #cbd6ce; font-size: 14px; }
+.bo-standing-filters a { padding: 8px 13px; background: var(--standing-paper); border: 1px solid var(--bakery_ordering_border_subtle); font-size: 14px; }
 .bo-standing-empty { padding: 20px; color: var(--standing-muted); }
 .bo-standing-week h2 { margin: 22px 0 10px; text-transform: uppercase; color: var(--standing-muted); font-size: 13px; letter-spacing: .06em; }
-.bo-standing-row-list { border: 1px solid var(--standing-border); border-radius: 15px; overflow: hidden; background: var(--standing-paper); }
+.bo-standing-row-list { border: 1px solid var(--bakery_ordering_border_subtle); border-radius: 15px; overflow: hidden; background: var(--standing-paper); }
 .bo-standing-delivery { position: relative; min-width: 0; padding: 15px; border-left: 5px solid var(--standing-accent); }
 .bo-standing-row-list > .bo-standing-delivery + .bo-standing-delivery { border-top: 1px solid #e7e1da; }
 .bo-standing-delivery.is-closed, .bo-calendar-grid td.is-closed, .bo-calendar-event.is-closed, .bo-calendar-agenda-day.is-closed {
@@ -203,7 +203,7 @@
 .bo-standing-row-list .bo-standing-delivery-actions { margin-left: 74px; }
 .bo-standing-inline { display: contents; }
 .bo-standing-inline summary::-webkit-details-marker { display: none; }
-.bo-standing-inline > form { flex: 0 0 100%; padding: 15px; background: #f7f5f2; border: 1px solid #dfd7ce; border-radius: 12px; }
+.bo-standing-inline > form { flex: 0 0 100%; padding: 15px; background: #f7f5f2; border: 1px solid var(--bakery_ordering_border_subtle); border-radius: 12px; }
 .bo-standing-inline h4 { margin: 0; font-size: 16px; }
 .bo-standing-inline p { margin: 6px 0 12px; color: var(--standing-muted); font-size: 13px; }
 .bo-standing-inline .bo-standing-actions { margin-top: 10px; }
@@ -213,7 +213,7 @@
 .bo-standing-field :is(input, textarea), #bo-standing-picker-fallback select {
 	width: 100%;
 	padding: 9px 11px;
-	border: 1px solid #cbc9c2;
+	border: 1px solid var(--bakery_ordering_border_subtle);
 	border-radius: 8px;
 	color: #233c31;
 	background: #fff;
@@ -235,7 +235,7 @@
 	margin: 20px auto 0;
 	background: #f5f2ee;
 	color: #152c23;
-	border: 1px solid var(--standing-border);
+	border: 1px solid var(--bakery_ordering_border_subtle);
 	border-radius: 13px;
 }
 .bo-standing-drawer[open]:modal {
@@ -247,7 +247,7 @@
 	width: min(1240px, calc(100vw - 48px));
 	height: min(94vh, 1000px);
 	max-height: calc(100vh - 32px);
-	border: 1px solid var(--standing-border);
+	border: 1px solid var(--bakery_ordering_border_subtle);
 	border-radius: 16px;
 	overflow-y: auto;
 }
@@ -264,7 +264,7 @@
 .bo-standing-unselected-note { margin: 8px 0 12px; padding: 9px 12px; border-radius: 8px; background: #fff3dc; color: #6d4b17; font-size: 13px; }
 .bo-standing-day-field { border: 0; padding: 0; margin: 0 0 10px; }
 .bo-standing-day-field legend { margin-bottom: 8px; font-weight: 700; font-size: 14px; }
-.bo-standing-day-option { display: inline-flex; align-items: center; gap: 4px; border: 1px solid #ccd6cf; border-radius: 30px; padding: 6px 11px; background: #fff; font-size: 14px; cursor: pointer; }
+.bo-standing-day-option { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--bakery_ordering_border_subtle); border-radius: 30px; padding: 6px 11px; background: #fff; font-size: 14px; cursor: pointer; }
 .bo-standing-day-option:has(input:checked) { background: var(--standing-green); color: #fff; border-color: var(--standing-green); }
 .bo-standing-day-option input { accent-color: #23523f; }
 .bo-standing-editor-table { background: var(--standing-paper); }
@@ -281,17 +281,17 @@
 .bo-standing-remove { display: inline-grid; width: 28px; height: 28px; place-items: center; padding: 4px; border: 1px solid #ead8d5; border-radius: 8px; background: #fff8f6; color: #923e32; cursor: pointer; }
 .bo-standing-remove .bo-icon { width: 16px; height: 16px; padding: 0; background: transparent; color: inherit; }
 .bo-standing-remove:hover { border-color: #ca9388; background: #fbe8e4; }
-.bo-standing-editor-body > .bo-standing-inset { margin-top: 12px; background: var(--standing-paper); border: 1px solid var(--standing-border); }
+.bo-standing-editor-body > .bo-standing-inset { margin-top: 12px; background: var(--standing-paper); border: 1px solid var(--bakery_ordering_border_subtle); }
 .bo-standing-editor-body > .bo-standing-inset ul { margin-bottom: 0; }
 .bo-calendar-legend { margin: 0 0 12px; font-size: 12px; }
 .bo-calendar-legend > span { display: flex; align-items: center; gap: 5px; }
 .bo-calendar-legend .bo-icon { width: 14px; height: 14px; }
 .bo-calendar-legend i { width: 18px; height: 13px; padding: 0; }
 .bo-calendar-layout { display: grid; grid-template-columns: minmax(0, 2.15fr) minmax(260px, 1fr); align-items: start; gap: 14px; }
-.bo-calendar-scroll { overflow: auto; border: 1px solid var(--standing-border); border-radius: 16px; background: var(--standing-paper); }
+.bo-calendar-scroll { overflow: auto; border: 1px solid var(--bakery_ordering_border_subtle); border-radius: 16px; background: var(--standing-paper); }
 .bo-calendar-grid { width: 100%; min-width: 560px; border-collapse: collapse; table-layout: fixed; font-size: 13px; }
 .bo-calendar-grid th { text-align: left; text-transform: uppercase; background: #f5f2ee; color: var(--standing-muted); padding: 8px; font-size: 12px; }
-.bo-calendar-grid :is(th, td) { border: 1px solid #e9e3dd; }
+.bo-calendar-grid :is(th, td) { border: 1px solid var(--bakery_ordering_border_subtle); }
 .bo-calendar-grid td { height: 103px; vertical-align: top; padding: 0; }
 .bo-calendar-grid td.is-outside, .bo-calendar-grid td.is-past:not(.is-closed) { background: #f8f6f3; }
 .bo-calendar-grid td.is-outside { color: #747d76; padding: 6px; }
@@ -326,7 +326,7 @@
 .bo-calendar-panel { min-width: 0; padding: 14px !important; }
 .bo-calendar-panel header p { margin: 2px 0; font-size: 12px; text-transform: uppercase; color: var(--standing-muted); }
 .bo-calendar-panel h2 { margin: 2px 0 12px; font-size: 23px; }
-.bo-calendar-panel .bo-standing-delivery { border: 1px solid var(--standing-border); border-left: 4px solid var(--standing-accent); border-radius: 10px; margin-bottom: 10px; }
+.bo-calendar-panel .bo-standing-delivery { border: 1px solid var(--bakery_ordering_border_subtle); border-left: 4px solid var(--standing-accent); border-radius: 10px; margin-bottom: 10px; }
 .bo-calendar-panel .bo-standing-product-list { list-style: none; margin: 9px 0 0; padding: 0; font-size: 13px; }
 .bo-standing-product-list li { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px dashed #e4dfd7; }
 .bo-standing-app .screen-reader-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -378,7 +378,7 @@
 .bo-standing-request-fields :is(input, select) { box-sizing: border-box; width: 100%; min-width: 0; height: 40px; min-height: 40px; }
 .bo-standing-request-fields select,
 .bo-standing-type select, .bo-standing-picker-filters select {
-	border: 1px solid var(--standing-border);
+	border: 1px solid var(--bakery_ordering_border_subtle);
 	border-radius: 8px;
 	padding: 8px;
 	background: #fff;
@@ -386,7 +386,7 @@
 	font: inherit;
 	min-width: 0;
 }
-.bo-standing-catalog-picker { margin: 0 0 14px; padding: 12px; border: 1px solid var(--standing-border); border-radius: 12px; background: #fff; }
+.bo-standing-catalog-picker { margin: 0 0 14px; padding: 12px; border: 1px solid var(--bakery_ordering_border_subtle); border-radius: 12px; background: #fff; }
 .bo-standing-catalog-picker[open] > summary { margin-bottom: 12px; }
 .bo-standing-catalog-picker.is-locked > summary { opacity: .55; background: #ebe9e5; color: #626b65; cursor: not-allowed; }
 .bo-standing-picker-required { margin: 0 0 8px; color: #6d4b17; font-size: 13px; }
@@ -394,7 +394,7 @@
 .bo-standing-picker-filters .bo-standing-field { min-width: 0; }
 .bo-standing-picker-filters :is(input, select) { box-sizing: border-box; width: 100%; height: 40px; min-height: 40px; padding: 8px 10px; }
 .bo-standing-picker-all { display: block; font-weight: 700; padding: 4px 0; }
-.bo-standing-picker-results { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: 12rem; overflow: auto; margin: 5px 0 10px; padding: 4px; gap: 2px 8px; border: 1px solid #e7e2db; border-radius: 9px; background: #fff; }
+.bo-standing-picker-results { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: 12rem; overflow: auto; margin: 5px 0 10px; padding: 4px; gap: 2px 8px; border: 1px solid var(--bakery_ordering_border_subtle); border-radius: 9px; background: #fff; }
 .bo-standing-picker-results label { display: flex; align-items: flex-start; gap: 7px; min-width: 0; padding: 6px 5px; border-radius: 6px; overflow-wrap: anywhere; }
 .bo-standing-picker-results label:hover { background: #f4f7f4; }
 .bo-standing-picker-results label input { flex: 0 0 auto; margin-top: 2px; }
@@ -408,7 +408,7 @@
 .bo-standing-scope-dialog {
 	width: min(560px, calc(100% - 32px));
 	padding: 24px;
-	border: 1px solid var(--standing-border);
+	border: 1px solid var(--bakery_ordering_border_subtle);
 	border-radius: 16px;
 	background: var(--standing-paper);
 	color: #152c23;
@@ -426,7 +426,7 @@
 	max-height: 260px;
 	overflow: auto;
 	padding: 10px;
-	border: 1px solid var(--standing-border);
+	border: 1px solid var(--bakery_ordering_border_subtle);
 	border-radius: 10px;
 	background: var(--standing-paper);
 	box-shadow: 0 8px 24px #152c2326;

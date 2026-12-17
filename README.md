@@ -18,6 +18,10 @@ Deactivation clears the scheduled jobs. Uninstall also clears the sync marker an
 
 Some dashboard cards still show sample content. Approved wholesale customers can open **Standing Orders** or **Calendar** for their own records and delivery dates. Review requests and edits, follow up on closure requests, and view production totals in the bakery workspace under **Standing Orders**. Use its **Settings & closures** tab for scheduling and its **Fulfillment** tab to run the hourly process on demand and review failures. Eligible locked deliveries become unpaid WooCommerce production orders. The process starts with the first run’s local date and does not backfill earlier deliveries. Product, pricing group, and availability settings are managed in the plugin dashboard. Product weekdays and bakery-wide weekly, recurring holiday, or date-specific closures are saved for the future order workflow; they do not yet filter customer ordering. The wholesale cart and its separate standing-order draft are stored in the browser. Checkout and the other order and account actions are pending. The interface adapts to desktop, tablet, and phone widths.
 
+## Use Bakery Ordering as a customer
+
+In the manager workspace, open **Customers**, select an approved wholesale account, and choose **Use as customer**. The customer workspace uses that account’s pricing and saved records. Standing order requests and other submissions are real changes for that account and can trigger the usual notifications. Use a dedicated test account for practice. Choose **Return to Manager** in the sidebar to end the session and return to the customer profile.
+
 ## Development
 
 There are no dependencies or build steps. PHP templates, scoped CSS, and a small plain JavaScript script provide the interface. Generated pastry artwork is bundled locally in `assets/images/`; the wordmark uses system script fonts and may vary by platform.

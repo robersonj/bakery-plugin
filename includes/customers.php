@@ -405,10 +405,10 @@ function bakery_ordering_delete_customer() {
 	if ( ! $user_id || ! current_user_can( 'manage_options' ) || ! current_user_can( 'delete_user', $user_id ) ) {
 		wp_die( esc_html__( 'You cannot delete this customer.', 'bakery-ordering' ), '', array( 'response' => 403 ) );
 	}
-	check_admin_referer( 'bakery_ordering_delete_customer_' . $user_id );
+	check_admin_referer( 'bakery_ordering_confirm_delete_customer_' . $user_id );
 	$user = get_userdata( $user_id );
 	$profile = get_user_meta( $user_id, bakery_ordering_customer_meta_key(), true );
-	if ( ! $user || $user_id === get_current_user_id() || in_array( 'administrator', $user->roles, true ) || in_array( 'shop_manager', $user->roles, true ) || user_can( $user_id, 'manage_options' ) || user_can( $user_id, 'manage_woocommerce' ) ) {
+	if ( ! $user || ! is_array( $profile ) || $user_id === get_current_user_id() || in_array( 'administrator', $user->roles, true ) || in_array( 'shop_manager', $user->roles, true ) || user_can( $user_id, 'manage_options' ) || user_can( $user_id, 'manage_woocommerce' ) ) {
 		wp_die( esc_html__( 'This account cannot be deleted.', 'bakery-ordering' ), '', array( 'response' => 403 ) );
 	}
 	$attachment_id = absint( $profile['tax_exempt_attachment'] ?? 0 );

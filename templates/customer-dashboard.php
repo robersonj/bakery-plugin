@@ -31,7 +31,7 @@ $tiles = array(
 	<div class="bo-customer-tiles">
 		<?php foreach ( $tiles as list( $count, $label, $description, $url, $action ) ) : ?>
 			<article class="bo-card bo-customer-tile">
-				<strong class="bo-customer-tile-count"><?php echo esc_html( number_format_i18n( $count ) ); ?></strong>
+				<strong class="bo-customer-tile-count"<?php echo 'Unread bakery updates' === $label ? ' data-bo-unread-count' : ''; ?>><?php echo esc_html( number_format_i18n( $count ) ); ?></strong>
 				<h3><?php echo esc_html( $label ); ?></h3>
 				<p><?php echo esc_html( $description ); ?></p>
 				<a class="bo-button" href="<?php echo esc_url( $url ); ?>"<?php if ( 'Review closures' === $action ) : ?> data-bo-closure-open aria-controls="bo-customer-conflicts" aria-expanded="<?php echo $closure_open ? 'true' : 'false'; ?>"<?php endif; ?>><?php echo esc_html( $action ); ?></a>
@@ -170,6 +170,15 @@ $past_page = min( $past_pages, max( 1, absint( bakery_ordering_customer_input( $
 $update_groups['Past updates'] = array_slice( $update_groups['Past updates'], ( $past_page - 1 ) * 10, 10 );
 ?>
 <section class="bo-card bo-customer-section bo-customer-updates" id="bo-customer-notifications">
+	<dialog class="bo-delete-update-confirm" data-bo-delete-update-dialog aria-labelledby="bo-delete-dialog-heading" aria-describedby="bo-delete-dialog-description">
+		<h3 id="bo-delete-dialog-heading">Delete this update?</h3>
+		<p id="bo-delete-dialog-description" data-bo-delete-description></p>
+		<p role="alert" data-bo-delete-error hidden></p>
+		<div class="bo-customer-update-actions">
+			<button class="bo-button" type="button" data-bo-delete-cancel autofocus>Cancel</button>
+			<button class="bo-button" type="button" data-bo-delete-submit>Confirm delete</button>
+		</div>
+	</dialog>
 	<?php
 	$delete_update_id = bakery_ordering_customer_input( $_GET, 'delete_update' );
 	if ( wp_is_uuid( $delete_update_id, 4 ) ) :
@@ -178,9 +187,9 @@ $update_groups['Past updates'] = array_slice( $update_groups['Past updates'], ( 
 				continue;
 			}
 			?>
-			<div class="bo-delete-update-confirm" id="bo-delete-update-confirm" role="region" aria-labelledby="bo-delete-update-heading">
+			<dialog open class="bo-delete-update-confirm" data-bo-delete-update-confirm aria-labelledby="bo-delete-update-heading" aria-describedby="bo-delete-update-description">
 				<h3 id="bo-delete-update-heading">Delete this update?</h3>
-				<p><?php echo esc_html( $delete_update['title'] ); ?> will be removed from your Bakery Updates.</p>
+				<p id="bo-delete-update-description"><?php echo esc_html( $delete_update['title'] ); ?> will be removed from your Bakery Updates.</p>
 				<div class="bo-customer-update-actions">
 					<a class="bo-button" href="<?php echo esc_url( bakery_ordering_standing_url( 'dashboard' ) . '#bo-customer-notifications' ); ?>">Cancel</a>
 					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
@@ -190,7 +199,7 @@ $update_groups['Past updates'] = array_slice( $update_groups['Past updates'], ( 
 						<button class="bo-button" type="submit" name="confirm_delete" value="1">Confirm delete</button>
 					</form>
 				</div>
-			</div>
+			</dialog>
 			<?php break; ?>
 		<?php endforeach; endif; ?>
 	<div class="bo-card-heading">
@@ -238,7 +247,7 @@ $update_groups['Past updates'] = array_slice( $update_groups['Past updates'], ( 
 								<?php if ( ! $is_unread ) : ?><input type="hidden" name="mark_unread" value="1"><?php endif; ?>
 								<button class="bo-button" type="submit" name="notification_id" value="<?php echo esc_attr( $update['id'] ); ?>"><?php echo $is_unread ? 'Mark as read' : 'Mark as unread'; ?></button>
 							</form>
-							<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+							<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" data-bo-delete-update-form>
 								<?php wp_nonce_field( 'bakery_ordering_notification_delete_' . $update['id'], '_wpnonce', false ); ?>
 								<input type="hidden" name="action" value="bakery_ordering_notification_delete">
 								<button class="bo-button" type="submit" name="notification_id" value="<?php echo esc_attr( $update['id'] ); ?>">Delete</button>

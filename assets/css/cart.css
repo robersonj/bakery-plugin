@@ -26,7 +26,7 @@
 	grid-template-columns: 38px 48px 38px;
 	height: 42px;
 	align-items: center;
-	border: 1px solid #cfd8d1;
+	border: 1px solid var(--bakery_ordering_border_subtle);
 	border-radius: 999px;
 	background: #fff;
 	overflow: hidden;
@@ -166,7 +166,7 @@
 	height: 52px;
 	place-items: center;
 	overflow: hidden;
-	border: 1px solid var(--bo-border);
+	border: 1px solid var(--bakery_ordering_border_subtle);
 	border-radius: 12px;
 	background: #f4f2ef;
 	color: var(--bo-green);
@@ -198,7 +198,7 @@
 	grid-template-columns: 24px 32px 24px;
 	align-items: center;
 	overflow: hidden;
-	border: 1px solid var(--bo-border);
+	border: 1px solid var(--bakery_ordering_border_subtle);
 	border-radius: 999px;
 	background: #f4f6f2;
 }
@@ -292,7 +292,7 @@
 	margin-bottom: -1px;
 	transform: translateY(15px);
 	padding: 0 12px !important;
-	border: 1px solid var(--bo-border);
+	border: 1px solid var(--bakery_ordering_border_subtle);
 	border-radius: 999px;
 	background: #f4f2ef;
 	color: var(--bo-green);
@@ -359,7 +359,7 @@
 	justify-content: center;
 	gap: 7px;
 	padding: 8px 10px;
-	border: 1px solid #d8ddd8;
+	border: 1px solid var(--bakery_ordering_border_subtle);
 	border-radius: 10px;
 	background: #fff;
 	color: #183d32;
@@ -473,7 +473,7 @@
 	min-height: 34px !important;
 	max-height: 34px !important;
 	padding: 0 !important;
-	border: 1px solid #d8ddd8 !important;
+	border: 1px solid var(--bakery_ordering_border_subtle) !important;
 	border-radius: 999px !important;
 	background: #fff !important;
 	color: #183d32 !important;

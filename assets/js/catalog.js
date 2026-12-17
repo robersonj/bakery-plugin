@@ -1,4 +1,21 @@
 (() => {
+  const customerDeleteLink = document.querySelector('[data-bo-open-customer-delete]');
+  const customerDeleteDialog = document.querySelector('#bo-customer-delete-confirmation');
+  if (customerDeleteLink && customerDeleteDialog && typeof customerDeleteDialog.showModal === 'function' && !customerDeleteDialog.open) {
+    const cancelCustomerDelete = customerDeleteDialog.querySelector('[data-bo-cancel-customer-delete]');
+    customerDeleteLink.addEventListener('click', (event) => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      customerDeleteDialog.showModal();
+      cancelCustomerDelete.focus();
+    });
+    cancelCustomerDelete.addEventListener('click', (event) => {
+      event.preventDefault();
+      customerDeleteDialog.close();
+    });
+    customerDeleteDialog.addEventListener('close', () => customerDeleteLink.focus());
+  }
+
   const importTrigger = document.querySelector('[data-bo-open-qbo-import]');
   const importDialog = document.querySelector('#bo-qbo-import-dialog');
   if (importTrigger && importDialog) {

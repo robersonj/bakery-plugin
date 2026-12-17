@@ -1,5 +1,76 @@
 (() => {
   document.querySelectorAll('.bo-dashboard').forEach((dashboard) => {
+    const deleteDialog = dashboard.querySelector('[data-bo-delete-update-dialog]');
+    if (deleteDialog && typeof deleteDialog.showModal === 'function') {
+      const description = deleteDialog.querySelector('[data-bo-delete-description]');
+      const error = deleteDialog.querySelector('[data-bo-delete-error]');
+      const submit = deleteDialog.querySelector('[data-bo-delete-submit]');
+      let pending = null;
+      let busy = false;
+      dashboard.querySelectorAll('[data-bo-delete-update-form]').forEach((form) => {
+        form.addEventListener('submit', (event) => {
+          const button = event.submitter || form.querySelector('button[name="notification_id"]');
+          if (!button) return;
+          event.preventDefault();
+          pending = { form, button };
+          const title = form.closest('.bo-customer-update')?.querySelector('.bo-update-title')?.textContent || 'This update';
+          description.textContent = title + ' will be removed from your Bakery Updates.';
+          error.hidden = true;
+          deleteDialog.showModal();
+          deleteDialog.querySelector('[data-bo-delete-cancel]').focus({ preventScroll: true });
+        });
+      });
+      deleteDialog.querySelector('[data-bo-delete-cancel]').addEventListener('click', () => {
+        if (!busy) deleteDialog.close();
+      });
+      deleteDialog.addEventListener('cancel', (event) => {
+        if (busy) event.preventDefault();
+      });
+      deleteDialog.addEventListener('close', () => {
+        pending?.button.focus({ preventScroll: true });
+        pending = null;
+      });
+      submit.addEventListener('click', async () => {
+        if (!pending || busy) return;
+        busy = true;
+        submit.disabled = true;
+        const { form, button } = pending;
+        const data = new FormData(form);
+        data.set('notification_id', button.value);
+        data.set('confirm_delete', '1');
+        data.set('delete_in_place', '1');
+        try {
+          const response = await fetch(form.action, { method: 'POST', body: data, credentials: 'same-origin' });
+          const result = await response.json();
+          if (!response.ok || !result.success) throw new Error('Delete failed');
+          const count = dashboard.querySelector('[data-bo-unread-count]');
+          if (count && Number.isInteger(result.data?.unread)) count.textContent = new Intl.NumberFormat(document.documentElement.lang || undefined).format(result.data.unread);
+          const update = form.closest('.bo-customer-update');
+          const next = update?.nextElementSibling || update?.previousElementSibling;
+          pending = null;
+          deleteDialog.close();
+          update?.remove();
+          next?.querySelector('summary')?.focus({ preventScroll: true });
+        } catch (failure) {
+          error.textContent = 'This update could not be deleted. Please refresh and try again.';
+          error.hidden = false;
+        } finally {
+          busy = false;
+          submit.disabled = false;
+        }
+      });
+    }
+    const deleteConfirmation = dashboard.querySelector('[data-bo-delete-update-confirm]');
+    if (deleteConfirmation && typeof deleteConfirmation.showModal === 'function') {
+      const cancel = deleteConfirmation.querySelector('a');
+      deleteConfirmation.removeAttribute('open');
+      deleteConfirmation.showModal();
+      cancel?.focus();
+      deleteConfirmation.addEventListener('cancel', (event) => {
+        event.preventDefault();
+        if (cancel) window.location.assign(cancel.href);
+      });
+    }
     const confirmation = dashboard.querySelector('[data-bo-broadcast-confirmation]');
     if (confirmation && typeof confirmation.showModal === 'function') {
       const close = confirmation.querySelector('[data-bo-broadcast-confirmation-close]');

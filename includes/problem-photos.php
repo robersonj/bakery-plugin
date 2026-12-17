@@ -5,6 +5,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 function bakery_ordering_issue_photo_directory( $create = false ) {
+	return bakery_ordering_private_upload_directory( 'problem-photos', $create );
+}
+
+function bakery_ordering_private_upload_directory( $folder, $create = false ) {
+	if ( ! in_array( $folder, array( 'problem-photos', 'message-attachments' ), true ) ) {
+		return '';
+	}
 	$root = $_SERVER['DOCUMENT_ROOT'] ?? '';
 	$document_root = $root ? realpath( $root ) : false;
 	if ( ! $document_root ) {
@@ -16,7 +23,7 @@ function bakery_ordering_issue_photo_directory( $create = false ) {
 	if ( ! is_string( $directory ) || '' === $directory ) {
 		return '';
 	}
-	$directory = rtrim( $directory, '/\\' ) . '/problem-photos-' . get_current_blog_id();
+	$directory = rtrim( $directory, '/\\' ) . '/' . $folder . '-' . get_current_blog_id();
 	$roots = array_filter( array_map( 'realpath', array( $document_root, ABSPATH, WP_CONTENT_DIR, wp_get_upload_dir()['basedir'] ) ) );
 
 	// Resolve existing ancestors before any mkdir to catch symlinks and disallow relative paths.
@@ -103,7 +110,12 @@ function bakery_ordering_issue_remove_post_photo( $post_id ) {
 add_action( 'before_delete_post', 'bakery_ordering_issue_remove_post_photo' );
 
 function bakery_ordering_issue_photo_url( $id ) {
-	return wp_nonce_url( add_query_arg( array( 'action' => 'bakery_ordering_issue_photo', 'report' => $id ), admin_url( 'admin-post.php' ) ), 'bakery_ordering_issue_photo_' . $id );
+	global $bakery_ordering_customer_view;
+	$args = array( 'action' => 'bakery_ordering_issue_photo', 'report' => $id );
+	if ( ! empty( $bakery_ordering_customer_view ) ) {
+		$args['mode'] = 'customer';
+	}
+	return wp_nonce_url( add_query_arg( $args, admin_url( 'admin-post.php' ) ), 'bakery_ordering_issue_photo_' . $id );
 }
 
 function bakery_ordering_issue_can_read( $report ) {
