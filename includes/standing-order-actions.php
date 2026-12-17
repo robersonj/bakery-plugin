@@ -241,7 +241,7 @@ function bakery_ordering_apply_standing_delivery_action( $task, $order_id, $cust
 		$delivery = $row;
 		break;
 	}
-	if ( ! $delivery || $delivery['date'] !== $expected ) {
+	if ( ! $delivery || $delivery['date'] !== $expected || ! empty( $delivery['moved_delivery'] ) ) {
 		return 'delivery_unavailable';
 	}
 	if ( $delivery['locked'] || bakery_ordering_is_locked( $delivery['date'] ) ) {
@@ -251,6 +251,9 @@ function bakery_ordering_apply_standing_delivery_action( $task, $order_id, $cust
 	$date      = $delivery['date'];
 	$overrides = get_post_meta( $order_id, '_bo_overrides', true );
 	$overrides = is_array( $overrides ) ? $overrides : array();
+	if ( ! empty( $overrides[ $date ]['customer_closure_request'] ) || ! empty( $overrides[ $date ]['manager_canceled'] ) || 'moved' === ( $overrides[ $date ]['closure_action'] ?? '' ) ) {
+		return 'delivery_unavailable';
+	}
 	$notice    = 'override_removed';
 	$notify    = false;
 	$details   = array( 'date' => $date );
@@ -382,6 +385,9 @@ function bakery_ordering_apply_standing_week_edit( $order, $customer_id, $now, $
 	$missed_cutoff = false;
 	foreach ( bakery_ordering_get_deliveries( $customer_id, $start, $end ) as $row ) {
 		if ( $order->ID !== $row['standing_order']->ID ) {
+			continue;
+		}
+		if ( ! empty( $row['moved_delivery'] ) ) {
 			continue;
 		}
 		$date = $row['date'];

@@ -1,5 +1,21 @@
 (() => {
   document.querySelectorAll('.bo-dashboard').forEach((dashboard) => {
+    const closureToggle = dashboard.querySelector('[data-bo-closure-open]');
+    const closurePanel = dashboard.querySelector('#bo-customer-conflicts');
+    if (closureToggle && closurePanel) {
+      closureToggle.addEventListener('click', (event) => {
+        event.preventDefault();
+        closurePanel.hidden = false;
+        closureToggle.setAttribute('aria-expanded', 'true');
+        closurePanel.focus();
+      });
+      closurePanel.querySelector('[data-bo-closure-close]')?.addEventListener('click', (event) => {
+        event.preventDefault();
+        closurePanel.hidden = true;
+        closureToggle.setAttribute('aria-expanded', 'false');
+        closureToggle.focus();
+      });
+    }
     dashboard.querySelectorAll('[data-bo-print]').forEach((button) => {
       button.hidden = false;
       button.addEventListener('click', () => window.print());
@@ -36,7 +52,16 @@
         line.classList.toggle('is-affected', problem.value !== '' || (input.value !== '' && input.valueAsNumber !== Number(input.max)));
       };
       input.addEventListener('input', markAffected);
-      problem.addEventListener('change', markAffected);
+      const label = line.querySelector('[data-bo-issue-label]');
+      problem.addEventListener('change', () => {
+        label.textContent = {
+          missing: 'How many correct items arrived?',
+          wrong: 'How many items were wrong?',
+          damaged: 'How many items were damaged?'
+        }[problem.value] || 'Quantity';
+        input.value = problem.value === 'damaged' ? '' : input.max;
+        markAffected();
+      });
       quantity.querySelectorAll('[data-bo-issue-step]').forEach((button) => {
         button.hidden = false;
         button.addEventListener('click', () => {
@@ -46,6 +71,46 @@
           markAffected();
         });
       });
+    });
+    dashboard.querySelectorAll('[data-bo-item-action]').forEach((field) => {
+      const action = field.closest('fieldset').querySelector('select');
+      const input = field.querySelector('input');
+      const update = () => {
+        const selected = action.value === field.dataset.boItemAction;
+        field.hidden = !selected;
+        input.disabled = !selected;
+        input.required = selected && (action.value !== 'refund' || !field.closest('[data-bo-refund-charge]'));
+      };
+      action.addEventListener('change', update);
+      update();
+    });
+    dashboard.querySelectorAll('[data-bo-refund-charge]').forEach((line) => {
+      const charge = JSON.parse(line.dataset.boRefundCharge);
+      const action = line.querySelector('select');
+      const qty = line.querySelector('input[type="number"]');
+      const amount = line.querySelector('[data-bo-item-action="refund"] input');
+      let suggested = '';
+      const update = () => {
+        if (action.value !== 'refund') {
+          if (amount.value === suggested) amount.value = '';
+          suggested = '';
+          return;
+        }
+        if (amount.value && amount.value !== suggested) return;
+        const quantity = qty.valueAsNumber;
+        if (!(quantity > 0 && quantity <= charge.qty && qty.validity.valid)) {
+          amount.value = suggested = '';
+          return;
+        }
+        const scale = 10 ** charge.decimals;
+        const cents = charge.parts.reduce((total, part) => {
+          const scaled = Number(part) * quantity / charge.qty * scale;
+          return total + Math.round(scaled + Number.EPSILON * Math.abs(scaled));
+        }, 0);
+        amount.value = suggested = (cents / scale).toFixed(charge.decimals);
+      };
+      action.addEventListener('change', update);
+      qty.addEventListener('input', update);
     });
     let timer;
     dashboard.addEventListener('click', (event) => {

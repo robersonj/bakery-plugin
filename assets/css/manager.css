@@ -167,6 +167,63 @@
 	margin-top: 16px;
 }
 
+.bo-manager-closure-banner {
+	padding: 16px;
+	border: 2px solid #865019;
+	border-radius: 8px;
+	background: #fff3d9;
+	color: #482b0d;
+	font-size: 18px;
+}
+
+.bo-manager-closure-panel,
+.bo-manager-closure-choice {
+	margin-top: 16px;
+}
+
+.bo-manager-closure-choice > summary,
+.bo-manager-closure-choice button {
+	min-height: 56px;
+	font-size: 16px;
+}
+
+.bo-manager-closure-choice > summary {
+	cursor: pointer;
+}
+
+.bo-manager-closure-choice form,
+.bo-manager-closure-choice label {
+	display: grid;
+	gap: 10px;
+}
+
+.bo-manager-closure-choice form {
+	padding: 16px;
+	border: 1px solid #667973;
+	border-radius: 8px;
+	font-size: 16px;
+}
+
+.bo-manager-closure-checks {
+	display: grid;
+	gap: 3px;
+}
+
+.bo-manager-closure-choice label:has(input[type="checkbox"]) {
+	display: flex;
+	align-items: center;
+}
+
+.bo-manager-closure-choice :is(textarea, input[type="date"]) {
+	min-height: 56px;
+	padding: 8px;
+	color: #13271f;
+	background: #fff;
+	border: 1px solid #667973;
+	border-radius: 6px;
+	font: inherit;
+}
+
 .bo-manager-flag .bo-manager-order-actions {
 	margin-top: 12px;
 }
@@ -312,6 +369,43 @@
 
 .bo-issue-requests p {
 	margin: 3px 0;
+}
+
+.bo-issue-status-tabs {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 16px;
+	margin: 12px 0 20px;
+	border-bottom: 1px solid #cbd8cf;
+}
+
+.bo-issue-status-tabs a {
+	display: inline-flex;
+	align-items: center;
+	min-height: 46px;
+	padding: 4px 8px;
+	border-bottom: 3px solid transparent;
+	color: #40564a;
+	font-size: 16px;
+	font-weight: 600;
+	text-decoration: none;
+}
+
+.bo-issue-status-tabs a[aria-current="page"] {
+	border-bottom-color: #225541;
+	color: #174a35;
+	font-weight: 700;
+}
+
+.bo-issue-status-tabs a:focus-visible {
+	outline: 2px solid #225541;
+	outline-offset: -2px;
+}
+
+.bo-issue-requests .bo-issue-history-summary,
+.bo-issue-requests .bo-issue-history-summary strong {
+	font-size: 14px;
+	line-height: 1.4;
 }
 
 .bo-issue-waiting {
@@ -1120,6 +1214,12 @@
 	color: #fff;
 }
 
+.bo-plan-week-frame .bo-plan-date.is-closed[aria-current] {
+	background-color: #fff5e7;
+	color: #1a4836;
+	border-color: #225541;
+}
+
 .bo-plan-date time {
 	font-size: 24px;
 	font-weight: 700;
@@ -1207,6 +1307,17 @@ body:has(.bo-workspace-drawer) {
 	background: #f5f3ef;
 	color: #142b21;
 	box-shadow: -12px 0 35px #182b222e;
+}
+
+.bo-workspace-drawer.bo-issue-detail {
+	--bo-dialog-gutter: clamp(8px, 3vw, 32px);
+	inset: var(--bo-dialog-gutter);
+	margin: auto;
+	width: min(1080px, calc(100% - 2 * var(--bo-dialog-gutter)));
+	height: fit-content;
+	max-height: min(100% - 2 * var(--bo-dialog-gutter), 900px);
+	border-radius: 14px;
+	box-shadow: 0 16px 48px #182b2252;
 }
 
 .bo-workspace-drawer-header,
@@ -1414,3 +1525,118 @@ body:has(.bo-workspace-drawer) {
 	background: #fff3ed;
 }
 
+
+.bo-issue-line-decisions {
+	font-size: 16px;
+}
+
+.bo-issue-line-decisions .bo-issue-line {
+	display: grid;
+	grid-template-columns: minmax(160px, 1fr) minmax(0, 17rem) minmax(0, 15rem);
+	align-items: start;
+	gap: 12px;
+	min-width: 0;
+}
+
+.bo-issue-line-summary {
+	grid-column: 1;
+	font-size: 14px;
+	line-height: 1.4;
+}
+
+.bo-issue-line-summary p {
+	margin: 0;
+}
+
+.bo-issue-line-summary strong {
+	display: block;
+	color: #713d23;
+}
+
+.bo-issue-line-decisions .bo-issue-line > div[data-bo-item-action] {
+	grid-column: 2 / -1;
+}
+
+.bo-issue-line-decisions .bo-issue-line > label + label {
+	margin-block-start: 0;
+}
+
+.bo-issue-line-decisions .bo-issue-line > label {
+	grid-template-rows: 1fr 48px;
+	align-self: stretch;
+	align-content: end;
+}
+
+.bo-issue-line-decisions .bo-issue-line :is(select, input:not([type="hidden"])) {
+	box-sizing: border-box;
+	width: 100%;
+	height: 48px;
+	min-height: 48px;
+	font-size: 16px;
+}
+
+@media (max-width: 760px) {
+	.bo-issue-line-decisions .bo-issue-line {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	.bo-issue-line-summary,
+	.bo-issue-line-decisions .bo-issue-line > div[data-bo-item-action] {
+		grid-column: 1 / -1;
+	}
+}
+
+.bo-issue-line-decisions button,
+.bo-issue-decision .bo-button {
+	min-height: 44px;
+	font-size: 16px;
+}
+
+.bo-manager-conflict-cards {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 350px), 1fr));
+	gap: 16px;
+	margin-top: 16px;
+	grid-auto-rows: 1fr;
+}
+
+.bo-manager-conflict-card {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	border-top: 4px solid #667973;
+}
+
+.bo-manager-conflict-card.has-customer-request {
+	border-top-color: #865019;
+	background: #fff9ed;
+}
+
+.bo-manager-conflict-label {
+	display: inline-block;
+	padding: 4px 10px;
+	border-radius: 20px;
+	background: #e6eee9;
+}
+
+.has-customer-request .bo-manager-conflict-label {
+	background: #f8dfad;
+	color: #482b0d;
+}
+
+.bo-manager-conflict-card > p:last-child {
+	margin-top: auto;
+}
+
+.bo-manager-conflict-actions {
+	display: grid;
+	gap: 6px;
+}
+
+.bo-manager-conflict-actions .bo-manager-closure-choice {
+	margin-top: 0;
+}
+
+.bo-manager-conflict-cards:has(details[open]) {
+	grid-auto-rows: auto;
+}

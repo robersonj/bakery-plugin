@@ -17,6 +17,10 @@ if ( bakery_ordering_can_issue_refunds() && ( $order || 'standing' === $report['
 if ( ! empty( $report['refund_attempt'] ) ) {
 	$allowed = bakery_ordering_can_issue_refunds() ? array( 'reconcile' ) : array();
 }
+$line_form = $open && $report['items'] && empty( $report['refund_attempt'] );
+if ( $line_form ) {
+	$allowed = array();
+}
 $waiting = bakery_ordering_manager_waiting_label( $report['created_at'] ?? 0, $now->getTimestamp() );
 $close_url = bakery_ordering_issue_manager_url( $queue_args );
 ?>
@@ -36,7 +40,7 @@ $close_url = bakery_ordering_issue_manager_url( $queue_args );
 			<div><dt>Customer</dt><dd><?php echo esc_html( bakery_ordering_issue_customer_label( $report ) ); ?></dd></div>
 			<div><dt>Order or delivery</dt><dd><a href="<?php echo esc_url( bakery_ordering_manager_url( 'manager-incoming', $report['target'] ) ); ?>"><?php echo esc_html( $report['order_name'] ); ?></a></dd></div>
 			<div><dt>Reported</dt><dd><?php echo ! empty( $report['created_at'] ) ? esc_html( wp_date( 'D, M j g:i a', $report['created_at'] ) ) : 'Date unavailable'; ?></dd></div>
-			<div><dt>Status</dt><dd><?php echo esc_html( $statuses[ $report['status'] ] ); ?></dd></div>
+			<div><dt>Status</dt><dd><?php echo esc_html( bakery_ordering_issue_display_status( $report ) ); ?></dd></div>
 		</dl>
 	</section>
 
@@ -52,12 +56,11 @@ $close_url = bakery_ordering_issue_manager_url( $queue_args );
 	<h3>Ordered vs received</h3>
 	<?php if ( ! $report['items'] ) : ?><p>No item quantities were entered on this manager-created request.</p><?php else : ?>
 		<div class="bo-issue-table"><table class="bo-manager-items">
-			<thead><tr><th scope="col">Item</th><th scope="col">Ordered</th><th scope="col">Received</th><th scope="col">Problem</th></tr></thead>
+			<thead><tr><th scope="col">Item</th><th scope="col">Ordered</th><th scope="col">Received / Problem</th></tr></thead>
 			<tbody><?php foreach ( $report['items'] as $item ) : ?>
 				<tr class="bo-issue-affected-line"><th scope="row"><?php echo esc_html( $item['name'] ); ?></th>
 					<td><?php echo esc_html( bakery_ordering_plan_quantity( array( 'qty' => $item['ordered_qty'], 'unit' => $item['unit'] ?? '' ) ) ); ?></td>
-					<td><?php echo esc_html( bakery_ordering_plan_quantity( array( 'qty' => $item['received_qty'], 'unit' => $item['unit'] ?? '' ) ) ); ?></td>
-					<td><?php echo esc_html( bakery_ordering_issue_problems()[ $item['problem'] ] ); ?></td></tr>
+					<td><?php echo esc_html( bakery_ordering_issue_problem_summary( $item ) ); ?></td></tr>
 			<?php endforeach; ?></tbody>
 		</table></div>
 	<?php endif; ?>
@@ -79,15 +82,47 @@ $close_url = bakery_ordering_issue_manager_url( $queue_args );
 	<?php endif; ?>
 
 	</section>
-	<?php if ( $entry && in_array( $entry['decision']['type'], $allowed, true ) ) :
+	<?php if ( $line_form && ! $entry ) : ?>
+		<?php require __DIR__ . '/manager-problem-line-form.php'; ?>
+	<?php elseif ( $entry && ( isset( $entry['decision']['lines'] ) || in_array( $entry['decision']['type'], $allowed, true ) ) ) :
 		$pending = $entry['decision'];
 		?>
 		<section class="bo-issue-decision">
-			<h3><?php echo esc_html( $actions[ $pending['type'] ] . '?' ); ?></h3>
-			<?php if ( isset( $pending['amount'] ) ) : ?><p>Amount <strong><?php echo esc_html( bakery_ordering_issue_amount_label( $pending ) ); ?></strong></p><?php endif; ?>
-			<?php if ( 'refund' === $pending['type'] ) : ?>
+			<h3><?php echo esc_html( isset( $pending['lines'] ) ? 'Review item decisions' : $actions[ $pending['type'] ] . '?' ); ?></h3>
+			<?php if ( isset( $pending['lines'] ) ) : ?>
+				<ul><?php foreach ( $pending['lines'] as $key => $line ) :
+					$item = $report['items'][ $key ];
+					switch ( $line['type'] ) {
+						case 'refund':
+							$text = 'Refund ' . bakery_ordering_issue_amount_label( $line ) . ' for ' . $line['qty'] . ' · ' . array(
+								'gateway' => 'Return through the original payment method',
+								'manual' => 'Record a manual refund in WooCommerce',
+								'record' => 'Record for the bakery to return separately',
+							)[ $pending['refund_method'] ];
+							break;
+						case 'credit':
+							$text = 'Record store credit of ' . bakery_ordering_issue_amount_label( $line );
+							break;
+						case 'redeliver':
+							$text = 'Re-deliver ' . $line['qty'] . ' on ' . bakery_ordering_standing_date_label( $line['redelivery_date'], 'l, F j, Y' );
+							break;
+						default:
+							$text = 'decline' === $line['type'] ? 'Decline' : 'No action needed';
+					}
+					?>
+					<li><strong><?php echo esc_html( $item['name'] . ' (' . bakery_ordering_issue_problem_summary( $item ) . ')' ); ?></strong>
+						<?php echo esc_html( $text ); ?>
+						<?php if ( isset( $line['redelivery_date'] ) && bakery_ordering_is_closed( $line['redelivery_date'] ) ) : ?>
+							<p class="bo-manager-notice bo-manager-error">The bakery is closed on this date. This re-delivery will be flagged and excluded from production totals.</p>
+						<?php endif; ?>
+					</li>
+				<?php endforeach; ?></ul>
+				<?php if ( isset( $pending['credit_total'] ) ) : ?><p><?php echo esc_html( 'Total credit ' . $pending['credit_total'] . ' ' . $pending['currency'] ); ?></p><?php endif; ?>
+			<?php endif; ?>
+			<?php if ( isset( $pending['amount'] ) ) : ?><p>Total refund <strong><?php echo esc_html( bakery_ordering_issue_amount_label( $pending ) ); ?></strong></p><?php endif; ?>
+			<?php if ( isset( $pending['refund_method'] ) ) : ?>
 				<p><?php echo esc_html( 'gateway' === $pending['refund_method'] ? 'This will send the refund through the original payment gateway.' : 'This will record the refund. Return the funds separately.' ); ?></p>
-			<?php elseif ( 'redeliver' === $pending['type'] ) : ?>
+			<?php elseif ( isset( $pending['redelivery_items'] ) ) : ?>
 				<p><?php echo esc_html( bakery_ordering_standing_date_label( $pending['redelivery_date'], 'l, F j, Y' ) ); ?></p>
 				<ul><?php foreach ( $pending['redelivery_items'] as $item ) : ?><li><?php echo esc_html( $item['name'] . ' · ' . $item['qty'] . ( $item['unit'] ? ' ' . $item['unit'] : '' ) ); ?></li><?php endforeach; ?></ul>
 			<?php endif; ?>
@@ -97,7 +132,7 @@ $close_url = bakery_ordering_issue_manager_url( $queue_args );
 				<input type="hidden" name="action" value="bakery_ordering_issue_resolution">
 				<input type="hidden" name="report" value="<?php echo esc_attr( $id ); ?>">
 				<input type="hidden" name="confirmation" value="<?php echo esc_attr( $token ); ?>">
-				<button class="bo-button bo-primary" type="submit"><?php echo esc_html( 'handled' === $pending['type'] ? 'Confirm handling' : 'Confirm ' . strtolower( $actions[ $pending['type'] ] ) ); ?></button>
+				<button class="bo-button bo-primary" type="submit">Confirm &amp; apply</button>
 				<a class="bo-button" href="<?php echo esc_url( bakery_ordering_issue_manager_url( $base ) ); ?>">Cancel</a>
 			</form>
 		</section>
@@ -148,16 +183,6 @@ $close_url = bakery_ordering_issue_manager_url( $queue_args );
 		<?php if ( $token ) : ?><p class="bo-manager-notice bo-manager-error" role="alert">This confirmation expired or is unavailable.</p><?php endif; ?>
 		<section class="bo-workspace-form-card">
 			<h3>What would you like to do?</h3>
-		<div class="bo-manager-order-actions bo-issue-actions">
-			<?php if ( 'new' === $report['status'] ) : ?>
-				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-					<?php wp_nonce_field( 'bakery_ordering_issue_resolution_' . $id . ':', '_wpnonce', false ); ?>
-					<input type="hidden" name="action" value="bakery_ordering_issue_resolution">
-					<input type="hidden" name="report" value="<?php echo esc_attr( $id ); ?>">
-					<button class="bo-button" name="decision" value="review" type="submit">Start review</button>
-				</form>
-			<?php endif; ?>
-		</div>
 		<?php if ( count( $allowed ) ) : ?><div class="bo-issue-resolution-grid" aria-label="Resolution options">
 			<?php foreach ( array_diff( $allowed, array( 'handled' ) ) as $action ) : ?>
 				<a class="bo-button" href="<?php echo esc_url( bakery_ordering_issue_manager_url( $base + array( 'decision' => $action ) ) . '#bo-issue-title' ); ?>">
@@ -176,7 +201,10 @@ $close_url = bakery_ordering_issue_manager_url( $queue_args );
 		<p><strong><?php echo esc_html( $actions[ $resolution['type'] ] ); ?></strong>
 			<?php if ( isset( $resolution['amount'] ) ) : ?> · <?php echo esc_html( bakery_ordering_issue_amount_label( $resolution ) ); ?><?php endif; ?></p>
 		<?php if ( 'refund' === $resolution['type'] ) : ?><p><?php echo esc_html( bakery_ordering_issue_refund_message( $resolution ) ); ?><?php if ( ! empty( $resolution['refund_id'] ) ) : ?> <?php echo esc_html( 'WooCommerce refund #' . $resolution['refund_id'] ); ?><?php endif; ?></p><?php endif; ?>
-		<?php if ( 'redeliver' === $resolution['type'] ) : ?><p><a class="bo-button" href="<?php echo esc_url( bakery_ordering_standing_management_url( 'deliveries', array( 'delivery_date' => $resolution['redelivery_date'] ) ) ); ?>">Open re-delivery date</a></p><?php endif; ?>
+		<?php if ( isset( $resolution['redelivery_date'] ) ) : ?><p><a class="bo-button" href="<?php echo esc_url( bakery_ordering_standing_management_url( 'deliveries', array( 'delivery_date' => $resolution['redelivery_date'] ) ) ); ?>">Open re-delivery date</a></p><?php endif; ?>
+		<?php if ( ! empty( $report['line_resolutions'] ) ) : ?>
+			<ul><?php foreach ( bakery_ordering_issue_outcome_lines( $report ) as $outcome ) : ?><li><?php echo esc_html( $outcome ); ?></li><?php endforeach; ?></ul>
+		<?php endif; ?>
 		<?php if ( $resolution['customer_note'] ) : ?><h4>Note to customer</h4><p class="bo-manager-note"><?php echo esc_html( $resolution['customer_note'] ); ?></p><?php endif; ?>
 		<?php if ( $resolution['internal_note'] ) : ?><h4>Internal note</h4><p class="bo-manager-note"><?php echo esc_html( $resolution['internal_note'] ); ?></p><?php endif; ?>
 	<?php endif; ?>
@@ -185,7 +213,7 @@ $close_url = bakery_ordering_issue_manager_url( $queue_args );
 		<ul class="bo-manager-activity"><?php foreach ( array_reverse( $report['history'] ) as $event ) :
 			$actor = get_userdata( $event['by'] );
 			$at = DateTimeImmutable::createFromFormat( DATE_ATOM, $event['at'] );
-			$label = array( 'submitted' => 'Report submitted', 'refund_started' => 'Refund attempted', 'refund_error' => 'Refund needs review' )[ $event['action'] ] ?? $actions[ $event['action'] ] ?? '';
+			$label = array( 'submitted' => 'Report submitted', 'refund_started' => 'Refund attempted', 'refund_error' => 'Refund needs review', 'refund_amount_only' => 'Refund recorded by amount without item allocation' )[ $event['action'] ] ?? $actions[ $event['action'] ] ?? '';
 			?><li><span><?php echo esc_html( $label . ( $actor ? ' · ' . $actor->display_name : '' ) ); ?></span>
 				<?php if ( $at ) : ?><time datetime="<?php echo esc_attr( $event['at'] ); ?>"><?php echo esc_html( wp_date( 'M j, Y g:i a', $at->getTimestamp() ) ); ?></time><?php endif; ?></li>
 		<?php endforeach; ?></ul>

@@ -12,6 +12,7 @@ function bakery_ordering_issue_actions() {
 		'refund'    => 'Refund',
 		'redeliver' => 'Schedule re-delivery',
 		'decline'   => 'Decline',
+		'mixed'     => 'Resolved item by item',
 		'reconcile' => 'Check WooCommerce refund record',
 	);
 }
@@ -33,23 +34,55 @@ function bakery_ordering_issue_resolution_order( $report ) {
 		&& 'shop_order' === $order->get_type() && ! $order->get_meta( '_bo_standing_order_id' ) ? $order : null;
 }
 
-/** Allocate original lines only when the confirmed amount exactly matches usable full line totals. */
-function bakery_ordering_issue_refund_lines( $order, $items, $amount ) {
+/** Use the saved WooCommerce charge, including discounts and each tax rate. */
+function bakery_ordering_issue_charge_lines( $report, $order ) {
+	if ( ! $order && 'standing' === $report['target']['source'] ) {
+		$id = (int) $report['target']['order_id'];
+		$date = $report['target']['delivery_date'];
+		$links = (array) get_post_meta( $id, '_bo_fulfilled_orders', true );
+		$order = bakery_ordering_manager_linked_delivery_order( $id, $date, (int) $report['customer'], absint( $links[ $date ] ?? 0 ) );
+	}
+	return $order ? $order->get_items() : array();
+}
+
+function bakery_ordering_issue_charge_parts( $line, $qty ) {
+	$ratio = $qty / (float) $line->get_quantity();
+	$decimals = wc_get_price_decimals();
+	$taxes = array_map( static function ( $tax ) use ( $ratio, $decimals ) {
+		return round( (float) $tax * $ratio, $decimals );
+	}, $line->get_taxes()['total'] );
+	return array( 'qty' => $qty, 'refund_total' => round( (float) $line->get_total() * $ratio, $decimals ), 'refund_tax' => $taxes );
+}
+
+/** Allocate only quantities and amounts that match the original WooCommerce lines. */
+function bakery_ordering_issue_refund_lines( $order, $items, $amount, $decisions = null ) {
 	$original = $order->get_items();
-	$lines    = array();
-	$total    = 0;
-	foreach ( $items as $item ) {
-		$id   = $item['line_id'];
+	$lines = array();
+	$total = 0;
+	foreach ( $items as $key => $item ) {
+		$decision = $decisions[ $key ] ?? null;
+		if ( $decisions !== null && 'refund' !== ( $decision['type'] ?? '' ) ) {
+			continue;
+		}
+		$id = $item['line_id'];
 		$line = $original[ $id ] ?? null;
-		if ( ! $line || $item['ordered_qty'] !== (float) $line->get_quantity() || 0.0 !== $item['received_qty']
-			|| $order->get_qty_refunded_for_item( $id ) || (float) $order->get_total_refunded_for_item( $id ) ) {
+		$qty = $decision['qty'] ?? bakery_ordering_issue_affected_qty( $item );
+		$ordered = $line ? (float) $line->get_quantity() : 0;
+		if ( ! $line || $qty <= 0 || $qty > $ordered - abs( (float) $order->get_qty_refunded_for_item( $id ) ) ) {
 			return array();
 		}
-		$taxes = $line->get_taxes()['total'];
-		$lines[ $id ] = array( 'qty' => $line->get_quantity(), 'refund_total' => $line->get_total(), 'refund_tax' => $taxes );
-		$total += wc_add_number_precision( (float) $line->get_total() + array_sum( $taxes ) );
+		$parts = bakery_ordering_issue_charge_parts( $line, $qty );
+		if ( $parts['refund_total'] > round( (float) $line->get_total() - abs( (float) $order->get_total_refunded_for_item( $id ) ), wc_get_price_decimals() ) ) {
+			return array();
+		}
+		$line_amount = wc_add_number_precision( $parts['refund_total'] + array_sum( $parts['refund_tax'] ) );
+		if ( $decision && $line_amount != wc_add_number_precision( (float) $decision['amount'] ) ) {
+			return array();
+		}
+		$lines[ $id ] = $parts;
+		$total += $line_amount;
 	}
-	return $total === wc_add_number_precision( (float) $amount ) ? $lines : array();
+	return $total == wc_add_number_precision( (float) $amount ) ? $lines : array();
 }
 
 function bakery_ordering_issue_amount( $input ) {
@@ -61,10 +94,105 @@ function bakery_ordering_issue_amount( $input ) {
 	return number_format( (float) $input, $decimals, '.', '' );
 }
 
+function bakery_ordering_issue_line_decisions( $report, $input, $decision ) {
+	$rows = $input['lines'] ?? null;
+	if ( ! is_array( $rows ) || ! $report['items'] || array_diff_key( $rows, $report['items'] ) ) {
+		return 'invalid_lines';
+	}
+	$order = bakery_ordering_issue_resolution_order( $report );
+	$currency = $order ? $order->get_currency() : ( function_exists( 'get_woocommerce_currency' ) ? get_woocommerce_currency() : '' );
+	$today = bakery_ordering_now()->setTimezone( wp_timezone() )->format( 'Y-m-d' );
+	$totals = array( 'refund' => 0, 'credit' => 0 );
+	$types = array();
+
+	foreach ( $report['items'] as $key => $item ) {
+		$row = $rows[ $key ] ?? null;
+		$type = is_array( $row ) ? bakery_ordering_customer_input( $row, 'type' ) : '';
+		if ( isset( $report['line_resolutions'][ $key ] ) ) {
+			if ( '' !== $type ) {
+				return 'invalid_lines';
+			}
+			continue;
+		}
+		if ( '' === $type ) {
+			continue;
+		}
+		if ( ! in_array( $type, array( 'refund', 'redeliver', 'decline', 'handled' ), true ) ) {
+			return 'invalid_lines';
+		}
+		$line = array( 'type' => $type, 'qty' => bakery_ordering_issue_affected_qty( $item ) );
+		$types[ $type ] = true;
+		if ( 'refund' === $type && ! bakery_ordering_can_issue_refunds() ) {
+			return 'forbidden';
+		}
+		if ( in_array( $type, array( 'refund', 'redeliver' ), true ) ) {
+			$qty = bakery_ordering_customer_input( $row, 'qty' );
+			if ( ! preg_match( '/\A\d+(?:\.\d+)?\z/', $qty ) || (float) $qty <= 0 || (float) $qty > $line['qty'] ) {
+				return 'invalid_lines';
+			}
+			$line['qty'] = (float) $qty;
+		}
+		if ( isset( $totals[ $type ] ) ) {
+			$entered_amount = bakery_ordering_customer_input( $row, 'credit' === $type ? 'credit_amount' : 'amount' );
+			if ( 'refund' === $type && '' === $entered_amount ) {
+				$charge = bakery_ordering_issue_charge_lines( $report, $order )[ $item['line_id'] ] ?? null;
+				if ( $charge && $charge->get_quantity() > 0 && $line['qty'] <= $charge->get_quantity() ) {
+					$parts = bakery_ordering_issue_charge_parts( $charge, $line['qty'] );
+					$entered_amount = number_format( $parts['refund_total'] + array_sum( $parts['refund_tax'] ), wc_get_price_decimals(), '.', '' );
+				}
+			}
+			$amount = bakery_ordering_issue_amount( $entered_amount );
+			if ( '' === $amount ) {
+				return 'invalid_amount';
+			}
+			$line += array( 'amount' => $amount, 'currency' => $currency );
+			$totals[ $type ] += (float) $amount;
+		}
+		if ( 'redeliver' === $type ) {
+			$date = bakery_ordering_clean_product_date( bakery_ordering_customer_input( $row, 'redelivery_date' ) );
+			if ( ! $date || $date < $today ) {
+				return 'invalid_redelivery';
+			}
+			$line['redelivery_date'] = $date;
+		}
+		if ( 'decline' === $type ) {
+			if ( '' === $decision['customer_note'] ) {
+				return 'note_required';
+			}
+			$line['note'] = $decision['customer_note'];
+		}
+		$decision['lines'][ $key ] = $line;
+	}
+	if ( ! $types ) {
+		return 'invalid_lines';
+	}
+	$decision['type'] = count( $types ) === 1 ? array_key_first( $types ) : 'mixed';
+	$decimals = function_exists( 'wc_get_price_decimals' ) ? wc_get_price_decimals() : 2;
+	$decision['currency'] = $currency;
+	if ( $totals['credit'] ) {
+		$decision['credit_total'] = number_format( $totals['credit'], $decimals, '.', '' );
+	}
+	if ( $totals['refund'] ) {
+		$decision['amount'] = number_format( $totals['refund'], $decimals, '.', '' );
+		$method = 'standing' === $report['target']['source'] ? 'record' : bakery_ordering_customer_input( $input, 'refund_method' );
+		if ( 'standing' !== $report['target']['source'] && ( ! $order || ! in_array( $method, array( 'gateway', 'manual' ), true ) || (float) $decision['amount'] > (float) $order->get_remaining_refund_amount() ) ) {
+			return 'invalid_amount';
+		}
+		if ( 'gateway' === $method && ! bakery_ordering_issue_refund_gateway( $order ) ) {
+			return 'gateway_unavailable';
+		}
+		$decision['refund_method'] = $method;
+	}
+	return $decision;
+}
+
 function bakery_ordering_issue_resolution_input( $report, $input ) {
 	$type = bakery_ordering_customer_input( $input, 'decision' );
-	if ( ! isset( bakery_ordering_issue_actions()[ $type ] ) || ! in_array( $report['status'], array( 'new', 'in_review' ), true ) ) {
+	if ( ( 'lines' !== $type && ! isset( bakery_ordering_issue_actions()[ $type ] ) ) || ! in_array( $report['status'], array( 'new', 'in_review' ), true ) ) {
 		return 'stale';
+	}
+	if ( in_array( $type, array( 'mixed', 'credit' ), true ) ) {
+		return 'invalid_lines';
 	}
 	if ( in_array( $type, array( 'refund', 'reconcile' ), true ) && ! bakery_ordering_can_issue_refunds() ) {
 		return 'forbidden';
@@ -84,6 +212,12 @@ function bakery_ordering_issue_resolution_input( $report, $input ) {
 		'customer_note' => sanitize_textarea_field( bakery_ordering_customer_input( $input, 'customer_note' ) ),
 		'internal_note' => sanitize_textarea_field( bakery_ordering_customer_input( $input, 'internal_note' ) ),
 	);
+	if ( 'lines' === $type ) {
+		return bakery_ordering_issue_line_decisions( $report, $input, $decision );
+	}
+	if ( $report['items'] && ! in_array( $type, array( 'review', 'reconcile' ), true ) ) {
+		return 'invalid_lines';
+	}
 	if ( 'decline' === $type && '' === $decision['customer_note'] ) {
 		return 'note_required';
 	}
@@ -151,11 +285,49 @@ function bakery_ordering_issue_finish( $report, $decision ) {
 	$decision['resolved_by'] = get_current_user_id();
 	$decision['resolved_at'] = bakery_ordering_now()->setTimezone( wp_timezone() )->format( DATE_ATOM );
 	$report['status'] = 'decline' === $decision['type'] ? 'declined' : 'handled';
+	if ( isset( $decision['lines'] ) ) {
+		foreach ( $decision['lines'] as &$line ) {
+			$line['resolved_by'] = $decision['resolved_by'];
+			$line['resolved_at'] = $decision['resolved_at'];
+			if ( 'refund' === $line['type'] ) {
+				$line['refund_method'] = $decision['refund_method'];
+				if ( isset( $decision['refund_id'] ) ) {
+					$line['refund_id'] = $decision['refund_id'];
+				}
+			}
+		}
+		unset( $line );
+		$report['line_resolutions'] = ( $report['line_resolutions'] ?? array() ) + $decision['lines'];
+		unset( $decision['lines'] );
+		$types = array_unique( array_column( $report['line_resolutions'], 'type' ) );
+		$complete = count( $report['line_resolutions'] ) === count( $report['items'] );
+		$report['status'] = $complete ? ( array( 'decline' ) === array_values( $types ) ? 'declined' : 'handled' ) : 'in_review';
+		$decision['type'] = count( $types ) === 1 ? reset( $types ) : 'mixed';
+		// Keep the summary current across visits. Individual refund IDs remain on each line.
+		$refunds = array_filter( $report['line_resolutions'], static function ( $line ) {
+			return 'refund' === $line['type'];
+		} );
+		if ( $refunds ) {
+			$decision['amount'] = number_format( array_sum( array_column( $refunds, 'amount' ) ), function_exists( 'wc_get_price_decimals' ) ? wc_get_price_decimals() : 2, '.', '' );
+			$last_refund = end( $refunds );
+			$decision['refund_method'] = $last_refund['refund_method'];
+			$decision['currency'] = $last_refund['currency'] ?? '';
+		}
+	}
+	if ( ! empty( $decision['amount_only'] ) ) {
+		$report = bakery_ordering_issue_add_history( $report, 'refund_amount_only' );
+	}
 	$report['resolution'] = $decision;
 	unset( $report['refund_attempt'] );
 	return bakery_ordering_issue_update( bakery_ordering_issue_add_history( $report, $decision['type'] ) )
 		? array( 'result' => $report['status'], 'report' => $report )
 		: 'save_failed';
+}
+
+function bakery_ordering_issue_display_status( $report ) {
+	return 'in_review' === $report['status'] && ! empty( $report['line_resolutions'] )
+		? 'Partially handled'
+		: bakery_ordering_issue_statuses()[ $report['status'] ];
 }
 
 /** Journal the attempt before contacting a gateway. An uncertain result blocks further payments. */
@@ -170,6 +342,7 @@ function bakery_ordering_issue_apply_refund( $report, $decision, $reconcile ) {
 	$prefix  = sprintf( 'Bakery problem report #%d. ', $report['id'] );
 	if ( $reconcile ) {
 		$decision = $report['refund_attempt']['decision'];
+		$prefix = $report['refund_attempt']['prefix'] ?? $prefix;
 		foreach ( $order->get_refunds() as $refund ) {
 			if ( 0 === strpos( $refund->get_reason(), $prefix ) && (float) $decision['amount'] === (float) $refund->get_amount()
 				&& ( 'gateway' !== $decision['refund_method'] || $refund->get_refunded_payment() ) ) {
@@ -186,8 +359,11 @@ function bakery_ordering_issue_apply_refund( $report, $decision, $reconcile ) {
 	if ( $gateway && ! bakery_ordering_issue_refund_gateway( $order ) ) {
 		return 'gateway_unavailable';
 	}
+	$prefix .= 'Batch ' . wp_generate_uuid4() . '. ';
+	$lines = bakery_ordering_issue_refund_lines( $order, $report['items'], $decision['amount'], $decision['lines'] ?? null );
+	$decision['amount_only'] = ! $lines;
 	$report['status'] = 'in_review';
-	$report['refund_attempt'] = array( 'decision' => $decision );
+	$report['refund_attempt'] = array( 'decision' => $decision, 'prefix' => $prefix );
 	$report = bakery_ordering_issue_add_history( $report, 'refund_started' );
 	if ( ! bakery_ordering_issue_update( $report ) ) {
 		return 'save_failed';
@@ -197,7 +373,7 @@ function bakery_ordering_issue_apply_refund( $report, $decision, $reconcile ) {
 			'order_id'       => $order->get_id(),
 			'amount'         => $decision['amount'],
 			'reason'         => $prefix . ( $decision['customer_note'] ?: 'Wholesale order problem.' ),
-			'line_items'     => bakery_ordering_issue_refund_lines( $order, $report['items'], $decision['amount'] ),
+			'line_items'     => $lines,
 			'refund_payment' => $gateway,
 			'restock_items'  => false,
 			'date_created'   => bakery_ordering_now()->getTimestamp(),
@@ -229,17 +405,22 @@ function bakery_ordering_issue_apply_resolution( $id, $entry ) {
 			return 'stale';
 		}
 		$decision = $entry['decision'];
+		if ( 'credit' === $decision['type'] || in_array( 'credit', array_column( $decision['lines'] ?? array(), 'type' ), true ) ) {
+			return 'invalid_lines';
+		}
 		if ( 'review' === $decision['type'] ) {
 			$report['status'] = 'in_review';
 			return bakery_ordering_issue_update( bakery_ordering_issue_add_history( $report, 'review' ) ) ? 'in_review' : 'save_failed';
 		}
-		if ( 'redeliver' === $decision['type'] && $decision['redelivery_date'] < bakery_ordering_now()->setTimezone( wp_timezone() )->format( 'Y-m-d' ) ) {
-			return 'invalid_redelivery';
+		foreach ( $decision['lines'] ?? array( $decision ) as $line ) {
+			if ( 'redeliver' === $line['type'] && $line['redelivery_date'] < bakery_ordering_now()->setTimezone( wp_timezone() )->format( 'Y-m-d' ) ) {
+				return 'invalid_redelivery';
+			}
 		}
-		if ( 'reconcile' === $decision['type'] || ( 'refund' === $decision['type'] && 'record' !== $decision['refund_method'] ) ) {
+		if ( 'reconcile' === $decision['type'] || ( isset( $decision['refund_method'] ) && 'record' !== $decision['refund_method'] ) ) {
 			return bakery_ordering_issue_apply_refund( $report, $decision, 'reconcile' === $decision['type'] );
 		}
-		if ( 'refund' === $decision['type'] && ! bakery_ordering_can_issue_refunds() ) {
+		if ( isset( $decision['refund_method'] ) && ! bakery_ordering_can_issue_refunds() ) {
 			return 'forbidden';
 		}
 		return bakery_ordering_issue_finish( $report, $decision );
@@ -248,18 +429,76 @@ function bakery_ordering_issue_apply_resolution( $id, $entry ) {
 
 function bakery_ordering_issue_customer_resolution( $result ) {
 	switch ( $result['type'] ) {
+		case 'handled':
+			return 'Marked handled.';
 		case 'decline':
 			return 'The bakery declined your request.';
 		case 'credit':
 			return 'The bakery recorded a credit of ' . bakery_ordering_issue_amount_label( $result ) . '.';
 		case 'redeliver':
-			return 'The bakery scheduled a re-delivery for ' . bakery_ordering_standing_date_label( $result['redelivery_date'], 'l, F j, Y' ) . '.';
+			return 'The bakery scheduled a re-delivery ' . ( isset( $result['qty'] ) ? 'of ' . $result['qty'] . ' ' : '' ) . 'for ' . bakery_ordering_standing_date_label( $result['redelivery_date'], 'l, F j, Y' ) . '.';
 		case 'refund':
-			$message = 'gateway' === $result['refund_method'] ? 'The refund was processed through the original payment method.' : 'The bakery recorded a manual refund. The bakery will handle the payment separately.';
+			$message = 'gateway' === ( $result['refund_method'] ?? '' ) ? 'The refund was processed through the original payment method.' : 'The bakery recorded a manual refund. The bakery will handle the payment separately.';
 			return $message . "\nAmount: " . bakery_ordering_issue_amount_label( $result );
 		default:
 			return 'The bakery has finished reviewing your report.';
 	}
+}
+
+function bakery_ordering_issue_outcome_lines( $report ) {
+	$results = array();
+	foreach ( $report['line_resolutions'] ?? array() as $key => $line ) {
+		$results[] = $report['items'][ $key ]['name'] . ' — ' . bakery_ordering_issue_customer_resolution( $line );
+	}
+	return $results ?: array( bakery_ordering_issue_customer_resolution( $report['resolution'] ) );
+}
+
+function bakery_ordering_issue_history_summary( $report ) {
+	$resolution = $report['resolution'] ?? array();
+	if ( ! $resolution ) {
+		return '';
+	}
+	$date = '';
+	if ( ! empty( $resolution['resolved_at'] ) ) {
+		$timestamp = strtotime( $resolution['resolved_at'] );
+		if ( $timestamp ) {
+			$date = wp_date( 'm.d.y', $timestamp, wp_timezone() );
+		}
+	}
+	if ( ! $date ) {
+		foreach ( array_reverse( $report['history'] ?? array() ) as $event ) {
+			if ( in_array( $event['action'] ?? '', array( 'refund', 'mixed', 'redeliver', 'handled', 'decline', 'credit' ), true ) && ! empty( $event['at'] ) ) {
+				$timestamp = strtotime( $event['at'] );
+				$date = $timestamp ? wp_date( 'm.d.y', $timestamp, wp_timezone() ) : '';
+				break;
+			}
+		}
+	}
+	$parts = array();
+	$refund_items = array();
+	foreach ( $report['line_resolutions'] ?? array() as $key => $line ) {
+		$name = $report['items'][ $key ]['name'] ?? 'Item';
+		if ( 'refund' === $line['type'] ) {
+			$refund_items[] = $name . ' (' . $line['qty'] . ')';
+		} elseif ( 'redeliver' === $line['type'] ) {
+			$parts[] = 'Re-delivery scheduled for ' . $name . ' (' . $line['qty'] . ')';
+		} else {
+			$parts[] = $name . ' · ' . ( 'decline' === $line['type'] ? 'Declined' : 'Handled' );
+		}
+	}
+	if ( 'refund' === ( $resolution['type'] ?? '' ) && ! $refund_items ) {
+		foreach ( $report['items'] ?? array() as $item ) {
+			$refund_items[] = $item['name'] . ' (' . bakery_ordering_issue_affected_qty( $item ) . ')';
+		}
+	}
+	if ( $refund_items && isset( $resolution['amount'] ) ) {
+		$verb = 'gateway' === ( $resolution['refund_method'] ?? '' ) ? 'Issued refund' : 'Recorded refund';
+		$parts[] = $verb . ' for ' . bakery_ordering_issue_amount_label( $resolution ) . ' · ' . implode( ', ', $refund_items );
+	}
+	if ( ! $parts ) {
+		$parts[] = str_replace( "\n", ' · ', bakery_ordering_issue_customer_resolution( $resolution ) );
+	}
+	return ( $date ? $date . ' · ' : '' ) . implode( '; ', $parts );
 }
 
 function bakery_ordering_issue_send_resolution( $report ) {
@@ -267,12 +506,15 @@ function bakery_ordering_issue_send_resolution( $report ) {
 	$order  = $user ? null : bakery_ordering_issue_resolution_order( $report );
 	$email  = $user ? $user->user_email : ( $order ? $order->get_billing_email() : '' );
 	$result = $report['resolution'];
-	$description = bakery_ordering_issue_customer_resolution( $result );
+	$description = implode( "\n\n", bakery_ordering_issue_outcome_lines( $report ) );
 	$message = sprintf( "Update on your bakery problem report #%d (%s).\n\n%s", $report['id'], $report['order_name'], $description );
 	if ( $result['customer_note'] ) {
 		$message .= "\n\n" . $result['customer_note'];
 	}
-	return is_email( $email ) && wp_mail( $email, sprintf( 'Bakery report #%d update', $report['id'] ), $message );
+	$title = sprintf( 'Bakery report #%d update', $report['id'] );
+	$sent = is_email( $email ) && wp_mail( $email, $title, $message );
+	bakery_ordering_notify_customer( $report['customer'], 'problem_resolution', $title, $message, bakery_ordering_issue_customer_url( 'report-problem', array( 'report' => $report['id'] ) ), 'problem:' . $report['id'] . ':' . hash( 'sha256', serialize( $result ) ), $sent );
+	return $sent;
 }
 
 function bakery_ordering_issue_confirmation( $id, $token ) {
@@ -317,6 +559,9 @@ function bakery_ordering_handle_issue_resolution() {
 		if ( is_array( $result ) ) {
 			$result = bakery_ordering_issue_send_resolution( $result['report'] ) ? $result['result'] : $result['result'] . '_mail_failed';
 		}
+	}
+	if ( in_array( $result, array( 'handled', 'handled_mail_failed', 'declined', 'declined_mail_failed' ), true ) ) {
+		$args['issue_status'] = 0 === strpos( $result, 'declined' ) ? 'declined' : 'handled';
 	}
 	wp_safe_redirect( bakery_ordering_issue_manager_url( $args + ( $result ? array( 'issue_result' => $result ) : array() ) ) . '#bo-issue-title', 303 );
 	exit;

@@ -194,14 +194,40 @@ function bakery_ordering_issue_parse_items( $source, $input ) {
 		if ( '' === $problem ) {
 			continue;
 		}
-		$received = bakery_ordering_customer_input( $line, 'received' );
-		if ( ! isset( bakery_ordering_issue_problems()[ $problem ] ) || ! preg_match( '/\A\d+(?:\.\d+)?\z/', $received )
-			|| (float) $received > $item['ordered_qty'] ) {
+		$quantity = bakery_ordering_customer_input( $line, 'received' );
+		if ( ! isset( bakery_ordering_issue_problems()[ $problem ] ) || ! preg_match( '/\A\d+(?:\.\d+)?\z/', $quantity ) || (float) $quantity > $item['ordered_qty'] ) {
 			return null;
 		}
-		$items[ $key ] = $item + array( 'problem' => $problem, 'received_qty' => (float) $received );
+		$affected = 'missing' === $problem ? $item['ordered_qty'] - (float) $quantity : (float) $quantity;
+		if ( $affected <= 0 ) {
+			return null;
+		}
+		$items[ $key ] = $item + array( 'problem' => $problem, 'received_qty' => $item['ordered_qty'] - $affected, 'affected_qty' => $affected );
 	}
 	return $items;
+}
+
+function bakery_ordering_issue_affected_qty( $item ) {
+	$ordered = (float) $item['ordered_qty'];
+	return min( $ordered, max( 0, (float) ( $item['affected_qty'] ?? (
+		'wrong' === $item['problem'] && $ordered === (float) $item['received_qty'] ? $ordered : $ordered - (float) $item['received_qty']
+	) ) ) );
+}
+
+function bakery_ordering_issue_problem_summary( $item ) {
+	$affected = bakery_ordering_issue_affected_qty( $item );
+	$correct = $item['ordered_qty'] - $affected;
+	switch ( $item['problem'] ) {
+		case 'wrong':
+			if ( ! isset( $item['affected_qty'] ) && $affected === (float) $item['received_qty'] && $correct == 0 ) {
+				return 'Received wrong item';
+			}
+			return sprintf( '%s correct (%s wrong item)', $correct, $affected );
+		case 'damaged':
+			return sprintf( '%s damaged', $affected );
+		default:
+			return sprintf( 'Received %s · %s missing', $correct, $affected );
+	}
 }
 
 function bakery_ordering_issue_add_history( $report, $action ) {
@@ -316,7 +342,7 @@ function bakery_ordering_issue_notices() {
 		'submitted_mail_failed' => 'Your problem report was saved. WordPress could not send the notification email.',
 		'already_open'          => 'There is already an open report for this order or delivery.',
 		'source_unavailable'    => 'This order or delivery is unavailable for reporting.',
-		'invalid_items'         => 'Select a problem and enter how many items arrived for each affected line.',
+		'invalid_items'         => 'Enter the correct quantity received for missing items, or the affected quantity for wrong or damaged items.',
 		'invalid_photo'         => 'Choose one JPG, PNG, or WebP image no larger than 5 MB.',
 		'photo_required'        => 'Please attach a photo.',
 		'photo_storage'         => 'The bakery’s private upload storage is unavailable. Contact the bakery for help.',
@@ -330,6 +356,7 @@ function bakery_ordering_issue_notices() {
 		'handled_mail_failed'   => 'Report handled. WordPress could not send the customer email.',
 		'declined_mail_failed'  => 'Report declined. WordPress could not send the customer email.',
 		'note_required'         => 'Enter a note for the customer before declining.',
+		'invalid_lines'         => 'Choose an action for every item and enter a quantity within the affected amount.',
 		'invalid_amount'        => 'Enter a positive amount. For a WooCommerce refund, the amount must be within the remaining refundable balance.',
 		'gateway_unavailable'   => 'This payment gateway cannot refund this order automatically. Choose a manual refund to record it in WooCommerce.',
 		'refund_pending'        => 'The refund outcome requires review. Check WooCommerce and the payment provider before returning any funds.',

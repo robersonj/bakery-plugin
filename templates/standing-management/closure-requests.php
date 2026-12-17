@@ -11,7 +11,7 @@ if ( ! $show_handled ) {
 }
 ?>
 <h2>Closure requests</h2>
-<p>Reply to the customer before marking a request as handled. The delivery keeps its original date.</p>
+<p>Review the customer’s request and confirm the next step.</p>
 <nav class="bo-manager-pages" aria-label="Closure request filter">
 	<a class="bo-button<?php echo $show_handled ? '' : ' bo-primary'; ?>" href="<?php echo esc_url( bakery_ordering_standing_management_url( 'closure-requests' ) ); ?>" <?php if ( ! $show_handled ) { echo 'aria-current="page"'; } ?>>Needs follow-up</a>
 	<a class="bo-button<?php echo $show_handled ? ' bo-primary' : ''; ?>" href="<?php echo esc_url( bakery_ordering_standing_management_url( 'closure-requests', array( 'request_status' => 'all' ) ) ); ?>" <?php if ( $show_handled ) { echo 'aria-current="page"'; } ?>>All requests</a>
@@ -37,6 +37,21 @@ if ( ! $show_handled ) {
 			<?php if ( ! empty( $request['note'] ) ) : ?><p class="bo-manager-note"><?php echo esc_html( $request['note'] ); ?></p><?php endif; ?>
 			<?php if ( $handled ) : ?>
 				<p class="bo-manager-note"><strong>Bakery reply</strong><br><?php echo esc_html( $request['manager_note'] ?? 'Follow-up recorded.' ); ?></p>
+			<?php elseif ( 'move_request' === $request['closure_action'] ) : ?>
+				<?php foreach ( array( 'move' => 'Approve and move delivery', 'cancel' => 'Decline and cancel delivery' ) as $decision => $label ) : ?>
+					<details class="bo-manager-closure-choice">
+						<summary class="bo-button<?php echo 'move' === $decision ? ' bo-primary' : ''; ?>"><?php echo esc_html( $label ); ?></summary>
+						<form class="bo-management-decision bo-review-decision" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+							<?php bakery_ordering_standing_manager_fields( 'handle_closure', $id, bakery_ordering_standing_review_token( array( $date, $request ) ) ); ?>
+							<input type="hidden" name="date" value="<?php echo esc_attr( $date ); ?>">
+							<input type="hidden" name="closure_decision" value="<?php echo esc_attr( $decision ); ?>">
+							<h4>Confirm <?php echo esc_html( $label ); ?></h4>
+							<label>Note to customer<textarea name="manager_note" rows="3" required></textarea></label>
+							<label><input type="checkbox" name="confirm" value="1" required> I confirm this delivery change and customer email</label>
+							<button class="bo-button bo-primary" type="submit"><?php echo esc_html( $label ); ?></button>
+						</form>
+					</details>
+				<?php endforeach; ?>
 			<?php else : ?>
 				<form class="bo-management-decision bo-review-decision" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 					<?php bakery_ordering_standing_manager_fields( 'handle_closure', $id, bakery_ordering_standing_review_token( array( $date, $request ) ) ); ?>

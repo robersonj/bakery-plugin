@@ -72,11 +72,11 @@ $status_labels  = array( 'active' => 'Active', 'paused' => 'Paused', 'pending' =
 			}
 			$day = strtolower( ( new DateTimeImmutable( $delivery['date'], wp_timezone() ) )->format( 'l' ) );
 			$week_dates[ $day ] = $delivery['date'];
-			$totals[ $day ] = $delivery['closure'] || $delivery['skipped'] ? 0 : $delivery['estimated_subtotal'];
+			$totals[ $day ] = ( $delivery['closure'] && ! $delivery['woocommerce_id'] ) || $delivery['skipped'] ? 0 : $delivery['estimated_subtotal'];
 			foreach ( $week_items as $product_id => $quantities ) {
 				$week_items[ $product_id ][ $day ] = 0;
 			}
-			if ( ! $delivery['closure'] && ! $delivery['skipped'] ) {
+			if ( ( ! $delivery['closure'] || $delivery['woocommerce_id'] ) && ! $delivery['skipped'] ) {
 				foreach ( $delivery['items'] as $product_id => $quantity ) {
 					$week_items[ $product_id ][ $day ] = $quantity;
 				}

@@ -32,6 +32,7 @@ $menu = $bo_customer_mode ? array(
 );
 $manager_nav = ! $bo_customer_mode && bakery_ordering_can_manage_orders();
 $counts      = $manager_nav ? bakery_ordering_attention_counts() : array();
+$customer_snapshot = $bo_customer_mode ? bakery_ordering_customer_dashboard_snapshot( get_current_user_id() ) : null;
 $nav_badges  = array( 'manager-incoming' => 'new', 'manager-problems' => 'problems', 'standing-management' => 'approvals', 'manager-conflicts' => 'conflicts' );
 $standing_tab = 'standing-management' === $bo_view ? $tab : false;
 if ( in_array( $standing_tab, array( 'deliveries', 'settings' ), true ) ) {
@@ -54,10 +55,13 @@ $sidebar_url = add_query_arg( array( 'bakery_dashboard' => '1', 'mode' => $sideb
 						? bakery_ordering_standing_management_url( $route )
 						: add_query_arg( 'view', $route, $sidebar_url );
 					$count = $counts[ $nav_badges[ $route ] ?? '' ] ?? 0;
+					if ( $customer_snapshot && 'dashboard' === $route ) {
+						$count = $customer_snapshot['unread'] + count( $customer_snapshot['conflicts'] );
+					}
 					?>
 					<a class="bo-nav-item<?php echo $active ? ' is-active' : ''; ?>" href="<?php echo esc_url( $url ); ?>"<?php echo $active ? ' aria-current="page"' : ''; ?>>
 						<?php echo bakery_ordering_icon( $icon ); ?><span><?php echo esc_html( $label ); ?></span>
-						<?php if ( $count ) : ?><span class="bo-manager-badge"><?php echo esc_html( number_format_i18n( $count ) ); ?></span><?php endif; ?>
+						<?php if ( $count ) : ?><span class="<?php echo $bo_customer_mode ? 'bo-customer-badge' : 'bo-manager-badge'; ?>"><?php echo esc_html( number_format_i18n( $count ) ); ?></span><?php endif; ?>
 					</a>
 				<?php else : ?>
 					<button type="button" class="bo-nav-item" data-bo-preview><?php echo bakery_ordering_icon( $icon ); ?><span><?php echo esc_html( $label ); ?></span></button>

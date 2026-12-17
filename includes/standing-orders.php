@@ -272,7 +272,13 @@ function bakery_ordering_project_standing_deliveries( $customer_id, $from, $to, 
 	$dates      = array();
 	$timezone   = wp_timezone();
 	$now        = bakery_ordering_now();
-	$closures   = bakery_ordering_get_standing_order_closures();
+	// Include cutoff look-backs and the start of any manual range a cutoff can jump over.
+	$settings   = bakery_ordering_get_standing_order_settings();
+	$closure_from = ( new DateTimeImmutable( $from, $timezone ) )->modify( '-' . (int) $settings['cutoff_days'] . ' days' )->format( 'Y-m-d' );
+	foreach ( bakery_ordering_get_standing_order_closures() as $manual ) {
+		$closure_from = min( $closure_from, $manual['start'] );
+	}
+	$closures = bakery_ordering_get_effective_closures( $closure_from, $to );
 
 	foreach ( $orders as $order ) {
 		$id      = $order->ID;
@@ -313,30 +319,31 @@ function bakery_ordering_project_standing_deliveries( $customer_id, $from, $to, 
 			}
 			list( $closure, $cutoff, $reference_cutoff ) = $dates[ $date ];
 			$woocommerce_id = absint( $fulfilled[ $date ] ?? 0 );
+			$linked_order = $woocommerce_id ? bakery_ordering_manager_linked_delivery_order( (int) $id, $date, (int) $customer_id, $woocommerce_id ) : null;
 			$locked = $woocommerce_id || null === $cutoff || $now >= $cutoff;
-			if ( 'pending' !== $status && $activated && $reference_cutoff && $reference_cutoff <= $activated ) {
+			if ( ! $linked_order && 'pending' !== $status && $activated && $reference_cutoff && $reference_cutoff <= $activated ) {
 				continue;
 			}
 			$schedule = bakery_ordering_standing_schedule( $order, $reference_cutoff, $reviews, $date );
-			if ( ! in_array( $weekday, $schedule['weekdays'], true ) ) {
+			if ( ! $linked_order && ! in_array( $weekday, $schedule['weekdays'], true ) ) {
 				continue;
 			}
 
 			$standing_items = bakery_ordering_standing_items_for_day( $schedule, $weekday );
-			if ( ! $standing_items ) {
+			if ( ! $linked_order && ! $standing_items ) {
 				continue;
 			}
 			$effective_status = $reference_cutoff && ( $woocommerce_id || $now >= $reference_cutoff ) && 'pending' !== $status
 				? bakery_ordering_standing_order_status_at_cutoff( $status, $history, $reference_cutoff )
 				: $status;
-			if ( 'paused' === $effective_status ) {
+			if ( ! $linked_order && 'paused' === $effective_status ) {
 				continue;
 			}
 
 			$pending  = 'pending' === $status;
 			$override = ! $pending && isset( $changes[ $date ] ) && is_array( $changes[ $date ] ) ? $changes[ $date ] : array();
 			$action   = $override['closure_action'] ?? '';
-			$action   = in_array( $action, array( 'skip', 'move_request', 'ask' ), true ) ? $action : '';
+			$action   = in_array( $action, array( 'skip', 'move_request', 'ask', 'moved' ), true ) ? $action : '';
 			$skipped  = true === ( $override['skip'] ?? false ) || 'skip' === $action;
 			$adjusted = ! $skipped && isset( $override['items'] ) && is_array( $override['items'] );
 			$source   = $adjusted ? $override['items'] : $standing_items;
@@ -348,6 +355,21 @@ function bakery_ordering_project_standing_deliveries( $customer_id, $from, $to, 
 					$invalid[] = $product_id;
 				} elseif ( $quantity > 0 ) {
 					$items[ $product_id ] = $quantity;
+				}
+			}
+			// A linked order is a historical snapshot even if scheduling rules change.
+			if ( $linked_order && empty( $override['manager_canceled'] ) && 'moved' !== ( $override['closure_action'] ?? '' ) ) {
+				$items = array();
+				$invalid = array();
+				$skipped = false;
+				$pending = false;
+				$action = '';
+				$adjusted = false;
+				foreach ( $linked_order->get_items() as $line ) {
+					$product_id = absint( $line->get_meta( '_bo_catalog_product_id' ) );
+					if ( $product_id && $line->get_quantity() > 0 ) {
+						$items[ $product_id ] = (int) $line->get_quantity();
+					}
 				}
 			}
 			$proposed_items = $proposal ? bakery_ordering_standing_items_for_day( $proposal, $weekday ) : array();
@@ -367,7 +389,7 @@ function bakery_ordering_project_standing_deliveries( $customer_id, $from, $to, 
 
 			$deliveries[ $date ][] = array(
 				'standing_order'     => $delivery_order,
-				'woocommerce_id'     => $woocommerce_id,
+				'woocommerce_id'     => ! empty( $override['manager_canceled'] ) || 'moved' === $action ? 0 : $woocommerce_id,
 				'date'               => $date,
 				'status'             => $effective_status,
 				'pending'            => $pending,
@@ -384,7 +406,10 @@ function bakery_ordering_project_standing_deliveries( $customer_id, $from, $to, 
 				'closure_action'     => $action,
 				'closure_handled'    => ! empty( $override['handled_at'] ),
 				'closure_response'   => $override['manager_note'] ?? '',
-				'conflict'           => ! $pending && null !== $closure && ! $skipped && '' === $action,
+				'manager_canceled'   => ! empty( $override['manager_canceled'] ),
+				'moved_delivery'     => false,
+				'moved_to'           => $override['moved_to'] ?? '',
+				'conflict'           => ! $woocommerce_id && ! $pending && null !== $closure && ! $skipped && '' === $action,
 				'skipped'            => $skipped,
 				'adjusted'           => $adjusted,
 				'estimated_subtotal' => $invalid ? null : bakery_ordering_estimate_standing_delivery( $items, $customer_id ),
@@ -392,6 +417,53 @@ function bakery_ordering_project_standing_deliveries( $customer_id, $from, $to, 
 		}
 	}
 
+	// Moves retain a snapshot at the source. Include them even when the source
+	// lies outside the requested calendar range.
+	foreach ( $orders as $order ) {
+		$changes = (array) get_post_meta( $order->ID, '_bo_overrides', true );
+		foreach ( $changes as $source_date => $move ) {
+			$target = bakery_ordering_clean_product_date( $move['moved_to'] ?? '' );
+			if ( 'moved' !== ( $move['closure_action'] ?? '' ) || ! $target || $target < $from || $target > $to || empty( $move['moved_items'] ) ) {
+				continue;
+			}
+			$items = (array) $move['moved_items'];
+			$index = null;
+			foreach ( $deliveries[ $target ] ?? array() as $i => $existing ) {
+				if ( (int) $existing['standing_order']->ID === (int) $order->ID && ! $existing['skipped'] ) {
+					$index = $i;
+					break;
+				}
+			}
+			if ( null === $index ) {
+				$target_link = absint( ( (array) get_post_meta( $order->ID, '_bo_fulfilled_orders', true ) )[ $target ] ?? 0 );
+				$linked = bakery_ordering_manager_linked_delivery_order( (int) $order->ID, $target, (int) $customer_id, $target_link );
+				$cutoff = bakery_ordering_get_cutoff( $target );
+				$deliveries[ $target ][] = array(
+					'standing_order' => $order, 'woocommerce_id' => $linked ? $target_link : 0, 'date' => $target,
+					'status' => 'active', 'pending' => false, 'items' => array(), 'standing_items' => array(),
+					'pending_adjustment' => false, 'proposed_items' => array(), 'prior_items' => array(),
+					'permanent_adjustment' => false, 'invalid_products' => array(),
+					'cutoff' => $cutoff, 'locked' => ! $cutoff || $now >= $cutoff || (bool) $linked,
+					'closure' => bakery_ordering_get_closure( $target ), 'closure_action' => '',
+					'closure_handled' => false, 'closure_response' => '', 'manager_canceled' => false,
+					'moved_to' => '', 'moved_delivery' => true, 'conflict' => false, 'skipped' => false, 'adjusted' => true,
+				);
+				$index = count( $deliveries[ $target ] ) - 1;
+			}
+			// A linked order was created from the already-merged projection.
+			if ( ! empty( $deliveries[ $target ][ $index ]['woocommerce_id'] ) ) {
+				continue;
+			}
+			$deliveries[ $target ][ $index ]['moved_delivery'] = true;
+			foreach ( $items as $product_id => $quantity ) {
+				$deliveries[ $target ][ $index ]['items'][ $product_id ] = ( $deliveries[ $target ][ $index ]['items'][ $product_id ] ?? 0 ) + (int) $quantity;
+			}
+			$deliveries[ $target ][ $index ]['estimated_subtotal'] = bakery_ordering_estimate_standing_delivery( $deliveries[ $target ][ $index ]['items'], $customer_id );
+		}
+	}
+	$deliveries = array_filter( $deliveries, static function ( $rows, $date ) use ( $from, $to ) {
+		return $date >= $from && $date <= $to;
+	}, ARRAY_FILTER_USE_BOTH );
 	ksort( $deliveries );
 	return $deliveries ? array_merge( ...array_values( $deliveries ) ) : array();
 }

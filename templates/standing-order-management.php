@@ -32,6 +32,11 @@ $notices = array(
 	'rejected_mail_failed'     => 'Request rejected. WordPress could not send the customer email.',
 	'handled'                  => 'Closure request marked as handled. The customer was notified.',
 	'handled_mail_failed'      => 'Closure request marked as handled. WordPress could not send the customer email.',
+	'closure_move'             => 'Delivery moved and customer notified.',
+	'closure_cancel'           => 'Delivery canceled and customer notified.',
+	'closure_move_mail_failed' => 'Delivery moved. WordPress could not send the customer email.',
+	'closure_cancel_mail_failed' => 'Delivery canceled. WordPress could not send the customer email.',
+	'invalid_date'             => 'The requested date is unavailable. Review the delivery and choose an open date.',
 	'edited'                   => 'Standing order updated. The customer was notified.',
 	'edited_mail_failed'       => 'Standing order updated. WordPress could not send the customer email.',
 	'paused'                   => 'Standing order paused. The customer was notified.',
@@ -49,7 +54,7 @@ $notices = array(
 	'fulfillment_needs_review' => 'Fulfillment check finished. Some deliveries are awaiting retry.',
 	'woocommerce_unavailable' => 'WooCommerce is unavailable. No orders were created.',
 );
-$success = in_array( $result, array( 'approved', 'rejected', 'handled', 'edited', 'paused', 'no_changes', 'fulfillment_finished' ), true );
+$success = in_array( $result, array( 'approved', 'rejected', 'handled', 'closure_move', 'closure_cancel', 'edited', 'paused', 'no_changes', 'fulfillment_finished' ), true );
 $heading_title = array( 'deliveries' => 'Production & Deliveries', 'settings' => 'Settings' )[ $tab ] ?? 'Standing Orders';
 $heading_context = array( 'deliveries' => 'What to bake and deliver', 'settings' => 'Bakery workspace' )[ $tab ] ?? 'Recurring deliveries';
 $heading_description = array(

@@ -60,13 +60,16 @@ function bakery_ordering_manager_woocommerce_row( $order ) {
 	$owner    = $order->get_customer_id();
 	$customer = $owner ? bakery_ordering_standing_customer_label( $owner ) : ( $order->get_billing_company() ?: $order->get_formatted_billing_full_name() );
 	$created  = $order->get_date_created();
+	$date = bakery_ordering_clean_product_date( $order->get_meta( '_bo_delivery_date' ) );
 	return array(
 		'target'      => $target,
 		'number'      => (string) $order->get_order_number(),
 		'name'        => 'Order #' . $order->get_order_number(),
 		'customer'    => $customer ?: 'Guest',
 		'customer_id' => (int) $owner,
-		'date'        => bakery_ordering_clean_product_date( $order->get_meta( '_bo_delivery_date' ) ),
+		'date'        => $date,
+		'closure'     => $date ? bakery_ordering_get_closure( $date ) : null,
+		'closure_notice_at' => $order->get_meta( '_bo_closure_notice_at' ),
 		'created'     => $created ? $created->getTimestamp() : 0,
 		'fulfillment' => bakery_ordering_manager_fulfillment_status( $order->get_meta( '_bo_fulfillment_status' ), 'new' ),
 		'url'         => bakery_ordering_manager_url( 'manager-incoming', $target ),
@@ -115,6 +118,7 @@ function bakery_ordering_manager_standing_row( $delivery, $owner ) {
 		'customer'    => bakery_ordering_standing_customer_label( $owner ),
 		'customer_id' => $owner,
 		'date'        => $date,
+		'closure'     => bakery_ordering_get_closure( $date ),
 		'created'     => 0,
 		'fulfillment' => bakery_ordering_manager_fulfillment_status( $status[ $date ] ?? '', 'confirmed' ),
 		'status'      => $delivery['closure'] ? 'Bakery closed · ' . $delivery['closure']['label'] : '',
@@ -275,6 +279,9 @@ function bakery_ordering_manager_apply_fulfillment( $target, $before, $after, $r
 		if ( ! $record ) {
 			return 'unavailable';
 		}
+		if ( in_array( $after, array( 'confirmed', 'in_production', 'delivered' ), true ) && ! empty( $record['row']['closure'] ) ) {
+			return 'closed';
+		}
 		$current = $record['row']['fulfillment'];
 		if ( ! $standing ) {
 			$record['order']->read_meta_data( true );
@@ -339,5 +346,191 @@ function bakery_ordering_manager_fulfillment_fields( $target, $before, $after ) 
 		?>
 		<input type="hidden" name="<?php echo esc_attr( $key ); ?>" value="<?php echo esc_attr( $value ); ?>">
 		<?php
+	}
+}
+
+/** Apply a closure decision while holding the standing customer or order lock. */
+function bakery_ordering_manager_resolve_closure( $target, $action, $new_date, $note, $email, $request_token = '' ) {
+	if ( ! bakery_ordering_can_manage_orders() || ! $target || ! in_array( $action, array( 'cancel', 'move', 'notice' ), true ) ) {
+		return 'unavailable';
+	}
+	$standing = 'standing' === $target['source'];
+	if ( $standing && ! bakery_ordering_can_manage_standing_orders() ) {
+		return 'unavailable';
+	}
+	$id = $target['order_id'];
+	$owner = $standing ? (int) get_post_meta( $id, '_bo_customer_id', true ) : 0;
+	if ( $standing && ! $owner ) {
+		return 'unavailable';
+	}
+	return bakery_ordering_with_standing_customer_lock( $standing ? $owner : 'manager-order-' . $id, static function () use ( $target, $action, $new_date, $note, $email, $standing, $id, $owner, $request_token ) {
+		if ( $standing ) {
+			wp_cache_delete( $id, 'post_meta' );
+			if ( $owner !== (int) get_post_meta( $id, '_bo_customer_id', true ) ) {
+				return 'stale';
+			}
+		}
+		$record = bakery_ordering_manager_incoming_record( $target );
+		if ( ! $record || empty( $record['row']['closure'] ) || 'delivered' === $record['row']['fulfillment'] ) {
+			return 'stale';
+		}
+		$date = $record['row']['date'];
+		$label = $record['row']['closure']['label'];
+		$now = bakery_ordering_now()->setTimezone( wp_timezone() );
+		$name = $record['row']['name'];
+		$order = $record['order'];
+		if ( $standing ) {
+			if ( ! isset( $record['delivery']['items'] ) && 'move' === $action ) {
+				return 'stale';
+			}
+			$overrides = (array) get_post_meta( $id, '_bo_overrides', true );
+			$current = $overrides[ $date ] ?? array();
+			if ( ! empty( $current['manager_canceled'] ) || 'moved' === ( $current['closure_action'] ?? '' ) ) {
+				return 'stale';
+			}
+			if ( $request_token ) {
+				if ( ! empty( $current['handled_at'] ) || 'move_request' !== ( $current['closure_action'] ?? '' )
+					|| ! hash_equals( bakery_ordering_standing_review_token( array( $date, $current ) ), $request_token ) ) {
+					return 'stale';
+				}
+				$new_date = $current['requested_date'] ?? '';
+			}
+		} elseif ( in_array( $order->get_status(), array( 'cancelled', 'refunded', 'failed' ), true ) ) {
+			return 'stale';
+		}
+		if ( 'move' === $action ) {
+			$new_date = bakery_ordering_clean_product_date( $new_date );
+			$links = $standing ? (array) get_post_meta( $id, '_bo_fulfilled_orders', true ) : array();
+			if ( ! $new_date || $new_date < $now->format( 'Y-m-d' ) || bakery_ordering_is_closed( $new_date ) || ( $standing && ! empty( $links[ $new_date ] ) ) ) {
+				return 'invalid_date';
+			}
+		}
+		$old_label = bakery_ordering_standing_date_label( $date, 'l, F j, Y' );
+		$new_label = 'move' === $action ? bakery_ordering_standing_date_label( $new_date, 'l, F j, Y' ) : '';
+		$messages = array(
+			'cancel' => sprintf( 'Your %s delivery scheduled for %s has been canceled because Hos Bakery is closed for %s.', $name, $old_label, $label ),
+			'move' => sprintf( 'Your %s delivery scheduled for %s has been moved to %s because Hos Bakery is closed for %s.', $name, $old_label, $new_label, $label ),
+			'notice' => sprintf( 'Hos Bakery is closed for %s on %s. Your %s delivery cannot go out on that date. Please contact us to discuss the next steps.', $label, $old_label, $name ),
+		);
+		$message = $messages[ $action ];
+		$titles = array(
+			'cancel' => 'Bakery canceled your delivery',
+			'move' => 'Bakery moved your delivery',
+			'notice' => 'Bakery closure notice',
+		);
+		$request = bakery_ordering_customer_closure_request( $target, $date, $order );
+		$approved_cancel = 'cancel' === $action && 'cancel' === ( $request['decision'] ?? '' );
+		$approved_move = 'move' === $action && ( $request_token || (
+			'move' === ( $request['decision'] ?? '' ) && $new_date === ( $request['new_date'] ?? '' )
+		) );
+		$title = $titles[ $action ];
+		if ( $approved_cancel ) {
+			$title = 'Cancellation request approved';
+			$message = 'The bakery approved your request to cancel this delivery. ' . $message;
+		} elseif ( $approved_move ) {
+			$title = 'Delivery date request approved';
+			$message = 'The bakery approved your requested delivery date. ' . $message;
+		}
+
+		if ( $standing ) {
+			$entry = array_merge( $current, array( 'handled_by' => get_current_user_id(), 'handled_at' => $now->format( DATE_ATOM ), 'manager_note' => $note ) );
+			$operations = array( 'cancel' => 'closure_canceled_by_manager', 'move' => 'closure_moved_by_manager', 'notice' => 'closure_notice_sent' );
+			if ( 'cancel' === $action ) {
+				$entry['closure_action'] = 'skip';
+				$entry['skip'] = true;
+				$entry['manager_canceled'] = true;
+			} elseif ( 'move' === $action ) {
+				$entry['closure_action'] = 'moved';
+				$entry['skip'] = true;
+				$entry['moved_to'] = $new_date;
+				$entry['moved_items'] = $record['delivery']['items'];
+			} else {
+				// A notice must leave any customer request open for a decision.
+				$entry = $current;
+				$entry['notice_sent_at'] = $now->format( DATE_ATOM );
+			}
+			$overrides[ $date ] = $entry;
+			$saved = bakery_ordering_write_standing_order_change( $id, '_bo_overrides', $overrides, $operations[ $action ], get_current_user_id(), $now, array( 'date' => $date, 'note' => $note, 'moved_to' => $new_date ) );
+			$customer = get_userdata( $owner );
+			$address = $customer ? $customer->user_email : '';
+		} else {
+			$saved = true;
+			if ( 'move' === $action ) {
+				$order->update_meta_data( '_bo_delivery_date', $new_date );
+				$order->save();
+			} elseif ( 'cancel' === $action ) {
+				$saved = $order->update_status( 'cancelled', 'Bakery canceled delivery because the shop is closed.' );
+			} elseif ( 'notice' === $action ) {
+				$order->update_meta_data( '_bo_closure_notice_at', $now->format( DATE_ATOM ) );
+				$order->save();
+			}
+			if ( $saved ) {
+				$saved = (bool) $order->add_order_note( $message . ( $note ? "\nManager note: " . $note : '' ), false, true );
+			}
+			$address = $order->get_billing_email();
+			if ( ! is_email( $address ) && $order->get_customer_id() ) {
+				$customer = get_userdata( $order->get_customer_id() );
+				$address = $customer ? $customer->user_email : '';
+			}
+		}
+		if ( ! $saved ) {
+			return 'save_failed';
+		}
+		return array(
+			'notice' => 'closure_' . $action,
+			'subject' => $title,
+			'message' => $message . ( $note ? "\n\nBakery note:\n" . $note : '' ),
+			'address' => $address,
+			'customer_id' => $record['row']['customer_id'],
+			'notification_type' => $approved_cancel || $approved_move ? 'closure_request_approved' : array( 'cancel' => 'closure_canceled', 'move' => 'closure_moved', 'notice' => 'closure_notice' )[ $action ],
+			'notification_url' => $standing ? bakery_ordering_customer_delivery_url( $id, 'move' === $action ? $new_date : $date ) : $order->get_view_order_url(),
+			'notification_key' => implode( ':', array( 'closure', $target['source'], $id, $date, $action, $new_date, hash( 'sha256', $note ) ) ),
+			'email' => ! $standing || 'cancel' !== $action || $email,
+		);
+	} );
+}
+
+function bakery_ordering_manager_closure_nonce( $target, $action ) {
+	return implode( ':', array( 'bakery_ordering_closure', $target['source'], $target['order_id'], $target['delivery_date'] ?? '', $action ) );
+}
+
+function bakery_ordering_handle_manager_closure() {
+	if ( 'POST' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) || ! bakery_ordering_can_manage_orders() ) {
+		wp_die( esc_html__( 'You do not have permission to resolve closures.', 'bakery-ordering' ), '', array( 'response' => 403 ) );
+	}
+	$target = bakery_ordering_manager_incoming_target( $_POST );
+	$action = bakery_ordering_customer_input( $_POST, 'closure_action' );
+	if ( ! $target || ! in_array( $action, array( 'cancel', 'move', 'notice' ), true ) || ( 'standing' === $target['source'] && ! bakery_ordering_can_manage_standing_orders() ) ) {
+		wp_die( esc_html__( 'Invalid closure action.', 'bakery-ordering' ), '', array( 'response' => 403 ) );
+	}
+	check_admin_referer( bakery_ordering_manager_closure_nonce( $target, $action ) );
+	if ( '1' !== bakery_ordering_customer_input( $_POST, 'confirm' ) ) {
+		wp_die( esc_html__( 'Please confirm the closure action.', 'bakery-ordering' ), '', array( 'response' => 400 ) );
+	}
+	$result = bakery_ordering_manager_resolve_closure(
+		$target, $action,
+		bakery_ordering_customer_input( $_POST, 'new_date' ),
+		sanitize_textarea_field( bakery_ordering_customer_input( $_POST, 'manager_note' ) ),
+		'1' === bakery_ordering_customer_input( $_POST, 'email_customer' )
+	);
+	if ( is_array( $result ) ) {
+		$sent = ! $result['email'] || ( is_email( $result['address'] ) && wp_mail( $result['address'], $result['subject'], $result['message'] ) );
+		bakery_ordering_notify_customer( $result['customer_id'], $result['notification_type'], $result['subject'], $result['message'], $result['notification_url'], $result['notification_key'], $result['email'] && $sent );
+		$result = $result['notice'] . ( $sent ? '' : '_mail_failed' );
+	}
+	$return_to_conflicts = '1' === bakery_ordering_customer_input( $_POST, 'return_to_conflicts' ) && 0 === strpos( $result, 'closure_' );
+	$url = $return_to_conflicts
+		? bakery_ordering_manager_url( 'manager-conflicts', array( 'bo_result' => $result ) )
+		: bakery_ordering_manager_url( 'manager-incoming', $target + array( 'bo_result' => $result ) );
+	wp_safe_redirect( $url, 303 );
+	exit;
+}
+add_action( 'admin_post_bakery_ordering_manager_closure', 'bakery_ordering_handle_manager_closure' );
+add_action( 'admin_post_nopriv_bakery_ordering_manager_closure', 'bakery_ordering_handle_manager_closure' );
+
+function bakery_ordering_manager_closure_fields( $target, $action ) {
+	wp_nonce_field( bakery_ordering_manager_closure_nonce( $target, $action ) );
+	foreach ( $target + array( 'action' => 'bakery_ordering_manager_closure', 'closure_action' => $action ) as $key => $value ) {
+		printf( '<input type="hidden" name="%s" value="%s">', esc_attr( $key ), esc_attr( $value ) );
 	}
 }

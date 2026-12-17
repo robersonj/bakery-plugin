@@ -20,6 +20,7 @@ require_once __DIR__ . '/includes/standing-order-views.php';
 require_once __DIR__ . '/includes/standing-order-management.php';
 require_once __DIR__ . '/includes/manager.php';
 require_once __DIR__ . '/includes/manager-incoming.php';
+require_once __DIR__ . '/includes/customer-notifications.php';
 require_once __DIR__ . '/includes/problem-reports.php';
 require_once __DIR__ . '/includes/problem-photos.php';
 require_once __DIR__ . '/includes/problem-resolutions.php';

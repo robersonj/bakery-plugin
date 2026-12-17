@@ -66,7 +66,21 @@ function bakery_ordering_manager_snapshot() {
 		}
 		$closure = bakery_ordering_get_closure( $date );
 		if ( $closure && $planned['affected'] && ! $planned['closure_request'] ) {
-			$snapshot['conflicts'][ $planned['key'] ] = $row + array( 'status' => 'Bakery closed · ' . $closure['label'] );
+			$request = $planned['customer_closure_request'] ?? array();
+			$status = 'Bakery closed · ' . $closure['label'];
+			if ( $request ) {
+				$status = 'move' === $request['decision']
+					? sprintf( 'Customer requested delivery on %s · Awaiting approval', bakery_ordering_standing_date_label( $request['new_date'], 'D, M j' ) )
+					: 'Customer requested cancellation · Awaiting confirmation';
+				$status .= ' · ' . $closure['label'];
+			}
+			$snapshot['conflicts'][ $planned['key'] ] = $row + array(
+				'status' => $status,
+				'customer_requested' => (bool) $request,
+				'customer_request' => $request,
+				'target' => $planned['closure_target'] ?? array(),
+				'closure' => $closure,
+			);
 		}
 	}
 	foreach ( bakery_ordering_standing_management_closures( $orders ) as $request ) {
@@ -86,7 +100,7 @@ function bakery_ordering_manager_snapshot() {
 	}
 
 	usort( $snapshot['conflicts'], static function ( $a, $b ) {
-		return strcmp( $a['date'], $b['date'] );
+		return ( ! empty( $b['customer_requested'] ) <=> ! empty( $a['customer_requested'] ) ) ?: strcmp( $a['date'], $b['date'] );
 	} );
 	return $snapshot;
 }

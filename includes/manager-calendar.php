@@ -100,6 +100,12 @@ function bakery_ordering_calendar_closure_changes( $task, $index, $day, $input, 
 
 /** Existing, unresolved deliveries on newly closed days, one entry per source. */
 function bakery_ordering_calendar_closure_impact( $closure, $closures ) {
+	// The preview counts newly closed dates; Availability holidays are already closed.
+	$effective = bakery_ordering_get_effective_closures( $closure['start'], $closure['end'] );
+	$holidays = array_filter( $effective, static function ( $entry ) {
+		return 'holiday' === ( $entry['source'] ?? '' );
+	} );
+	$closures = array_merge( $closures, $holidays );
 	$keys    = array();
 	$days    = array();
 	$from    = $closure['start'];

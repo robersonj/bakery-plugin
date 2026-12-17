@@ -62,6 +62,16 @@ $ok = in_array( $result, array( 'closure_saved', 'closure_removed' ), true );
 			$entry = null;
 		}
 		$revision = bakery_ordering_closure_revision( $closures );
+		foreach ( $effective_closures as $holiday ) :
+			if ( 'holiday' !== ( $holiday['source'] ?? '' ) || $selected !== $holiday['start'] ) {
+				continue;
+			}
+			?>
+			<div class="bo-calendar-existing-closure">
+				<p><strong><?php echo esc_html( $holiday['label'] ); ?></strong> · Availability holiday (read-only)</p>
+				<a href="<?php echo esc_url( bakery_ordering_manager_url( 'availability' ) ); ?>">Change in Availability</a>
+			</div>
+		<?php endforeach;
 		if ( 'add' === $task || $entry ) :
 			$entry = $entry ?: array( 'start' => $selected, 'end' => '', 'label' => '' );
 			?>

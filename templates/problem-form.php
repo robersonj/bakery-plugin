@@ -26,7 +26,7 @@ $show_report_submit = ! $report_manager && ! $open;
 			<?php foreach ( $target as $field => $value ) : ?><input type="hidden" name="<?php echo esc_attr( $field ); ?>" value="<?php echo esc_attr( $value ); ?>"><?php endforeach; ?>
 			<section class="bo-workspace-form-card">
 				<h3>What went wrong?</h3>
-				<p><?php echo esc_html( $report_manager ? 'Select affected items or use the note to record the reason for the request.' : 'Pick a problem for each affected item and enter how many you received.' ); ?></p>
+				<p><?php echo esc_html( $report_manager ? 'Select affected items or use the note to record the reason for the request.' : 'Pick a problem for each affected item and enter the quantity described below.' ); ?></p>
 				<div class="bo-issue-line-list">
 					<?php foreach ( $source['items'] as $key => $item ) : ?>
 						<fieldset class="bo-issue-line">
@@ -36,11 +36,11 @@ $show_report_submit = ! $report_manager && ! $open;
 								<option value="">No problem</option>
 								<?php foreach ( bakery_ordering_issue_problems() as $value => $label ) : ?><option value="<?php echo esc_attr( $value ); ?>"><?php echo esc_html( $label ); ?></option><?php endforeach; ?>
 							</select></label>
-							<div class="bo-issue-received"><label for="<?php echo esc_attr( 'bo-received-' . $key ); ?>">Quantity received</label>
+							<div class="bo-issue-received"><label for="<?php echo esc_attr( 'bo-received-' . $key ); ?>" data-bo-issue-label>Quantity (correct items received if missing, or number wrong or damaged)</label>
 								<span class="bo-issue-quantity" data-bo-issue-quantity>
-									<button type="button" data-bo-issue-step="-1" hidden aria-label="<?php echo esc_attr( 'Decrease received quantity for ' . $item['name'] ); ?>">−</button>
+									<button type="button" data-bo-issue-step="-1" hidden aria-label="<?php echo esc_attr( 'Decrease reported quantity for ' . $item['name'] ); ?>">−</button>
 									<input id="<?php echo esc_attr( 'bo-received-' . $key ); ?>" type="number" inputmode="decimal" name="items[<?php echo esc_attr( $key ); ?>][received]" min="0" max="<?php echo esc_attr( $item['ordered_qty'] ); ?>" step="any" value="<?php echo esc_attr( $item['ordered_qty'] ); ?>">
-									<button type="button" data-bo-issue-step="1" hidden aria-label="<?php echo esc_attr( 'Increase received quantity for ' . $item['name'] ); ?>">+</button>
+									<button type="button" data-bo-issue-step="1" hidden aria-label="<?php echo esc_attr( 'Increase reported quantity for ' . $item['name'] ); ?>">+</button>
 								</span>
 							</div>
 						</fieldset>

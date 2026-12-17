@@ -46,7 +46,7 @@ $heading_description = array(
 				$pages = (int) ceil( count( $rows ) / $per_page );
 				$page  = min( max( 1, $pages ), max( 1, absint( bakery_ordering_customer_input( $_GET, 'bo_page' ) ) ) );
 				$rows  = array_slice( $rows, ( $page - 1 ) * $per_page, $per_page );
-				require __DIR__ . '/manager-rows.php';
+				require __DIR__ . '/manager-closure-cards.php';
 				?>
 				<?php if ( $pages > 1 ) : ?>
 					<nav class="bo-manager-pages" aria-label="Result pages">

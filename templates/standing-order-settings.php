@@ -62,6 +62,20 @@ $closures[] = array( 'start' => '', 'end' => '', 'label' => '' );
 	</form>
 
 	<h2>Closures</h2>
+	<?php
+	$year = bakery_ordering_now()->setTimezone( wp_timezone() )->format( 'Y' );
+	$holidays = array_filter( bakery_ordering_get_effective_closures( $year . '-01-01', $year . '-12-31' ), static function ( $entry ) use ( $year ) {
+		return 'holiday' === ( $entry['source'] ?? '' ) && $year === substr( $entry['start'], 0, 4 );
+	} );
+	?>
+	<h3>Availability holidays</h3>
+	<p>These recurring closures are read-only here. <a href="<?php echo esc_url( bakery_ordering_manager_url( 'availability' ) ); ?>">Change in Availability</a></p>
+	<?php if ( $holidays ) : ?>
+		<ul><?php foreach ( $holidays as $holiday ) : ?>
+			<li><?php echo esc_html( $holiday['label'] . ' · ' . bakery_ordering_format_calendar_date( $holiday['start'] ) . ' · Availability' ); ?></li>
+		<?php endforeach; ?></ul>
+	<?php else : ?><p>No Availability holidays selected.</p><?php endif; ?>
+	<h3>Manual closures</h3>
 	<p>Enter an end date for a multi-day closure. Select Delete to remove a saved closure, then choose Save closures.</p>
 	<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 		<?php wp_nonce_field( 'bakery_ordering_save_standing_order_settings', 'bakery_ordering_closures_nonce' ); ?>

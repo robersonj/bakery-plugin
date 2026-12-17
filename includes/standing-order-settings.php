@@ -33,13 +33,38 @@ function bakery_ordering_get_standing_order_closures() {
 	return is_array( $closures ) ? $closures : array();
 }
 
+/** Manual entries stay first so their labels take precedence over holidays. */
+function bakery_ordering_get_effective_closures( $from = null, $to = null ) {
+	static $dates_by_year = array();
+	$closures = bakery_ordering_get_standing_order_closures();
+	$from = bakery_ordering_clean_product_date( $from ?? '' ) ?: bakery_ordering_now()->setTimezone( wp_timezone() )->format( 'Y-m-d' );
+	$to = bakery_ordering_clean_product_date( $to ?? '' ) ?: $from;
+	$selected = bakery_ordering_global_availability()['closed_holidays'];
+	$holidays = bakery_ordering_holidays();
+	for ( $year = max( 1, (int) substr( $from, 0, 4 ) - 1 ); $year <= min( 9999, (int) substr( $to, 0, 4 ) + 1 ); ++$year ) {
+		if ( ! $selected ) {
+			break;
+		}
+		if ( ! isset( $dates_by_year[ $year ] ) ) {
+			$dates_by_year[ $year ] = bakery_ordering_holiday_dates( $year );
+		}
+		$dates = $dates_by_year[ $year ];
+		foreach ( $selected as $id ) {
+			if ( isset( $dates[ $id ], $holidays[ $id ] ) ) {
+				$closures[] = array( 'start' => $dates[ $id ], 'end' => $dates[ $id ], 'label' => $holidays[ $id ]['name'], 'source' => 'holiday', 'holiday_id' => $id );
+			}
+		}
+	}
+	return $closures;
+}
+
 /** Return the first saved closure covering the supplied local date, or null. */
 function bakery_ordering_get_closure( $date, $closures = null ) {
 	$date = bakery_ordering_clean_product_date( $date );
 	if ( '' === $date ) {
 		return null;
 	}
-	foreach ( $closures ?? bakery_ordering_get_standing_order_closures() as $closure ) {
+	foreach ( $closures ?? bakery_ordering_get_effective_closures( $date, $date ) as $closure ) {
 		if ( $date >= $closure['start'] && $date <= $closure['end'] ) {
 			return $closure;
 		}

@@ -31,12 +31,13 @@ foreach ( $rows as $row ) {
 }
 $cutoffs = bakery_ordering_calendar_cutoffs( $first, $last, $rows );
 $closures = bakery_ordering_get_standing_order_closures();
+$effective_closures = bakery_ordering_get_effective_closures( $first_day, $last_day );
 $offset = ( (int) $first->format( 'w' ) - min( 6, max( 0, (int) get_option( 'start_of_week', 0 ) ) ) + 7 ) % 7;
 $grid_start = $first->modify( '-' . $offset . ' days' );
 $slots = (int) ceil( ( $offset + (int) $first->format( 't' ) ) / 7 ) * 7;
 $groups = bakery_ordering_manager_plan_groups( $by_day[ $selected ] ?? array() );
 $sheet = '';
-$closure = bakery_ordering_get_closure( $selected, $closures );
+$closure = bakery_ordering_get_closure( $selected, $effective_closures );
 ?>
 <header class="bo-plan-heading">
 	<h2><?php echo esc_html( bakery_ordering_standing_date_label( $first_day, 'F Y' ) ); ?></h2>
@@ -60,7 +61,7 @@ $closure = bakery_ordering_get_closure( $selected, $closures );
 					if ( $date < $first_day || $date > $last_day ) :
 						?><td class="bo-calendar-outside"></td><?php
 					else :
-						$closed = bakery_ordering_get_closure( $date, $closures );
+						$closed = bakery_ordering_get_closure( $date, $effective_closures );
 						$count = count( $summaries[ $date ]['customers'] ?? array() );
 						$dozens = $summaries[ $date ]['dozens'] ?? 0;
 						$affected = $summaries[ $date ]['affected'] ?? 0;

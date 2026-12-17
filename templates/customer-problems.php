@@ -43,7 +43,7 @@ $history_url = bakery_ordering_issue_customer_url( 'order-history' );
 							<?php bakery_ordering_issue_render_notice(); ?>
 							<p>Status <strong><?php echo esc_html( bakery_ordering_issue_statuses()[ $report['status'] ] ); ?></strong></p>
 							<?php if ( $report['photo'] ) : ?><p><a class="bo-button" href="<?php echo esc_url( bakery_ordering_issue_photo_url( $id ) ); ?>">Open your photo</a></p><?php endif; ?>
-							<?php if ( ! empty( $report['resolution'] ) ) : ?><p class="bo-manager-note"><?php echo esc_html( bakery_ordering_issue_customer_resolution( $report['resolution'] ) ); ?></p><?php endif; ?>
+							<?php if ( ! empty( $report['resolution'] ) ) : ?><?php foreach ( bakery_ordering_issue_outcome_lines( $report ) as $outcome ) : ?><p class="bo-manager-note"><?php echo esc_html( $outcome ); ?></p><?php endforeach; ?><?php endif; ?>
 							<?php if ( ! empty( $report['resolution']['customer_note'] ) ) : ?><p class="bo-manager-note"><?php echo esc_html( $report['resolution']['customer_note'] ); ?></p><?php endif; ?>
 						</section>
 					<?php elseif ( $source ) :

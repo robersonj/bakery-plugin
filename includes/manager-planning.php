@@ -98,6 +98,8 @@ function bakery_ordering_plan_standing_row( $delivery, $owner, $linked ) {
 		'included'        => $expected && ! $closed && ! $invalid && $items,
 		'affected'        => $expected && 'delivered' !== $status && ( $items || $invalid ) && ! $delivery['closure_handled'],
 		'closure_request' => $request,
+		'closure_target' => $row['target'],
+		'customer_closure_request' => $closed ? bakery_ordering_customer_closure_request( $row['target'], $date ) : array(),
 		'cutoff'          => $expected && ! $closed && ( $items || $invalid ) ? $delivery['cutoff'] : null,
 	);
 }
@@ -126,19 +128,20 @@ function bakery_ordering_plan_woocommerce_row( $row, $order ) {
 		'included'        => ! $closed && ! $void && $items,
 		'affected'        => ! $void && 'delivered' !== $row['fulfillment'] && $items,
 		'closure_request' => false,
+		'closure_target' => $row['target'],
+		'customer_closure_request' => $closed ? bakery_ordering_customer_closure_request( $row['target'], $date, $order ) : array(),
 		'cutoff'          => null,
 	);
 }
 
-function bakery_ordering_plan_redelivery_row( $report ) {
-	$date   = $report['resolution']['redelivery_date'];
+function bakery_ordering_plan_redelivery_row( $report, $date, $scheduled ) {
 	$closed = bakery_ordering_is_closed( $date );
 	$items  = array();
-	foreach ( $report['resolution']['redelivery_items'] as $item ) {
+	foreach ( $scheduled as $item ) {
 		$items[] = bakery_ordering_plan_product( $item['catalog_id'], $item['qty'], $item['name'], $item['unit'], $item['product_id'] );
 	}
 	return array(
-		'key'             => 'redelivery:' . $report['id'],
+		'key'             => 'redelivery:' . $report['id'] . ':' . $date,
 		'customer_key'    => $report['customer'] ? 'customer:' . $report['customer'] : 'guest:' . $report['target']['order_id'],
 		'customer'        => bakery_ordering_issue_customer_label( $report ),
 		'label'           => 'Re-delivery · Report #' . $report['id'],
@@ -176,6 +179,10 @@ function bakery_ordering_plan_standing_rows( $orders, $from, $to, $show_pending 
 			$id    = (int) $order->ID;
 			$links = (array) get_post_meta( $id, '_bo_fulfilled_orders', true );
 			foreach ( $links as $date => $wc_id ) {
+				$changes = (array) get_post_meta( $id, '_bo_overrides', true );
+				if ( ! empty( $changes[ $date ]['manager_canceled'] ) || 'moved' === ( $changes[ $date ]['closure_action'] ?? '' ) ) {
+					continue;
+				}
 				$key = 'standing:' . $id . ':' . $date;
 				if ( $date < $from || $date > $to || isset( $rows[ $key ] ) ) {
 					continue;
@@ -246,10 +253,23 @@ function bakery_ordering_manager_plan_rows( $from, $to, $include_pending = true 
 		}
 	}
 	foreach ( bakery_ordering_issue_reports() as $report ) {
-		$date = $report['resolution']['redelivery_date'] ?? '';
-		if ( 'handled' === $report['status'] && 'redeliver' === ( $report['resolution']['type'] ?? '' ) && $date >= $from && $date <= $to ) {
-			$delivery = bakery_ordering_plan_redelivery_row( $report );
-			$rows[ $delivery['key'] ] = $delivery;
+		if ( ! in_array( $report['status'], array( 'handled', 'in_review' ), true ) ) {
+			continue;
+		}
+		$dates = array();
+		foreach ( $report['line_resolutions'] ?? array() as $key => $line ) {
+			if ( 'redeliver' === $line['type'] && isset( $report['items'][ $key ] ) ) {
+				$dates[ $line['redelivery_date'] ][] = array( 'qty' => $line['qty'] ) + $report['items'][ $key ];
+			}
+		}
+		if ( empty( $report['line_resolutions'] ) && ! empty( $report['resolution']['redelivery_date'] ) ) {
+			$dates[ $report['resolution']['redelivery_date'] ] = $report['resolution']['redelivery_items'];
+		}
+		foreach ( $dates as $date => $scheduled ) {
+			if ( $date >= $from && $date <= $to ) {
+				$delivery = bakery_ordering_plan_redelivery_row( $report, $date, $scheduled );
+				$rows[ $delivery['key'] ] = $delivery;
+			}
 		}
 	}
 	return $rows;

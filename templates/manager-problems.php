@@ -25,6 +25,14 @@ $reports = array_values( array_filter( bakery_ordering_issue_reports(), static f
 	return $matches && ( '' === $search || false !== stripos( $item['order_name'], $search ) || false !== stripos( bakery_ordering_issue_customer_label( $item ), $search ) );
 } ) );
 usort( $reports, static function ( $a, $b ) use ( $filter ) {
+	if ( 'all' === $filter ) {
+		$active_statuses = array( 'new', 'in_review' );
+		$a_active = in_array( $a['status'], $active_statuses, true );
+		$b_active = in_array( $b['status'], $active_statuses, true );
+		if ( $a_active !== $b_active ) {
+			return $a_active ? -1 : 1;
+		}
+	}
 	$a_time = $a['created_at'] ?? 0;
 	$b_time = $b['created_at'] ?? 0;
 	return ( 'open' === $filter || 'new' === $filter || 'in_review' === $filter ) ? $a_time <=> $b_time : $b_time <=> $a_time;
@@ -36,7 +44,19 @@ $now = bakery_ordering_now()->setTimezone( wp_timezone() );
 ?>
 <div class="bo-issue-workspace<?php echo $active_report ? ' bo-issue-workspace-open' : ''; ?>">
 	<section class="bo-card bo-issue-queue" aria-label="Problem reports"<?php echo $active_report ? ' inert' : ''; ?>>
-		<p class="bo-workspace-info"><?php echo bakery_ordering_icon( 'help' ); ?> Oldest open requests appear first.</p>
+		<p class="bo-workspace-info"><?php echo bakery_ordering_icon( 'help' ); ?> <?php echo in_array( $filter, array( 'open', 'new', 'in_review' ), true ) ? 'Oldest open requests appear first.' : 'Most recently created reports appear first.'; ?></p>
+		<nav class="bo-issue-status-tabs" aria-label="Report status">
+			<?php foreach ( array(
+				'all'       => 'All',
+				'new'       => $statuses['new'],
+				'in_review' => $statuses['in_review'],
+				'open'      => 'Needs attention',
+				'declined'  => $statuses['declined'],
+				'handled'   => $statuses['handled'],
+			) as $value => $label ) : ?>
+				<a href="<?php echo esc_url( bakery_ordering_issue_manager_url( array( 'issue_status' => $value ) ) ); ?>" <?php echo $filter === $value ? 'aria-current="page"' : ''; ?>><?php echo esc_html( $label ); ?></a>
+			<?php endforeach; ?>
+		</nav>
 		<form class="bo-manager-filters" method="get" action="<?php echo esc_url( home_url( '/' ) ); ?>">
 			<input type="hidden" name="bakery_dashboard" value="1">
 			<input type="hidden" name="mode" value="admin">
@@ -60,7 +80,10 @@ $now = bakery_ordering_now()->setTimezone( wp_timezone() );
 					<li<?php echo $item['id'] === $id ? ' class="is-selected"' : ''; ?>>
 						<div><strong><?php echo esc_html( bakery_ordering_issue_customer_label( $item ) . ' · ' . $item['order_name'] ); ?></strong>
 							<p><?php echo esc_html( 'Report #' . $item['id'] ); ?><?php if ( ! empty( $item['delivery_date'] ) ) : ?> · <?php echo esc_html( bakery_ordering_standing_date_label( $item['delivery_date'], 'D, M j' ) ); ?><?php endif; ?></p>
-							<span class="bo-manager-status"><?php echo bakery_ordering_icon( $open ? 'help' : 'layers' ); ?> <?php echo esc_html( $statuses[ $item['status'] ] ); ?></span>
+							<span class="bo-manager-status"><?php echo bakery_ordering_icon( $open ? 'help' : 'layers' ); ?> <?php echo esc_html( bakery_ordering_issue_display_status( $item ) ); ?></span>
+							<?php if ( ! $open && ! empty( $item['resolution'] ) ) : ?>
+								<p class="bo-issue-history-summary"><strong><?php echo esc_html( bakery_ordering_issue_history_summary( $item ) ); ?></strong></p>
+							<?php endif; ?>
 							<?php if ( $open ) : ?><span class="bo-workspace-wait"><?php echo bakery_ordering_icon( 'history' ); ?> <?php echo esc_html( $waiting ); ?></span><?php endif; ?>
 						</div>
 						<a class="bo-button" href="<?php echo esc_url( bakery_ordering_issue_manager_url( $queue_args + array( 'report' => $item['id'] ) ) . '#bo-issue-title' ); ?>" <?php if ( $item['id'] === $id ) { echo 'aria-current="true"'; } ?>>Open</a>

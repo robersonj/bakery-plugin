@@ -40,7 +40,7 @@ See the [Customer Management specification](CUSTOMER-MANAGEMENT.md) for the impl
 - How the recurring seasonal schedule setting should roll dates forward. Current status switching uses the stored dates.
 - Whether the availability rules apply to delivery only, pickup only, or both; scheduling, lead times, and order cutoffs.
 - Whether holidays that fall on a weekend should also close an observed weekday. The current holiday selector uses the holiday’s actual calendar date.
-- Apply product weekdays and bakery-wide closures to customer ordering once the ordering workflow is implemented. Product weekdays, recurring holidays, bakery-wide weekday closures, and date closures are configured and stored, but do not yet filter orders or dashboard dates.
+- Availability holiday checkboxes now close standing-order delivery dates, calendars, cutoff calculations and fulfillment. Product weekdays and bakery-wide `closed_weekdays` and `blocked_dates` still need a decision on how they apply to customer ordering and standing schedules.
 - Payment requirements and order confirmation behavior.
 - What label and behavior should the third side-cart action have? Jessie to define both before it is shown.
 - Staff permissions, order management, and notifications.
@@ -60,7 +60,7 @@ The supplied mockups define the customer layout. The existing dashboard sidebar,
 | Delivery Calendar | Render Month and Agenda views from the same occurrence query. A day link opens details and actions for that date. Use labeled delivery pills, dashed pending entries, hatched closures, adjusted markers, and cutoff markers. |
 | Management | Review pending requests alongside the current schedule, handle closure messages, and see production quantities by delivery date. |
 
-Scheduling settings are available in the bakery workspace under **Standing Orders → Settings & closures**. The placeholders are Tue–Sat delivery, a cutoff one calendar day before delivery at 14:00 in the site timezone, an earlier cutoff when it falls on a configured standing-order closure, and an eight-week calendar horizon. Standing-order closures start empty and accept inclusive date ranges. The cutoff is locked at the stated time. If closures overlap, the first saved match provides the displayed label. The catalog availability settings remain independent pending a decision on how the two schedules interact.
+Scheduling settings are available in the bakery workspace under **Standing Orders → Settings & closures**. The placeholders are Tue–Sat delivery, a cutoff one calendar day before delivery at 14:00 in the site timezone, an earlier cutoff when it falls on a closure, and an eight-week calendar horizon. Manual standing-order closures accept inclusive date ranges. Checked Availability holidays recur on their actual calendar dates and appear as read-only closures in the manager views. Manual closures take label precedence when dates overlap. The cutoff is locked at the stated time. Whether to include `closed_weekdays`, `blocked_dates`, or observed-holiday shifting remains open for Jessie.
 
 Phase 2 adds the private `bo_standing_order` post type. Managers can see the filtered record list in the Standing Orders management page. The generic editor and public and REST routes are disabled. The model uses the following metadata:
 
@@ -154,7 +154,7 @@ Customers can report problems from their wholesale order history, past standing 
 
 Photos use a private upload directory outside the document root and an authenticated owner-or-manager endpoint. The photo directories need to be included with the site's private backups. Tax-exemption certificate storage remains a separate launch blocker.
 
-A manual WooCommerce refund records the manager's confirmed amount. Gateway refunds require a supported payment method and explicit confirmation. The plugin applies whole line items when eligible reported lines exactly match the confirmed amount, with no automatic restocking. An uncertain gateway outcome stays in review and blocks another payment through the report. The manager can reconcile an existing WooCommerce refund record from the report. Confirm the bakery's operational procedure for gateway failures without a matching WooCommerce refund. A standing-delivery refund is record-only. Credit records an amount for staff and does not create a store balance. Managers specify re-delivery quantities and the chosen date appears in Production & Deliveries.
+A manual WooCommerce refund records the manager's confirmed amount. Gateway refunds require a supported payment method and explicit confirmation. A confirmation combines all refund decisions into one WooCommerce refund. Matching amounts can be allocated to the affected quantities on the original lines, including partial quantities. Custom amounts may be recorded without line allocation. Refunds never restock automatically. An uncertain gateway outcome stays in review and blocks another payment through the report. The manager can reconcile an existing WooCommerce refund record from the report. Confirm the bakery's operational procedure for gateway failures without a matching WooCommerce refund. A standing-delivery refund is record-only. Credit records an amount for staff and does not create a store balance. Managers resolve all reported items together, and re-deliveries appear in Production & Deliveries grouped by date. Closed dates show a warning at confirmation and are excluded from production totals. Managers can resolve selected items across multiple visits. Reports show Partially handled until all items have decisions. Whether to block re-delivery on closed dates remains open.
 
 ### Manager standing-order edits and customer view
 
@@ -171,3 +171,15 @@ Calendar closure changes use the existing standing-order closures option. Before
 ### Manager Settings and reference layouts
 
 Settings brings the three problem-report placeholders together with the delivery schedule and closures. The read-only **Who can do what** section reflects the existing administrator checks. No manager role or refund authority is granted by the panel. The supplied reference screenshots guide the workspace layout and labels. Counts, prices, customer names, dates, and photos come from saved records. The customer report still accepts a different problem for each item, and the manager drawer retains the existing confirmation steps for resolutions.
+
+### Closure resolution
+
+Managers can cancel or move a closed-day standing delivery, send a notice without resolving it, and reschedule or cancel a one-off WooCommerce order. Moving a standing delivery retains the source quantities and combines them with the target delivery. A linked WooCommerce order is never automatically refunded. Review linked payments through WooCommerce or Problems & Refunds.
+
+Open questions remain about whether moving a standing delivery to an earlier open day should override product weekday restrictions, and whether the Calendar/Closures screen should offer “Cancel & notify all affected customers for this closure.”
+
+### Customer dashboard updates
+
+Approved wholesale customers can see live delivery conflicts and read private bakery updates about report resolutions, standing order decisions, and manager closure actions. Closure conflicts are recalculated from scheduled deliveries. Saved updates are independent of email success, and the dashboard badge combines unresolved conflicts with unread updates.
+
+Open questions for Jessie include whether to notify customers about wholesale account approval status changes, internal WooCommerce fulfillment status changes, or a newly added closure before a manager acts.

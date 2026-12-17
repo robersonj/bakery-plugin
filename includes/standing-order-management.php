@@ -93,7 +93,14 @@ function bakery_ordering_handle_standing_manager_action() {
 	$order = bakery_ordering_standing_manager_order( $id );
 	$owner = $order ? (int) get_post_meta( $id, '_bo_customer_id', true ) : 0;
 	$result = 'stale';
-	if ( $owner ) {
+	$decision = 'handle_closure' === $task ? bakery_ordering_customer_input( $_POST, 'closure_decision' ) : '';
+	if ( $owner && in_array( $decision, array( 'move', 'cancel' ), true ) ) {
+		$date = bakery_ordering_clean_product_date( bakery_ordering_customer_input( $_POST, 'date' ) );
+		$note = sanitize_textarea_field( bakery_ordering_customer_input( $_POST, 'manager_note' ) );
+		$result = $date && $token && $note && '1' === bakery_ordering_customer_input( $_POST, 'confirm' )
+			? bakery_ordering_manager_resolve_closure( array( 'source' => 'standing', 'order_id' => $id, 'delivery_date' => $date ), $decision, '', $note, true, $token )
+			: 'closure_note_required';
+	} elseif ( $owner && '' === $decision ) {
 		$result = bakery_ordering_with_standing_customer_lock( $owner, static function () use ( $task, $id, $owner, $token ) {
 			wp_cache_delete( $id, 'post_meta' );
 			$order = bakery_ordering_standing_manager_order( $id );
@@ -114,6 +121,14 @@ function bakery_ordering_handle_standing_manager_action() {
 	if ( is_array( $result ) ) {
 		$customer = get_userdata( $owner );
 		$sent = $customer && is_email( $customer->user_email ) && wp_mail( $customer->user_email, $result['subject'], $result['message'] );
+		$types = array( 'approved' => 'standing_approved', 'rejected' => 'standing_rejected', 'edited' => 'standing_edited', 'paused' => 'standing_paused', 'handled' => 'closure_reply' );
+		$type = $result['notification_type'] ?? $types[ $result['notice'] ] ?? '';
+		if ( $type ) {
+			$date = bakery_ordering_clean_product_date( bakery_ordering_customer_input( $_POST, 'date' ) );
+			$url = $result['notification_url'] ?? ( $date ? bakery_ordering_customer_delivery_url( $id, $date ) : bakery_ordering_standing_url( 'standing-orders' ) );
+			$key = $result['notification_key'] ?? implode( ':', array( $type, $id, $token, hash( 'sha256', $result['message'] ) ) );
+			bakery_ordering_notify_customer( $owner, $type, $result['subject'], $result['message'], $url, $key, $sent );
+		}
 		$result = $sent ? $result['notice'] : $result['notice'] . '_mail_failed';
 	}
 	$args = array( 'bo_result' => $result );
@@ -345,6 +360,9 @@ function bakery_ordering_standing_manager_handle_closure( $order_id, $now, $toke
 		|| ! hash_equals( bakery_ordering_standing_review_token( array( $date, $request ) ), $token ) ) {
 		return 'stale';
 	}
+	if ( 'move_request' === $request['closure_action'] ) {
+		return 'stale';
+	}
 	$note = sanitize_textarea_field( bakery_ordering_customer_input( $_POST, 'manager_note' ) );
 	if ( '' === $note ) {
 		return 'closure_note_required';
@@ -394,6 +412,9 @@ function bakery_ordering_standing_manager_history( $orders ) {
 		'undo_override'   => 'Delivery change undone',
 		'resolve_closure' => 'Customer responded to a closure',
 		'closure_handled' => 'Closure request handled',
+		'closure_canceled_by_manager' => 'Delivery canceled by bakery for closure',
+		'closure_moved_by_manager' => 'Delivery moved by bakery',
+		'closure_notice_sent' => 'Closure notice sent',
 		'report_shortage' => 'Delivery shortage reported',
 		'correct_delivery' => 'Delivery shortage reviewed',
 		'fulfillment_confirmed' => 'Delivery confirmed',

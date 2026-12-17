@@ -12,6 +12,10 @@ $next     = bakery_ordering_manager_fulfillment_next( $before );
 $detail   = bakery_ordering_manager_url( 'manager-incoming', $target );
 $flag     = ! $print && 'flagged' !== $before && '1' === bakery_ordering_customer_input( $_GET, 'flag' );
 $notice   = bakery_ordering_customer_input( $_GET, 'bo_result' );
+$closure  = $row['closure'] ?? null;
+$override = $delivery ? ( (array) get_post_meta( $target['order_id'], '_bo_overrides', true ) )[ $row['date'] ] ?? array() : array();
+$resolve = $closure && empty( $override['manager_canceled'] ) && 'moved' !== ( $override['closure_action'] ?? '' )
+	&& 'delivered' !== $before && ( ! $order || ! in_array( $order->get_status(), array( 'cancelled', 'failed', 'refunded' ), true ) );
 $success  = array(
 	'confirmed'     => '%s confirmed.',
 	'in_production' => '%s marked in production.',
@@ -24,6 +28,9 @@ $errors = array(
 	'busy'        => 'Another update is in progress. Try again.',
 	'save_failed' => 'The update could not be saved. Try again.',
 	'unavailable' => 'This order or delivery is unavailable.',
+	'closed' => 'This delivery cannot be fulfilled because the bakery is closed.',
+	'invalid_date' => 'Choose a future or current open date without a fulfilled order.',
+	'stale' => 'This closure has already changed. Review the latest details.',
 );
 $items = array();
 if ( $order ) {
@@ -51,6 +58,12 @@ if ( $order ) {
 		</div>
 	<?php endif; ?>
 	<h2><?php echo esc_html( $row['name'] ); ?></h2>
+	<?php if ( $closure && ! $print ) : ?>
+		<p class="bo-manager-closure-banner" role="status"><strong><?php echo esc_html( sprintf( 'Shop closed on %s (%s) — this delivery cannot go out on this date.', bakery_ordering_standing_date_label( $row['date'], 'D, M j' ), $closure['label'] ) ); ?></strong></p>
+	<?php endif; ?>
+	<?php if ( ! $print && 0 === strpos( $notice, 'closure_' ) ) : ?>
+		<p class="bo-manager-notice" role="status"><?php echo esc_html( false !== strpos( $notice, '_mail_failed' ) ? 'Change saved, but the email could not be sent. Contact the customer directly.' : 'Closure update saved.' ); ?></p>
+	<?php endif; ?>
 	<?php if ( ! $print && isset( $success[ $notice ] ) && $notice === $before ) : ?>
 		<p class="bo-manager-notice" role="status"><?php echo esc_html( sprintf( $success[ $notice ], $row['name'] ) ); ?></p>
 	<?php elseif ( ! $print && isset( $errors[ $notice ] ) ) : ?>
@@ -84,7 +97,7 @@ if ( $order ) {
 		</form>
 	<?php elseif ( ! $print ) : ?>
 		<div class="bo-manager-order-actions">
-			<?php if ( $next ) : ?>
+			<?php if ( $next && ! $closure ) : ?>
 				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 					<?php bakery_ordering_manager_fulfillment_fields( $target, $before, $next ); ?>
 					<button class="bo-button bo-primary" type="submit"><?php echo esc_html( $statuses[ $before ][2] ?: 'Confirm order' ); ?></button>
@@ -94,6 +107,50 @@ if ( $order ) {
 				<a class="bo-button" href="<?php echo esc_url( bakery_ordering_manager_url( 'manager-incoming', $target + array( 'flag' => '1' ) ) ); ?>"><?php echo bakery_ordering_icon( 'help' ); ?> Flag order</a>
 			<?php endif; ?>
 		</div>
+	<?php endif; ?>
+
+	<?php if ( ! $print && $resolve ) :
+		$today = bakery_ordering_now()->setTimezone( wp_timezone() )->format( 'Y-m-d' );
+		$previous = ( new DateTimeImmutable( $row['date'], wp_timezone() ) )->modify( '-1 day' );
+		while ( bakery_ordering_is_closed( $previous->format( 'Y-m-d' ) ) ) {
+			$previous = $previous->modify( '-1 day' );
+		}
+		$default_date = $previous->format( 'Y-m-d' );
+		if ( $default_date < $today ) {
+			$next_day = new DateTimeImmutable( $today, wp_timezone() );
+			while ( bakery_ordering_is_closed( $next_day->format( 'Y-m-d' ) ) ) {
+				$next_day = $next_day->modify( '+1 day' );
+			}
+			$default_date = $next_day->format( 'Y-m-d' );
+		}
+		$actions = $delivery
+			? array( 'cancel' => 'Cancel this delivery & notify customer', 'move' => 'Move delivery to an open day & notify customer', 'notice' => 'Send closure notice only' )
+			: array( 'move' => 'Reschedule delivery date & notify customer', 'cancel' => 'Cancel order & notify customer', 'notice' => 'Send closure notice only' );
+		$customer_request = bakery_ordering_customer_closure_request( $target, $row['date'], $order );
+		if ( $customer_request ) {
+			$requested_action = $customer_request['decision'];
+			$label = 'move' === $requested_action ? 'Approve requested date' : 'Confirm requested cancellation';
+			$actions = array( $requested_action => $label ) + $actions;
+			if ( 'move' === $requested_action ) {
+				$default_date = $customer_request['new_date'];
+			}
+		}
+		?>
+		<section class="bo-manager-closure-panel">
+			<h3>Resolve closure conflict</h3>
+			<?php if ( $customer_request ) : ?>
+				<p class="bo-manager-closure-banner"><?php echo esc_html( 'move' === $customer_request['decision']
+					? sprintf( 'The customer requested delivery on %s.', bakery_ordering_standing_date_label( $default_date, 'l, M j, Y' ) )
+					: 'The customer requested cancellation for this delivery.' ); ?></p>
+			<?php endif; ?>
+			<?php $notice_at = $override['notice_sent_at'] ?? $row['closure_notice_at'] ?? ''; ?>
+			<?php if ( $notice_at ) :
+				$notice_time = DateTimeImmutable::createFromFormat( DATE_ATOM, $notice_at );
+				?>
+				<p>Notice sent <?php echo esc_html( $notice_time ? wp_date( 'M j, Y g:i a', $notice_time->getTimestamp() ) : $notice_at ); ?></p>
+			<?php endif; ?>
+			<?php require __DIR__ . '/manager-closure-actions.php'; ?>
+		</section>
 	<?php endif; ?>
 
 	<h3>Items</h3>
@@ -112,7 +169,7 @@ if ( $order ) {
 	<?php
 	$notes = $order ? array( $order->get_customer_note() ) : array();
 	if ( $delivery ) {
-		$overrides = get_post_meta( $target['order_id'], '_bo_overrides', true );
+		$overrides = (array) get_post_meta( $target['order_id'], '_bo_overrides', true );
 		$notes[]   = $overrides[ $row['date'] ]['note'] ?? '';
 	}
 	$notes = array_filter( $notes );
@@ -131,7 +188,12 @@ if ( $order ) {
 			}
 			$action = $event['action'] ?? '';
 			$state  = str_replace( 'fulfillment_', '', $action );
-			$label  = isset( $statuses[ $state ] ) ? $statuses[ $state ][0] : ucwords( str_replace( '_', ' ', $action ) );
+			$closure_labels = array(
+				'closure_canceled_by_manager' => 'Delivery canceled by bakery for closure',
+				'closure_moved_by_manager'    => 'Delivery moved by bakery',
+				'closure_notice_sent'         => 'Closure notice sent',
+			);
+			$label  = $closure_labels[ $action ] ?? ( isset( $statuses[ $state ] ) ? $statuses[ $state ][0] : ucwords( str_replace( '_', ' ', $action ) ) );
 			$actor  = ! empty( $event['by'] ) ? get_userdata( $event['by'] ) : false;
 			$when   = DateTimeImmutable::createFromFormat( DATE_ATOM, $event['at'] ?? '' );
 			$reason = $event['reason'] ?? $event['note'] ?? '';

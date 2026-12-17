@@ -1,5 +1,24 @@
 # Development log
 
+## 2026-12-17 — Partial problem handling
+
+- Allow managers to resolve selected items and leave others in review. Completed items retain their decisions and cannot be refunded again through the report.
+- Show Partially handled until all items are resolved. Include scheduled re-deliveries in production as soon as their item is handled.
+
+## 2026-12-17 — Resolve problem reports by item
+
+- Captured affected quantities by problem type and clarified the display of legacy wrong-item reports.
+- Added item decisions with one confirmation, one refund batch, and re-delivery planning grouped by date.
+- Defaulted refunds to the saved charge for the selected quantity, including tax. Verified in Local that two Apple Fritters filled in 4.16 and changing the quantity to one recalculated 2.08.
+- Verified the existing report and mixed confirmation in Local, including the closed-date warning. PHP fixtures checked quantity bounds, refund permission, balance, and line allocation. Live refund creation, email delivery, and downstream production still need an end-to-end test on a disposable order.
+
+## 2026-12-17 — Sync Availability holidays with standing closures
+
+- Added effective closures for selected recurring holidays while retaining the manual closure list and its editing indexes.
+- Applied effective closures to scheduling, calendar and production reads. Managers see Availability holidays as read-only, and linked WooCommerce orders retain their saved quantities.
+- Verified in Local that Christmas Eve and Christmas Day are closed and excluded from production totals, with four holiday conflicts shown in Today and the conflict queue. Checked customer calendar styling and a temporary manual closure add, edit and removal.
+- Checked cross-year cutoffs, previous-open-day calculations and fulfillment eligibility with Local’s PHP runtime and stubbed WordPress functions. Next, verify the hourly cron in a controlled Local run and confirm remaining availability rules with Jessie.
+
 ## 2026-12-11 — Restore quantities in standing-order cards
 
 - Seeded each week’s table from the standing-order schedule, so quantities remain visible when a delivery projection has no matching occurrence.
@@ -1382,3 +1401,42 @@ Next step: provide `ProductsServicesList_HOS_Bakery_LLC_12_11_2026.csv` if the r
 - Completed Phase F with a read-only “Who can do what” panel. Reporting window, photo requirement, and customer-facing refund and credit wording remain editable. Manager actions require a WordPress Administrator.
 - Local WordPress and WooCommerce fixture checks passed for Settings validation and access control, customer reporting, manager review, Today activity, approval comparisons, production totals, and print markup. Temporary records were removed. Browser visual and keyboard checks remain pending because the test session reached WordPress sign-in.
 - All phases in the brief are implemented. The next check is a signed-in desktop and mobile review of the updated layouts and drawer keyboard interactions.
+
+## 2026-12-17 — Manager closure resolution
+
+- Added closure warnings and fulfillment blocking, manager cancellation, movement and notice actions, and decisions for customer move requests.
+- Standing moves retain source quantities and merge with the target projection. Linked WooCommerce payments require separate review. One-off changes use WooCommerce CRUD.
+- Local fixture checks passed for closure detection, fulfillment rejection, cancellation metadata, move merging, production totals, request approval, WooCommerce rescheduling and notes, and unauthorized resolution rejection. Temporary fixtures were removed and email delivery was suppressed.
+- The Local browser showed the December 24 closure banner and cancellation confirmation. A notes warning found during review was fixed and the page rechecked. Live email delivery, direct HTTP rejection, and the customer-facing cancellation screen remain unverified.
+
+## 2026-12-17 — Customer dashboard and bakery updates
+
+- Replaced sample dashboard data with standing orders, upcoming deliveries, closure conflicts, and pending request and report counts. The dashboard and sidebar share the same snapshot.
+- Added private bakery updates for problem resolutions, standing order decisions, and closure notices, cancellations, and moves. Customers can mark individual updates or all updates as read.
+- Local WordPress CLI verified dashboard rendering, fixture closure and standing updates, duplicate suppression, failed-email status, badge rendering, and guest access. Fixture changes were rolled back. Next checks are browser form submissions, manager actions through their normal screens, and mail delivery.
+
+## 2026-12-17 — Restored customer dashboard card design
+
+- Restored the original two-row card layout, heading icons, Next Delivery artwork, Upcoming Deliveries list, and Quick Actions styling. Live data and links remain in the four cards. Closure and bakery updates follow the main cards.
+- PHP lint and whitespace checks passed. Browser layout review remains pending.
+
+## 2026-12-17 — Customer closure requests
+
+- Moved the closure review panel above Next Delivery and made it open from Review closures. Each affected delivery has its own request form.
+- Customers can request cancellation or propose an open date. Managers review the request on the existing closure detail page before changing the delivery.
+- PHP lint and whitespace checks passed. The next check is a complete customer request and manager confirmation in Local.
+
+## 2026-12-17 — Manager closure cards
+
+- Replaced the closure queue list with cards that highlight customer requests. Managers can open confirmation forms directly on the card for moves, cancellations, and request approvals.
+- Local WordPress rendered the existing cancellation request with an approval action and other conflicts with move and cancel actions. PHP lint and whitespace checks passed. Confirming a live request was left for the manager.
+
+## 2026-12-17 — Bakery update history
+
+- Kept bakery updates full width and split the cards into unread and past updates. Past updates can be browsed ten at a time.
+- Removed automatic age and count limits. Local fixtures verified retention beyond both former limits and rendered the last archive page. PHP lint and whitespace checks passed.
+
+## 2026-12-17 — Wholesale product updates
+
+- Added arrival and removal badges to Bakery Updates for wholesale products that become available or unavailable. Scheduled changes use the existing hourly catalog update, and product announcements are in-app.
+- Local fixture checks passed for publishing, scheduled expiration, date-based reactivation, and deletion. The fixture and notifications were rolled back. PHP lint and whitespace checks passed.

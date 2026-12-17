@@ -5,7 +5,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 $delivery_id = $row['standing_order']->ID;
 $date        = $row['date'];
 $in_calendar = 'delivery-calendar' === $view;
-$editable    = ! $row['locked'] && ! $row['pending'] && $date >= $today;
+$editable    = ! $row['locked'] && ! $row['pending'] && empty( $row['moved_delivery'] ) && $date >= $today;
 $classes     = bakery_ordering_standing_tone( $delivery_id ) . ( $row['closure'] ? ' is-closed' : '' ) . ( $row['pending'] ? ' is-pending' : '' );
 $products    = array();
 foreach ( $row['items'] as $product_id => $quantity ) {
@@ -18,6 +18,8 @@ foreach ( $row['items'] as $product_id => $quantity ) {
 		<div class="bo-standing-delivery-content">
 			<h3><?php echo esc_html( $row['standing_order']->post_title ); ?></h3>
 			<?php if ( $row['pending'] ) : ?><span class="bo-standing-pill is-pending">Pending approval</span>
+			<?php elseif ( ! empty( $row['manager_canceled'] ) ) : ?><span class="bo-standing-pill">Canceled by bakery (shop closed)</span>
+			<?php elseif ( ! empty( $row['moved_to'] ) ) : ?><span class="bo-standing-pill">Moved by bakery</span>
 			<?php elseif ( $row['skipped'] ) : ?><span class="bo-standing-pill">Skipped</span>
 			<?php elseif ( $date === $today ) : ?><span class="bo-standing-pill is-active">Today</span>
 			<?php elseif ( $editable && bakery_ordering_standing_matches( $row, 'attention', $now ) && ! $row['closure'] ) : ?><span class="bo-standing-pill is-pending">Due soon</span>
@@ -54,6 +56,7 @@ foreach ( $row['items'] as $product_id => $quantity ) {
 				<?php echo esc_html( array( 'move_request' => ' · Move requested', 'ask' => ' · Message sent', 'skip' => ' · Skipped' )[ $row['closure_action'] ] ?? ( $row['conflict'] ? ' · Can’t be fulfilled' : '' ) ); ?><?php if ( $row['closure_handled'] ) : ?> · Bakery follow-up recorded<?php endif; ?></p>
 			<?php endif; ?>
 			<?php if ( ! empty( $row['closure_response'] ) ) : ?><p class="bo-standing-inset"><strong>Reply from the bakery</strong><br><?php echo esc_html( $row['closure_response'] ); ?></p><?php endif; ?>
+			<?php if ( ! empty( $row['moved_to'] ) ) : ?><p>Moved to <?php echo esc_html( bakery_ordering_standing_date_label( $row['moved_to'], 'l, F j, Y' ) ); ?>.</p><?php endif; ?>
 			<?php if ( ! $row['skipped'] && $products ) : ?>
 				<?php if ( $in_calendar ) : ?><ul class="bo-standing-product-list"><?php foreach ( $row['items'] as $product_id => $quantity ) : ?><li><?php echo esc_html( get_the_title( $product_id ) ); ?><strong><?php echo esc_html( bakery_ordering_standing_unit( $product_id, $quantity ) ); ?></strong></li><?php endforeach; ?></ul>
 				<?php else : ?><p><?php echo esc_html( implode( ' · ', $products ) ); ?></p><?php endif; ?>
@@ -85,7 +88,9 @@ foreach ( $row['items'] as $product_id => $quantity ) {
 	<?php endif; ?>
 	<?php if ( $editable ) : ?>
 		<div class="bo-standing-delivery-actions">
-			<?php if ( $row['skipped'] || '' !== $row['closure_action'] ) : ?>
+			<?php if ( ! empty( $row['manager_canceled'] ) || ! empty( $row['moved_to'] ) ) : ?>
+				<?php /* Bakery-managed changes cannot be undone by the customer. */ ?>
+			<?php elseif ( $row['skipped'] || '' !== $row['closure_action'] ) : ?>
 				<?php bakery_ordering_standing_button( 'undo_override', 'Undo', $context, $delivery_id, $date ); ?>
 			<?php elseif ( $row['closure'] ) : ?>
 				<?php bakery_ordering_standing_button( 'resolve_closure', 'Skip this delivery', $context, $delivery_id, $date, 'skip' ); ?>
