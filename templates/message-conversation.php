@@ -76,7 +76,6 @@ $history = bakery_ordering_messages_history( $message_thread, $before );
 			<?php require __DIR__ . '/message-attachment-input.php'; ?>
 			<textarea aria-label="Message" name="body" rows="1" maxlength="2000" placeholder="Reply..."></textarea>
 			<button class="bo-button bo-primary" type="submit">Send</button>
-			<p class="bo-inbox-compose-hint">Press Enter for a new line.</p>
 			<?php $notice = sanitize_key( bakery_ordering_customer_input( $_GET, 'message_notice' ) ); ?>
 			<span role="status" aria-live="polite" data-bo-message-status><?php echo esc_html( 'sent' === $notice ? 'Sent' : ( bakery_ordering_message_attachment_error( $notice ) ?: ( $notice ? "Couldn't send — try again" : '' ) ) ); ?></span>
 		</form>

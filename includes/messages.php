@@ -280,6 +280,7 @@ function bakery_ordering_messages_save( $customer, $role, $body, $client, $uploa
 			update_post_meta( $thread, '_bo_last_message_preview', wp_slash( null === $encoded_preview ? $preview : array( 'json' => $encoded_preview ) ) );
 			$key = 'customer' === $role ? '_bo_unread_manager' : '_bo_unread_customer';
 			update_post_meta( $thread, $key, (int) get_post_meta( $thread, $key, true ) + 1 );
+			delete_transient( bakery_ordering_message_typing_key( $thread, $sender ) );
 			bakery_ordering_messages_set_last_id( $id );
 			return array( 'thread' => (int) $thread, 'message' => bakery_ordering_messages_payload( $id ) );
 		} );
@@ -360,7 +361,7 @@ function bakery_ordering_messages_history( $thread, $before = 0 ) {
 function bakery_ordering_messages_ajax_guard() {
 	nocache_headers();
 	check_ajax_referer( 'bakery_ordering_messages', 'nonce' );
-	if ( ! bakery_ordering_can_manage_orders() && ! bakery_ordering_can_access_wholesale( get_current_user_id() ) ) {
+	if ( ! is_user_logged_in() || ( ! bakery_ordering_can_manage_orders() && ! bakery_ordering_can_access_wholesale( get_current_user_id() ) ) ) {
 		wp_send_json_error( array( 'message' => 'Access denied.' ), 403 );
 	}
 }
@@ -396,6 +397,124 @@ function bakery_ordering_messages_ajax_send() {
 		wp_send_json_error( array( 'message' => $result->get_error_message() ), 400 );
 	}
 	wp_send_json_success( $result );
+}
+
+function bakery_ordering_message_typing_key( $thread, $user ) {
+	return 'bakery_ordering_typing_' . $thread . '_' . $user;
+}
+
+function bakery_ordering_message_typing_index( $thread ) {
+	return 'bakery_ordering_typing_managers_' . $thread;
+}
+
+function bakery_ordering_message_typing_ajax() {
+	bakery_ordering_messages_ajax_guard();
+	$thread = filter_var( bakery_ordering_customer_input( $_POST, 'thread_id' ), FILTER_VALIDATE_INT, array( 'options' => array( 'min_range' => 1 ) ) );
+	$active = bakery_ordering_customer_input( $_POST, 'typing' );
+	if ( ! $thread || ! in_array( $active, array( '0', '1' ), true ) ) {
+		wp_send_json_error( array( 'message' => 'Invalid typing status.' ), 400 );
+	}
+	$side = sanitize_key( bakery_ordering_customer_input( $_POST, 'message_side' ) );
+	$access = bakery_ordering_messages_access( $thread, 0, $side );
+	if ( ! $access ) {
+		wp_send_json_error( array( 'message' => 'Conversation unavailable.' ), 403 );
+	}
+
+	$user = get_current_user_id();
+	$key = bakery_ordering_message_typing_key( $thread, $user );
+	if ( '1' === $active ) {
+		$seen = (int) get_post_meta( $thread, '_bo_last_message_id', true );
+	}
+	if ( '0' === $active ) {
+		delete_transient( $key );
+	} elseif ( 'manager' === $access[1] ) {
+		// Keep an expiring list so customers can find active staff without a user query.
+		$result = bakery_ordering_with_standing_customer_lock( 'message-typing-' . $thread, static function () use ( $thread, $user, $key, $seen ) {
+			$now = time();
+			$index = bakery_ordering_message_typing_index( $thread );
+			$managers = array_filter( (array) get_transient( $index ), static function ( $until ) use ( $now ) {
+				return $until > $now;
+			} );
+			$managers[ $user ] = $now + 8;
+			set_transient( $key, array( 'role' => 'manager', 'until' => $now + 8, 'after_id' => $seen ), 8 );
+			set_transient( $index, $managers, 8 );
+		} );
+		if ( 'busy' === $result ) {
+			wp_send_json_error( array( 'message' => 'Conversation is busy.' ), 503 );
+		}
+	} else {
+		set_transient( $key, array( 'role' => 'customer', 'until' => time() + 8, 'after_id' => $seen ), 8 );
+	}
+	wp_send_json_success();
+}
+add_action( 'wp_ajax_bakery_ordering_message_typing', 'bakery_ordering_message_typing_ajax' );
+
+/** Return only active thread IDs and presentation data, with an empty map for inactive threads. */
+function bakery_ordering_messages_poll_typing( $manager ) {
+	$full = absint( bakery_ordering_customer_input( $_POST, 'typing_full' ) );
+	$popup = absint( bakery_ordering_customer_input( $_POST, 'typing_popup' ) );
+	$visible = array_filter( array_unique( array( $full, $popup ) ) );
+	if ( ! $visible ) {
+		return array();
+	}
+	$rail = $manager && $popup ? explode( ',', bakery_ordering_customer_input( $_POST, 'typing_rail' ), 26 ) : array();
+	$ids = array_filter( array_unique( array_merge( $visible, array_map( 'absint', array_slice( $rail, 0, 25 ) ) ) ) );
+	$owners = array();
+	if ( $manager ) {
+		// Load recent rail threads together. Only active entries need a wholesale access check.
+		$posts = get_posts( array(
+			'post_type' => 'bo_message_thread', 'post_status' => 'private',
+			'post__in' => $ids, 'posts_per_page' => count( $ids ),
+			'update_post_term_cache' => false,
+		) );
+		$options = array();
+		foreach ( $posts as $post ) {
+			$owner = (int) get_post_meta( $post->ID, '_bo_customer_id', true );
+			if ( $owner ) {
+				$owners[ $post->ID ] = $owner;
+				$key = bakery_ordering_message_typing_key( $post->ID, $owner );
+				$options[] = '_transient_' . $key;
+				$options[] = '_transient_timeout_' . $key;
+			}
+		}
+		if ( $options && ! wp_using_ext_object_cache() && function_exists( 'wp_prime_option_caches' ) ) {
+			wp_prime_option_caches( $options );
+		}
+	}
+	$viewer = get_current_user_id();
+	$now = time();
+	$typing = array();
+	foreach ( $ids as $thread ) {
+		$role = $manager ? 'customer' : 'manager';
+		if ( $manager ) {
+			$senders = array( $owners[ $thread ] ?? 0 );
+		} else {
+			if ( ! bakery_ordering_messages_access( $thread, 0, 'customer' ) ) {
+				continue;
+			}
+			$senders = array_keys( (array) get_transient( bakery_ordering_message_typing_index( $thread ) ) );
+		}
+		$until = $now;
+		$after_id = 0;
+		foreach ( $senders as $sender ) {
+			if ( ! $sender || $sender === $viewer ) {
+				continue;
+			}
+			$state = get_transient( bakery_ordering_message_typing_key( $thread, $sender ) );
+			if ( ( $state['role'] ?? '' ) === $role && $state['until'] > $now ) {
+				$until = max( $until, $state['until'] );
+				$after_id = max( $after_id, $state['after_id'] ?? 0 );
+			}
+		}
+		if ( $until > $now && ( ! $manager || bakery_ordering_can_access_wholesale( $owners[ $thread ] ) ) ) {
+			$typing[ $thread ] = array( 'seconds' => $until - $now, 'after_id' => $after_id );
+			if ( $manager && in_array( $thread, $visible, true ) ) {
+				$typing[ $thread ]['name'] = bakery_ordering_messages_name( $owners[ $thread ] );
+				$typing[ $thread ]['avatar'] = bakery_ordering_messages_customer_avatar( $owners[ $thread ] )['avatar'];
+			}
+		}
+	}
+	return $typing;
 }
 
 function bakery_ordering_messages_ajax_react() {
@@ -520,11 +639,12 @@ function bakery_ordering_messages_ajax_poll() {
 	$since = absint( bakery_ordering_customer_input( $_POST, 'since_id' ) );
 	$revision = (int) get_option( 'bakery_ordering_messages_revision', 0 );
 	$known_revision = bakery_ordering_customer_input( $_POST, 'revision' );
+	$manager = bakery_ordering_can_manage_orders() && 'customer' !== sanitize_key( bakery_ordering_customer_input( $_POST, 'message_side' ) );
+	$typing = bakery_ordering_messages_poll_typing( $manager );
 	if ( '' !== $known_revision && (string) $revision === $known_revision ) {
-		wp_send_json_success( array( 'changed' => false, 'last_id' => $since, 'revision' => $revision ) );
+		wp_send_json_success( array( 'changed' => false, 'last_id' => $since, 'revision' => $revision, 'typing' => $typing ) );
 	}
 	$last = (int) get_option( 'bakery_ordering_messages_last_id', 0 );
-	$manager = bakery_ordering_can_manage_orders() && 'customer' !== sanitize_key( bakery_ordering_customer_input( $_POST, 'message_side' ) );
 	$unread = $manager ? bakery_ordering_messages_unread_total_for_manager() : bakery_ordering_messages_unread_for_customer( get_current_user_id() );
 	$receipts = array();
 	$deleted = array();
@@ -571,7 +691,7 @@ function bakery_ordering_messages_ajax_poll() {
 	}
 
 	if ( $since >= $last ) {
-		wp_send_json_success( array( 'changed' => false, 'last_id' => $last, 'unread' => $unread, 'receipts' => $receipts, 'deleted' => $deleted, 'hidden' => $hidden, 'reactions' => $reactions, 'threads' => $threads, 'revision' => $revision ) );
+		wp_send_json_success( array( 'changed' => false, 'last_id' => $last, 'unread' => $unread, 'receipts' => $receipts, 'deleted' => $deleted, 'hidden' => $hidden, 'reactions' => $reactions, 'threads' => $threads, 'revision' => $revision, 'typing' => $typing ) );
 	}
 	global $wpdb;
 	$args = array( 'bo_message', 'private', $since, '_bo_sender_role', $manager ? 'customer' : 'manager' );
@@ -593,7 +713,7 @@ function bakery_ordering_messages_ajax_poll() {
 	$message_args = array( 'bo_message', 'private', $since );
 	$requested_thread = $manager ? absint( bakery_ordering_customer_input( $_POST, 'thread_id' ) ) : bakery_ordering_messages_thread_id( get_current_user_id() );
 	if ( $requested_thread ) {
-		if ( $manager && ! bakery_ordering_messages_customer_for_thread( $requested_thread ) ) {
+		if ( $manager && ! bakery_ordering_messages_access( $requested_thread, 0, 'manager' ) ) {
 			wp_send_json_error( array( 'message' => 'Conversation unavailable.' ), 403 );
 		}
 		$message_sql .= ' AND post_parent=%d';
@@ -604,7 +724,7 @@ function bakery_ordering_messages_ajax_poll() {
 	$message_sql .= ' ORDER BY ID DESC LIMIT 100';
 	$message_ids = $wpdb->get_col( $wpdb->prepare( $message_sql, $message_args ) );
 	$messages = array_map( 'bakery_ordering_messages_payload', array_reverse( $message_ids ) );
-	wp_send_json_success( array( 'changed' => true, 'last_id' => $last, 'revision' => $revision, 'unread' => $unread, 'incoming' => $incoming, 'receipts' => $receipts, 'deleted' => $deleted, 'hidden' => $hidden, 'messages' => $messages, 'threads' => $threads ) );
+	wp_send_json_success( array( 'changed' => true, 'last_id' => $last, 'revision' => $revision, 'unread' => $unread, 'incoming' => $incoming, 'receipts' => $receipts, 'deleted' => $deleted, 'hidden' => $hidden, 'messages' => $messages, 'threads' => $threads, 'typing' => $typing ) );
 }
 
 foreach ( array( 'poll', 'thread', 'send', 'mark_read', 'customers', 'delete', 'react' ) as $action ) {

@@ -53,6 +53,7 @@
   let timer;
   let failures = 0;
   let polling = false;
+  let pollAgain = false;
   let generation = 0;
   let latest = 0;
   let interacted = false;
@@ -60,6 +61,57 @@
   const titlePrefix = /^\(\d+\)\s*/;
   const baseTitle = originalTitle.replace(titlePrefix, '');
   const announce = find('[data-bo-messenger-announcement]');
+  let bakery_ordering_message_audio;
+  let bakery_ordering_message_audio_resume;
+  let bakery_ordering_last_audible_message = 0;
+
+  function bakery_ordering_enable_message_audio(event) {
+    if (!event.isTrusted || bakery_ordering_message_audio?.state === 'running' || bakery_ordering_message_audio_resume) return;
+    const Audio = window.AudioContext || window.webkitAudioContext;
+    if (!Audio) return;
+    try {
+      bakery_ordering_message_audio ??= new Audio();
+      bakery_ordering_message_audio_resume = bakery_ordering_message_audio.resume().catch(() => {}).finally(() => {
+        bakery_ordering_message_audio_resume = undefined;
+      });
+    } catch (_) {
+      // Browser audio restrictions should never affect messaging.
+    }
+  }
+
+  function bakery_ordering_play_message_sound(received) {
+    const audio = bakery_ordering_message_audio;
+    if (!audio || document.visibilityState !== 'visible') return;
+    // A send gesture may have just started resuming Safari's audio context.
+    if (audio.state !== 'running' && (received || !bakery_ordering_message_audio_resume)) return;
+    try {
+      const notes = received ? [660, 880] : [880, 660];
+      const duration = received ? .12 : .15;
+      const onset = audio.currentTime + .025;
+      notes.forEach((frequency, index) => {
+        const start = onset + index * .085;
+        const tone = audio.createOscillator();
+        const volume = audio.createGain();
+        tone.frequency.value = frequency;
+        volume.gain.setValueAtTime(0, start);
+        volume.gain.linearRampToValueAtTime(received ? .055 : .085, start + .012);
+        volume.gain.linearRampToValueAtTime(0, start + duration);
+        tone.connect(volume);
+        volume.connect(audio.destination);
+        tone.onended = () => {
+          tone.disconnect();
+          volume.disconnect();
+        };
+        tone.start(start);
+        tone.stop(start + duration);
+      });
+    } catch (_) {
+      // An unavailable audio output should never interrupt sending or polling.
+    }
+  }
+
+  document.addEventListener('click', bakery_ordering_enable_message_audio, true);
+  document.addEventListener('keydown', bakery_ordering_enable_message_audio, true);
 
   const inboxShell = document.querySelector('.bo-inbox-shell');
   const inboxSearch = document.querySelector('[data-bo-inbox-search]');
@@ -67,6 +119,152 @@
   const inboxToggle = document.querySelector('[data-bo-inbox-toggle]');
   const inboxRows = document.querySelector('[data-bo-thread-rows]');
   const stream = full?.querySelector('[data-bo-inbox-stream]');
+  const bakery_ordering_full_history = full?.querySelector('[data-bo-message-history]');
+  const bakery_ordering_typing_live = document.createElement('span');
+  bakery_ordering_typing_live.className = 'bo-messenger-sr';
+  bakery_ordering_typing_live.setAttribute('aria-live', 'polite');
+  root.append(bakery_ordering_typing_live);
+  const bakery_ordering_typing_dots = '<i></i><i></i><i></i>';
+  let bakery_ordering_typing_snapshot = {};
+  let bakery_ordering_typing_expiry;
+  let bakery_ordering_typing_announced = 0;
+  let bakery_ordering_typing_draft;
+  let bakery_ordering_typing_queue = Promise.resolve();
+  let bakery_ordering_typing_last_ping = -Infinity;
+
+  function bakery_ordering_visible_threads() {
+    if (document.visibilityState !== 'visible' || root.hidden) return { full: 0, popup: 0 };
+    return {
+      full: stream?.getClientRects().length ? Number(full.dataset.thread) : 0,
+      popup: open && !compose.hidden && !history.hidden ? Number(thread) : 0
+    };
+  }
+
+  function bakery_ordering_publish_typing(draft, active) {
+    bakery_ordering_typing_queue = bakery_ordering_typing_queue.then(() => {
+      if (document.visibilityState !== 'visible') return;
+      if (active) {
+        if (draft !== bakery_ordering_typing_draft || !draft.form.elements.body.value.trim()) return;
+        const now = performance.now();
+        if (now - bakery_ordering_typing_last_ping < 3000) return;
+        bakery_ordering_typing_last_ping = now;
+        draft.published = true;
+      } else if (!draft.published) return;
+      return request('typing', { thread_id: draft.id, typing: active ? 1 : 0 });
+    }).catch(() => {});
+  }
+
+  function bakery_ordering_stop_typing(form) {
+    const draft = bakery_ordering_typing_draft;
+    if (!draft || (form && draft.form !== form)) return;
+    bakery_ordering_typing_draft = undefined;
+    clearTimeout(draft.timer);
+    bakery_ordering_publish_typing(draft, false);
+  }
+
+  function bakery_ordering_track_typing(form) {
+    const views = bakery_ordering_visible_threads();
+    const id = form === compose ? views.popup : views.full;
+    if (!id || form.dataset.sending || !form.elements.body.value.trim()) {
+      bakery_ordering_stop_typing(form);
+      return;
+    }
+    if (bakery_ordering_typing_draft?.form !== form || bakery_ordering_typing_draft.id !== id) {
+      bakery_ordering_stop_typing();
+      bakery_ordering_typing_draft = { form, id };
+    }
+    const draft = bakery_ordering_typing_draft;
+    clearTimeout(draft.timer);
+    draft.timer = setTimeout(() => bakery_ordering_stop_typing(form), 5000);
+    if (performance.now() - bakery_ordering_typing_last_ping >= 3000) {
+      bakery_ordering_publish_typing(draft, true);
+    }
+  }
+
+  function bakery_ordering_near_bottom(scroller) {
+    return scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop < 60;
+  }
+
+  function bakery_ordering_typing_bubble(container, scroller, id) {
+    if (!container) return;
+    const existing = container.querySelector('.bakery_ordering_typing_bubble');
+    const snapshot = bakery_ordering_typing_snapshot[id];
+    const state = snapshot && (!config.manager || snapshot.name) ? snapshot : undefined;
+    if (!state || existing?.dataset.thread !== String(id)) existing?.remove();
+    if (!state || existing?.dataset.thread === String(id)) return;
+    const follow = bakery_ordering_near_bottom(scroller);
+    const row = document.createElement('div');
+    row.className = 'bo-inbox-message bakery_ordering_typing_bubble';
+    row.dataset.thread = id;
+    row.setAttribute('aria-hidden', 'true');
+    const bubble = document.createElement('div');
+    bubble.className = 'bo-inbox-bubble-text';
+    const avatar = document.createElement('span');
+    avatar.className = 'bo-message-sender-avatar';
+    avatar.textContent = config.manager ? initials(state.name || 'Customer') : '❧';
+    if (state.avatar) {
+      const image = document.createElement('img');
+      image.src = state.avatar;
+      image.alt = '';
+      image.addEventListener('error', () => image.remove());
+      avatar.append(image);
+    }
+    const animation = document.createElement('span');
+    animation.className = 'bakery_ordering_typing_animation';
+    animation.innerHTML = bakery_ordering_typing_dots;
+    bubble.append(avatar, animation);
+    row.append(bubble);
+    container.append(row);
+    if (follow) scroller.scrollTop = scroller.scrollHeight;
+  }
+
+  function bakery_ordering_render_typing() {
+    clearTimeout(bakery_ordering_typing_expiry);
+    const now = Date.now();
+    let next = Infinity;
+    for (const [id, state] of Object.entries(bakery_ordering_typing_snapshot)) {
+      if (state.expires <= now) delete bakery_ordering_typing_snapshot[id];
+      else next = Math.min(next, state.expires);
+    }
+    const views = bakery_ordering_visible_threads();
+    bakery_ordering_typing_bubble(bakery_ordering_full_history, stream, views.full);
+    bakery_ordering_typing_bubble(history, history, views.popup);
+    const replying = [views.popup, views.full].find((id) => {
+      const state = bakery_ordering_typing_snapshot[id];
+      return state && (!config.manager || state.name);
+    }) || 0;
+    if (replying !== bakery_ordering_typing_announced) {
+      bakery_ordering_typing_announced = replying;
+      bakery_ordering_typing_live.textContent = replying ? 'Replying…' : '';
+    }
+    rail?.querySelectorAll('[data-bakery_ordering_typing_rail]').forEach((badge) => {
+      const id = Number(badge.dataset.bakery_ordering_typing_rail);
+      badge.hidden = !open || history.hidden || !bakery_ordering_typing_snapshot[id] || id === Number(thread) || id === views.full;
+    });
+    if (Number.isFinite(next)) bakery_ordering_typing_expiry = setTimeout(bakery_ordering_render_typing, next - now);
+  }
+
+  function bakery_ordering_schedule_poll(immediate = false) {
+    clearTimeout(timer);
+    if (immediate && polling) {
+      pollAgain = true;
+      return;
+    }
+    const views = bakery_ordering_visible_threads();
+    const interval = views.full || views.popup ? 2800 : 8000;
+    const delay = document.visibilityState === 'visible' && !root.hidden
+      ? Math.min(60000, interval * 2 ** Math.min(failures, 3)) : 8000;
+    timer = setTimeout(poll, immediate ? 0 : delay);
+  }
+
+  function bakery_ordering_clear_typing_for_message(id, message) {
+    const typing = bakery_ordering_typing_snapshot[id];
+    if (typing && message.role !== role && Number(message.id) > Number(typing.after_id || 0)) {
+      delete bakery_ordering_typing_snapshot[id];
+      bakery_ordering_render_typing();
+    }
+  }
+
   const siteZone = config.timezone || 'UTC';
   function siteDay() {
     const parts = new Intl.DateTimeFormat('en-CA', { timeZone: siteZone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts();
@@ -397,7 +595,7 @@
 
   async function request(action, values = {}) {
     const data = values instanceof FormData ? values : new URLSearchParams(values);
-    data.set('action', 'bakery_ordering_messages_' + action);
+    data.set('action', action === 'typing' ? 'bakery_ordering_message_typing' : 'bakery_ordering_messages_' + action);
     data.set('nonce', config.nonce);
     data.set('message_side', role);
     const response = await fetch(config.url, { method: 'POST', body: data, credentials: 'same-origin', cache: 'no-store' });
@@ -508,6 +706,13 @@
         badge.textContent = item.unread;
         control.append(badge);
       }
+      const typingBadge = document.createElement('span');
+      typingBadge.className = 'bakery_ordering_typing_animation bakery_ordering_typing_rail';
+      typingBadge.dataset.bakery_ordering_typing_rail = item.id;
+      typingBadge.setAttribute('aria-hidden', 'true');
+      typingBadge.hidden = true;
+      typingBadge.innerHTML = bakery_ordering_typing_dots;
+      control.append(typingBadge);
       const tooltip = item.name + (item.preview ? ' · ' + item.preview : '');
       control.addEventListener('pointerenter', () => showRailTooltip(control, tooltip));
       control.addEventListener('pointerleave', hideRailTooltip);
@@ -517,9 +722,11 @@
       return control;
     }));
     if (restoreFocus && focused) rail.querySelector('[data-popup-customer="' + Number(focused) + '"]')?.focus({ preventScroll: true });
+    bakery_ordering_render_typing();
   }
 
   function selectPopupCustomer(item) {
+    bakery_ordering_stop_typing(compose);
     drafts.set(customer, body.value);
     customer = Number(item.customer_id);
     thread = Number(item.id);
@@ -579,6 +786,7 @@
   }
 
   async function openPopupPicker() {
+    bakery_ordering_stop_typing(compose);
     generation++;
     history.hidden = true;
     compose.hidden = true;
@@ -586,6 +794,7 @@
     setPopupHeader('New conversation', 'Choose a wholesale customer');
     fullLink.href = config.fullUrl;
     renderRail();
+    bakery_ordering_schedule_poll();
     popupSearch.value = '';
     popupSearch.focus();
     const list = find('[data-bo-popup-customers]');
@@ -620,16 +829,18 @@
       bakery_ordering_render_reactions(existing, message.reactions || []);
       return;
     }
+    bakery_ordering_clear_typing_for_message(container === history ? thread : full?.dataset.thread, message);
     if (stream?.contains(container)) {
+      const follow = bakery_ordering_near_bottom(stream);
       const next = Array.from(container.querySelectorAll('[data-message-id]')).find((item) => Number(item.dataset.messageId) > Number(message.id));
       const node = tabBubble(message);
       if (next) next.before(node);
-      else container.append(node);
+      else container.insertBefore(node, container.querySelector('.bakery_ordering_typing_bubble'));
       groupMessages();
-      stream.scrollTop = stream.scrollHeight;
+      if (follow || message.role === role) stream.scrollTop = stream.scrollHeight;
     } else {
       container.querySelector('.bo-messenger-empty')?.remove();
-      container.append(bubble(message));
+      container.insertBefore(bubble(message), container.querySelector('.bakery_ordering_typing_bubble'));
       updatePopupGroups();
     }
   }
@@ -710,7 +921,7 @@
     } catch (_) {}
   }
 
-  async function loadPopup(read = false) {
+  async function loadPopup(read = false, keepScroll = false) {
     if (!open || (popupPicker && !popupPicker.hidden)) return;
     if (config.manager && !thread && !customer) {
       await loadThreads();
@@ -728,6 +939,8 @@
     const customerId = customer;
     const data = await request('thread', { thread_id: id, customer_id: customerId });
     if (token !== generation || !open) return;
+    const follow = !keepScroll || bakery_ordering_near_bottom(history);
+    const top = history.scrollTop;
     thread = data.thread;
     if (config.manager) customer = data.customer_id || customerId;
     history.replaceChildren(...data.messages.filter((message) => !message.hidden_for_me).map(bubble));
@@ -739,7 +952,7 @@
     }
     updatePopupGroups();
     latest = data.messages.at(-1)?.id || 0;
-    history.scrollTop = history.scrollHeight;
+    history.scrollTop = follow ? history.scrollHeight : top;
     compose.hidden = false;
     fitPopupDraft();
     const item = config.manager ? threads.find((entry) => Number(entry.id) === Number(thread)) || draftCustomer : null;
@@ -747,11 +960,15 @@
     setPopupHeader(name, config.manager ? 'Wholesale customer' : 'Direct message', item);
     fullLink.href = config.fullUrl + (config.manager ? (thread ? '&thread=' + thread : '&customer=' + customer) : '');
     renderRail();
+    bakery_ordering_render_typing();
+    if (!keepScroll && !polling) bakery_ordering_schedule_poll(true);
     if (read) await markRead(thread, customer, latest);
   }
 
   function showPopup(id = 0, customerId = 0, manual = true) {
     if (config.manager && id && id !== thread) {
+      bakery_ordering_stop_typing(compose);
+      compose.hidden = true;
       drafts.set(customer, body.value);
       draftCustomer = null;
       latest = 0;
@@ -784,12 +1001,15 @@
   }
 
   function hidePopup() {
+    bakery_ordering_stop_typing(compose);
     open = false;
     hideRailTooltip();
     closeMessageActions();
     generation++;
     panel.hidden = true;
     launch.setAttribute('aria-expanded', 'false');
+    bakery_ordering_render_typing();
+    bakery_ordering_schedule_poll();
   }
 
   launch.setAttribute('aria-expanded', 'false');
@@ -1167,6 +1387,7 @@
 
   async function send(form, values, statusNode, onSuccess) {
     if (form.dataset.sending) return;
+    bakery_ordering_stop_typing(form);
     form.dataset.sending = '1';
     statusNode.textContent = 'Sending…';
     const button = form.querySelector('button[type="submit"]');
@@ -1182,6 +1403,8 @@
     textarea.readOnly = true;
     button.disabled = true;
     try {
+      // Play inside the Send click or Enter gesture so Safari can authorize playback.
+      bakery_ordering_play_message_sound(false);
       const result = await request('send', data);
       attachmentDrafts.delete(draftKey);
       replyDrafts.delete(quoteKey);
@@ -1657,7 +1880,18 @@
       renderReply(form);
       form.elements.body.focus({ preventScroll: true });
     });
-    form.querySelector('textarea').addEventListener('input', () => pendingIds.delete(form));
+    const draft = form.elements.body;
+    draft.addEventListener('input', () => {
+      pendingIds.delete(form);
+      bakery_ordering_track_typing(form);
+    });
+    draft.addEventListener('keydown', (event) => {
+      // Safari can report the IME confirmation key after composition has ended.
+      if (event.key !== 'Enter' || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey ||
+          event.isComposing || event.keyCode === 229) return;
+      event.preventDefault();
+      if (!event.repeat && !form.dataset.sending) form.requestSubmit();
+    });
   });
   function fitPopupDraft() {
     body.style.height = 'auto';
@@ -1723,7 +1957,7 @@
         fitDraft();
         full.dataset.thread = result.thread;
         fullForm.elements.thread_id.value = result.thread;
-        const previouslyLoaded = Number(fullHistory.lastElementChild?.dataset.messageId || 0);
+        const previouslyLoaded = Number([...fullHistory.querySelectorAll('[data-message-id]')].at(-1)?.dataset.messageId || 0);
         appendMessage(fullHistory, result.message);
         await markRead(result.thread, full.dataset.customer, previouslyLoaded);
       });
@@ -1752,9 +1986,9 @@
     });
   }
 
-  function claim(id) {
+  function claim(id, suffix = '-popup') {
     try {
-      const key = storageKey + '-popup';
+      const key = storageKey + suffix;
       if (Number(localStorage.getItem(key) || 0) >= id) return false;
       localStorage.setItem(key, String(id));
     } catch (_) {}
@@ -1774,14 +2008,23 @@
   async function poll() {
     if (polling) return;
     if (document.visibilityState !== 'visible' || root.hidden) {
-      clearTimeout(timer);
-      timer = setTimeout(poll, 60000);
+      bakery_ordering_schedule_poll();
       return;
     }
     polling = true;
     try {
       const reactionVersion = bakery_ordering_reaction_version;
-      const data = await request('poll', { since_id: last, revision, receipt_thread: full?.dataset.thread || 0, receipt_popup: open ? thread : 0 });
+      const views = bakery_ordering_visible_threads();
+      const data = await request('poll', {
+        since_id: last, revision, receipt_thread: full?.dataset.thread || 0, receipt_popup: open ? thread : 0,
+        typing_full: views.full, typing_popup: views.popup,
+        typing_rail: config.manager && views.popup ? threads.map((item) => item.id).join(',') : ''
+      });
+      const now = Date.now();
+      const visible = bakery_ordering_visible_threads();
+      bakery_ordering_typing_snapshot = visible.full || visible.popup ? data.typing || {} : {};
+      Object.values(bakery_ordering_typing_snapshot).forEach((state) => { state.expires = now + state.seconds * 1000; });
+      if (data.incoming) bakery_ordering_clear_typing_for_message(data.incoming.thread, data.incoming.message);
 
       if (data.unread !== undefined) updateUnread(data.unread);
       if (data.threads) renderThreads(data.threads);
@@ -1797,6 +2040,12 @@
       });
       const incoming = data.incoming;
       if (incoming) {
+        const incomingId = Number(incoming.message.id);
+        if (bakery_ordering_message_audio?.state === 'running' && document.visibilityState === 'visible' &&
+            !incoming.message.hidden_for_me && incomingId > bakery_ordering_last_audible_message) {
+          bakery_ordering_last_audible_message = incomingId;
+          if (claim(incomingId, '-sound')) bakery_ordering_play_message_sound(true);
+        }
         const exactFull = full && stream?.getClientRects().length && (!config.manager || Number(full.dataset.thread) === Number(incoming.thread));
         if (exactFull && document.visibilityState === 'visible' && document.hasFocus()) {
           await refreshFull();
@@ -1809,7 +2058,7 @@
 
       }
       if (fullId && changedReceipts.has(fullId)) await refreshFull();
-      if (open && (changedReceipts.has(Number(thread)) || (incoming && (!config.manager || Number(thread) === Number(incoming.thread))))) await loadPopup(interacted || document.hasFocus());
+      if (open && (changedReceipts.has(Number(thread)) || (incoming && (!config.manager || Number(thread) === Number(incoming.thread))))) await loadPopup(interacted || document.hasFocus(), true);
       Object.entries(data.receipts || {}).forEach(([id, cursor]) => readCursors.set(Number(id), cursor));
       last = data.last_id;
       // Keep the old revision if this snapshot may predate a local reaction write.
@@ -1823,9 +2072,10 @@
       failures++;
     } finally {
       polling = false;
-      clearTimeout(timer);
-      const delay = document.visibilityState === 'visible' ? Math.min(60000, 8000 * 2 ** Math.min(failures, 3)) : 60000;
-      timer = setTimeout(poll, delay);
+      bakery_ordering_render_typing();
+      const immediate = pollAgain && document.visibilityState === 'visible' && !root.hidden;
+      pollAgain = false;
+      bakery_ordering_schedule_poll(immediate);
     }
   }
 
@@ -1835,11 +2085,16 @@
     }
   });
   document.addEventListener('visibilitychange', () => {
-    clearTimeout(timer);
-    if (document.visibilityState === 'visible') poll();
-    else timer = setTimeout(poll, 60000);
+    if (document.visibilityState !== 'visible') {
+      bakery_ordering_stop_typing();
+      bakery_ordering_typing_snapshot = {};
+      bakery_ordering_render_typing();
+    }
+    bakery_ordering_schedule_poll(document.visibilityState === 'visible');
   });
   window.addEventListener('focus', () => {
+    const views = bakery_ordering_visible_threads();
+    if (views.full || views.popup) bakery_ordering_schedule_poll(true);
     if (full) refreshFull().catch(() => {});
   });
   // Native cart dialogs and workspace drawers take precedence.
@@ -1847,6 +2102,12 @@
     const blocked = !!document.querySelector('dialog.bo-cart-drawer[open], [data-bo-drawer], dialog[data-standing-drawer][open]');
     const wasHidden = root.hidden;
     root.hidden = blocked;
+    if (blocked && !wasHidden) {
+      bakery_ordering_stop_typing();
+      bakery_ordering_typing_snapshot = {};
+      bakery_ordering_render_typing();
+      bakery_ordering_schedule_poll();
+    }
     if (blocked && open) hidePopup();
     if (wasHidden && !blocked && document.visibilityState === 'visible') {
       clearTimeout(timer);
@@ -1857,5 +2118,5 @@
   syncLayers();
   updateUnread(unread);
   if (full) refreshFull().catch(() => {});
-  timer = setTimeout(poll, document.visibilityState === 'visible' ? 8000 : 60000);
+  bakery_ordering_schedule_poll(document.visibilityState === 'visible');
 })();

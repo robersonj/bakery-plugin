@@ -1,5 +1,32 @@
 # Development log
 
+## 2026-12-17 — Message sounds
+
+- Added a soft send confirmation and a higher incoming-message chime in both Messages views. Tabs coordinate incoming sounds through the same browser storage used for popup notifications.
+- JavaScript syntax and Git whitespace checks passed. Jessie will verify the sounds in Local.
+- Made the send confirmation a more audible descending tone and let it play when audio activation finishes shortly after a successful send.
+- After the send sound remained silent in Safari, switched it to a bundled audio file played directly from the Send click or Enter gesture. The cue now marks the start of a valid send.
+- Confirmed that Local served the audio file and current script, and Jessie reported that the incoming chime played. The send cue now uses the same audio context and tone generator as the incoming chime, starting directly from the Send or Enter gesture.
+- Jessie confirmed the send tone played in Safari. Removed the temporary diagnostic label after verification.
+
+## 2026-12-17 — Send Messages with Enter
+
+- Enter submits the full and floating message composers. Shift+Enter inserts a line break. Removed the old keyboard hint.
+- PHP and JavaScript syntax checks and the Git whitespace check passed. Jessie will verify the keyboard behavior in Local.
+
+## 2026-12-17 — Customer chat width
+
+- Widened the customer popup on desktop and reserved space beside incoming messages for Reply and React. Larger reaction groups wrap inside customer conversations to avoid horizontal scrolling.
+- The Git whitespace check passed. Jessie will verify the customer popup in Local.
+
+## 2026-12-17 — Live message typing indicators
+
+- Added expiring, access-checked typing status to the full Messages tab and floating messenger for managers and customers. The conversation shows an incoming reply bubble and the manager popup rail shows dots for other active conversations. The animations respect reduced motion.
+- PHP and JavaScript syntax checks and the Git whitespace check passed. Jessie will verify the interaction in Local with separate manager and customer sessions.
+- After a missed indicator during the North Vernon test, made open conversations poll immediately on focus and kept a newer typing status when an older message arrives in the same poll. Local retest remains with Jessie.
+- Registered the typing request with the same customer-session switch as message sending and polling. The typing nonce and thread ownership are now checked under the selected customer during **Use as customer**.
+- Jessie verified the indicator in the North Vernon popup workflow. Removed the reply arrow from the typing bubble at her request, leaving the three dots. JavaScript syntax and Git whitespace checks passed after the visual change.
+
 ## 2026-12-17 — Quick reply icon
 
 - Added a reply arrow beside the reaction smiley on incoming messages in both chat views. The arrow and context-menu Reply use the same quoted composer action.

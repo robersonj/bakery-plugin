@@ -186,9 +186,11 @@ Managers can publish a message from Today to the Bakery Updates feed of all curr
 
 ### Direct messages
 
-Each approved wholesale customer has one private conversation with the bakery. Managers can open or start conversations from Messages. Customers can access only their own thread. Both sides can send from the full view or floating messenger. Messages use in-app unread counts and polling, with no email or sound. Full-page forms also work without JavaScript.
+Each approved wholesale customer has one private conversation with the bakery. Managers can open or start conversations from Messages. Customers can access only their own thread. Both sides can send from the full view or floating messenger. Messages use in-app unread counts and polling. The send cue plays when a valid submission starts, and the incoming chime plays after the user interacts with the visible workspace. Full-page forms also work without JavaScript.
 
 The messenger pauses polling while the page is hidden or a workspace drawer is open. Browser tabs coordinate popup notifications through local storage. A customer preview can use messaging only when the signed-in account has an approved wholesale profile.
+
+Both message composers share a live typing indicator. Typing sends only status for an existing conversation. The status expires after eight seconds and the other side sees three dots with a screen-reader announcement. The open manager popup also shows dots on other recent conversations while viewing an existing thread. Visible conversations poll about every 2.8 seconds, with an eight-second idle interval.
 
 Open messaging decisions remain.
 
@@ -196,6 +198,7 @@ Open messaging decisions remain.
 - Which staff roles can answer messages, and should there be business hours or auto-replies?
 - Should customers be able to attach photos or link a chat message to a specific order?
 - What is the message retention and archiving policy?
+- Should users be able to turn off typing indicators?
 
 New announcements require a title of up to 120 characters. The title appears in the customer’s Bakery Updates feed and in manager activity.
 

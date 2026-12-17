@@ -45,7 +45,6 @@ $bo_message_config = array(
 			<?php require __DIR__ . '/message-attachment-input.php'; ?>
 				<textarea name="body" rows="1" maxlength="2000" aria-label="Message" placeholder="Reply..."></textarea>
 				<button type="submit">Send</button>
-				<small>Enter adds a new line</small>
 				<span role="status" aria-live="polite" data-bo-messenger-status></span>
 			</form>
 			<?php if ( $bo_message_manager ) : ?>
