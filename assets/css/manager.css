@@ -1640,3 +1640,51 @@ body:has(.bo-workspace-drawer) {
 .bo-manager-conflict-cards:has(details[open]) {
 	grid-auto-rows: auto;
 }
+.bo-today-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.bo-broadcast-dialog {
+  width: min(520px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  margin: auto;
+  color: var(--bo-ink);
+}
+
+.bo-broadcast-dialog::backdrop { background: #12271f80; }
+.bo-broadcast-dialog form { display: grid; gap: 12px; margin-top: 16px; }
+.bo-broadcast-dialog input[type="text"] {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #cfcdca;
+  border-radius: 10px;
+  font: inherit;
+}
+.bo-broadcast-dialog p { margin-top: 8px; }
+.bo-broadcast-dialog textarea {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #cfcdca;
+  border-radius: 10px;
+  font: inherit;
+  resize: vertical;
+}
+.bo-broadcast-actions { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+
+.bo-broadcast-confirmation {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(340px, calc(100% - 32px));
+  height: fit-content;
+  text-align: center;
+  padding: 20px;
+}
+.bo-broadcast-confirmation::backdrop { background: #12271f55; }
+.bo-broadcast-confirmation h2 { font-size: 21px; margin: 0; }
+.bo-broadcast-confirmation p { margin: 6px 0 14px; }
+.bo-broadcast-confirmation .bo-button { min-height: 40px; margin: 0 auto; width: fit-content; }

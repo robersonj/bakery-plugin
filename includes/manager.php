@@ -18,7 +18,7 @@ function bakery_ordering_can_issue_refunds() {
 }
 
 function bakery_ordering_manager_views() {
-	return array( 'manager-today', 'manager-incoming', 'manager-problems', 'manager-conflicts', 'manager-calendar' );
+	return array( 'manager-today', 'manager-incoming', 'manager-problems', 'manager-conflicts', 'manager-calendar', 'manager-messages' );
 }
 
 function bakery_ordering_manager_url( $view, $args = array() ) {
@@ -116,15 +116,53 @@ function bakery_ordering_attention_counts() {
 }
 
 function bakery_ordering_manager_activity( $orders, $wc ) {
-	$activity = bakery_ordering_standing_manager_history( $orders );
+	$activity = array_merge( bakery_ordering_standing_manager_history( $orders ), bakery_ordering_saved_manager_events() );
+	$seen = array();
+	foreach ( $activity as $event ) {
+		if ( ! empty( $event['source_key'] ) ) {
+			$seen[ $event['source_key'] ] = true;
+		}
+	}
 	foreach ( $wc as $row ) {
 		if ( $row['created'] ) {
 			$activity[] = array( 'at' => $row['created'], 'label' => $row['customer'] . ' placed', 'name' => $row['name'], 'url' => $row['url'] );
 		}
 	}
 	foreach ( bakery_ordering_issue_reports() as $report ) {
-		if ( ! empty( $report['created_at'] ) ) {
-			$activity[] = array( 'at' => $report['created_at'], 'label' => bakery_ordering_issue_customer_label( $report ) . ( $report['manager_filed'] ? ' · Bakery opened a report for' : ' reported a problem with' ), 'name' => $report['order_name'], 'url' => bakery_ordering_issue_manager_url( array( 'report' => $report['id'] ) ) );
+		$labels = array( 'review' => 'Problem report put in review for', 'refund' => 'Refund recorded for', 'mixed' => 'Problem report resolved for', 'redeliver' => 'Re-delivery scheduled for', 'handled' => 'Problem report handled for', 'decline' => 'Problem report declined for', 'credit' => 'Credit recorded for', 'refund_amount_only' => 'Refund amount recorded for' );
+		foreach ( $report['history'] ?? array() as $event ) {
+			$at = strtotime( $event['at'] ?? '' );
+			$label = 'submitted' === ( $event['action'] ?? '' )
+				? bakery_ordering_issue_customer_label( $report ) . ( $report['manager_filed'] ? ' · Bakery opened a report for' : ' reported a problem with' )
+				: ( $labels[ $event['action'] ?? '' ] ?? '' );
+			if ( $at && $label ) {
+				$activity[] = array( 'at' => $at, 'label' => $label, 'name' => $report['order_name'], 'url' => bakery_ordering_issue_manager_url( array( 'report' => $report['id'] ) ) );
+			}
+		}
+	}
+	foreach ( get_users( array( 'fields' => 'ID', 'meta_key' => bakery_ordering_customer_meta_key() ) ) as $customer ) {
+		$profile = get_user_meta( $customer, bakery_ordering_customer_meta_key(), true );
+		// Older broadcasts and catalog changes were saved only in customer feeds.
+		foreach ( (array) get_user_meta( $customer, '_bo_notifications', true ) as $update ) {
+			if ( ! is_array( $update ) || empty( $update['source_key'] ) || isset( $seen[ $update['source_key'] ] ) ) {
+				continue;
+			}
+			$labels = array( 'product_arrival' => 'Wholesale product became available', 'product_removed' => 'Wholesale product removed', 'manager_broadcast' => 'Manager message sent to all customers' );
+			$label = $labels[ $update['type'] ?? '' ] ?? '';
+			$at = strtotime( $update['created_at'] ?? '' );
+			if ( $label && $at ) {
+				$seen[ $update['source_key'] ] = true;
+				$activity[] = array( 'at' => $at, 'label' => $label, 'name' => 'manager_broadcast' === $update['type'] ? wp_trim_words( $update['message'], 16 ) : $update['title'], 'url' => $update['url'] ?? '' );
+			}
+		}
+		foreach ( $profile['history'] ?? array() as $event ) {
+			if ( empty( $event['time'] ) ) {
+				continue;
+			}
+			$before = $event['before']['status'] ?? '';
+			$after = $event['after']['status'] ?? '';
+			$label = $before !== $after ? 'Wholesale account ' . $after . ' for' : 'Customer profile updated for';
+			$activity[] = array( 'at' => (int) $event['time'], 'label' => $label, 'name' => bakery_ordering_standing_customer_label( $customer ), 'url' => bakery_ordering_manager_url( 'customers', array( 'customer' => $customer ) ) );
 		}
 	}
 	usort( $activity, static function ( $a, $b ) { return $b['at'] <=> $a['at']; } );

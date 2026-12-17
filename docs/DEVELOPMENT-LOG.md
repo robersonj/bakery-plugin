@@ -1440,3 +1440,27 @@ Next step: provide `ProductsServicesList_HOS_Bakery_LLC_12_11_2026.csv` if the r
 
 - Added arrival and removal badges to Bakery Updates for wholesale products that become available or unavailable. Scheduled changes use the existing hourly catalog update, and product announcements are in-app.
 - Local fixture checks passed for publishing, scheduled expiration, date-based reactivation, and deletion. The fixture and notifications were rolled back. PHP lint and whitespace checks passed.
+
+## 2026-12-17 — Manager broadcasts
+
+- Added a right-aligned Today action and message dialog that publishes to approved wholesale customers’ private Bakery Updates feeds. Messages record the manager ID and show a Manager Message · All Customers badge. Publishing is in-app only.
+- Added capability and nonce checks, message validation, and per-customer duplicate suppression. PHP lint, JavaScript syntax, and whitespace checks passed. Local browser submission and customer rendering remain unverified. Next, verify both views in Local and consider individual customer messaging.
+
+## 2026-12-17 — Manager recent activity
+
+- Added private manager activity records for product availability transitions, product edits, broadcasts, and WooCommerce fulfillment and closure actions. Scheduled product changes also record activity.
+- Today combines these records with standing-order, problem-report, and customer-profile history. Older product and broadcast entries are recovered from customer feeds and deduplicated by source key.
+- PHP lint, whitespace checks, and an isolated activity sorting and deduplication test passed. Live Local browser verification remains pending.
+
+## 2026-12-17 — Announcement wording and Messages navigation
+
+- Renamed the Today action to Make Announcement and clarified the audience in the dialog.
+- Renamed the customer badge to Bakery Manager Announcement.
+- Added Messages below Calendar in the manager sidebar. The page provides a placeholder for future customer conversations. Direct messaging is still pending.
+- Added a required announcement title shown in customer updates and manager activity.
+- Replaced the inline announcement success notice with a centered, dismissible confirmation. Validation and partial publishing notices remain visible inline.
+
+## 2026-12-17 — Customer update deletion
+
+- Added a same-size Delete action beside the customer update actions and a confirmation step. Only the signed-in owner can delete an update, with an action-specific nonce.
+- Deleted updates leave the feed and unread count. A minimal source-key record prevents retries from restoring them. Local browser verification remains pending.

@@ -333,6 +333,12 @@ function bakery_ordering_handle_manager_fulfillment() {
 	check_admin_referer( bakery_ordering_manager_fulfillment_nonce( $target, $before, $after ) );
 	$reason = 'flagged' === $after ? sanitize_textarea_field( bakery_ordering_customer_input( $_POST, 'reason' ) ) : '';
 	$result = bakery_ordering_manager_apply_fulfillment( $target, $before, $after, $reason );
+	if ( 'woocommerce' === $target['source'] && $after === $result ) {
+		$record = bakery_ordering_manager_incoming_record( $target );
+		if ( $record ) {
+			bakery_ordering_record_manager_event( 'Delivery marked ' . strtolower( bakery_ordering_fulfillment_statuses()[ $after ][0] ) . ' for', $record['row']['name'], bakery_ordering_manager_url( 'manager-incoming', $target ) );
+		}
+	}
 	wp_safe_redirect( bakery_ordering_manager_url( 'manager-incoming', $target + array( 'bo_result' => $result ) ), 303 );
 	exit;
 }
@@ -514,6 +520,13 @@ function bakery_ordering_handle_manager_closure() {
 		'1' === bakery_ordering_customer_input( $_POST, 'email_customer' )
 	);
 	if ( is_array( $result ) ) {
+		if ( 'woocommerce' === $target['source'] ) {
+			$labels = array( 'cancel' => 'Delivery canceled by bakery for closure', 'move' => 'Delivery moved by bakery', 'notice' => 'Closure notice sent for' );
+			$record = bakery_ordering_manager_incoming_record( $target );
+			if ( $record ) {
+				bakery_ordering_record_manager_event( $labels[ $action ], $record['row']['name'], bakery_ordering_manager_url( 'manager-incoming', $target ) );
+			}
+		}
 		$sent = ! $result['email'] || ( is_email( $result['address'] ) && wp_mail( $result['address'], $result['subject'], $result['message'] ) );
 		bakery_ordering_notify_customer( $result['customer_id'], $result['notification_type'], $result['subject'], $result['message'], $result['notification_url'], $result['notification_key'], $result['email'] && $sent );
 		$result = $result['notice'] . ( $sent ? '' : '_mail_failed' );

@@ -180,6 +180,14 @@ Open questions remain about whether moving a standing delivery to an earlier ope
 
 ### Customer dashboard updates
 
+Managers can publish a message from Today to the Bakery Updates feed of all currently approved wholesale customers. These in-app updates carry the Bakery Manager Announcement badge and record the manager ID. Publishing does not send email. Individual customer messaging remains future work.
+
+The manager sidebar includes a Messages page below Calendar. It currently explains where customer conversations will appear. Direct messaging, replies, and notifications remain to be designed and implemented.
+
+New announcements require a title of up to 120 characters. The title appears in the customer’s Bakery Updates feed and in manager activity.
+
+Customers can confirm deletion of individual updates from their own feed. Deleting an update leaves the underlying order or announcement intact and retains its source key to prevent duplicate delivery on retry.
+
 Approved wholesale customers can see live delivery conflicts and read private bakery updates about report resolutions, standing order decisions, and manager closure actions. Closure conflicts are recalculated from scheduled deliveries. Saved updates are independent of email success, and the dashboard badge combines unresolved conflicts with unread updates.
 
 Open questions for Jessie include whether to notify customers about wholesale account approval status changes, internal WooCommerce fulfillment status changes, or a newly added closure before a manager acts.

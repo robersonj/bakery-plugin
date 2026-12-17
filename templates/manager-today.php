@@ -3,6 +3,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 $counts = bakery_ordering_attention_counts();
+$compose_broadcast = isset( $_GET['compose_broadcast'] ) && '1' === $_GET['compose_broadcast'];
+$broadcast_notice = isset( $_GET['broadcast_notice'] ) && is_string( $_GET['broadcast_notice'] ) ? sanitize_key( wp_unslash( $_GET['broadcast_notice'] ) ) : '';
+$broadcast_notices = array(
+	'invalid' => 'Enter a title of up to 120 characters and a message of up to 5,000 bytes, then try again.',
+	'partial' => 'Some customer updates could not be saved. Review the affected accounts before sending again.',
+);
 $activity = bakery_ordering_manager_activity( bakery_ordering_standing_management_orders(), bakery_ordering_manager_woocommerce() );
 $tiles = array(
 	'new'       => array( 'New orders to confirm', 'Review new orders', 'Orders waiting for their first review.', bakery_ordering_manager_url( 'manager-incoming', array( 'fulfillment' => 'new' ) ) ),
@@ -12,7 +18,36 @@ $tiles = array(
 );
 ?>
 <section aria-labelledby="bo-manager-attention">
-	<h2 class="bo-workspace-section-title" id="bo-manager-attention"><?php echo bakery_ordering_icon( 'help' ); ?> Needs your attention</h2>
+	<div class="bo-today-heading">
+		<h2 class="bo-workspace-section-title" id="bo-manager-attention"><?php echo bakery_ordering_icon( 'help' ); ?> Needs your attention</h2>
+		<a class="bo-button bo-primary" href="<?php echo esc_url( bakery_ordering_manager_url( 'manager-today', array( 'compose_broadcast' => '1' ) ) ); ?>" data-bo-broadcast-open>Make Announcement</a>
+	</div>
+	<?php if ( 'sent' === $broadcast_notice ) : ?>
+		<dialog class="bo-card bo-broadcast-confirmation" data-bo-broadcast-confirmation open aria-labelledby="bo-broadcast-confirmation-title">
+			<h2 id="bo-broadcast-confirmation-title">Announcement published</h2>
+			<p>Customers can see it in Bakery Updates.</p>
+			<a class="bo-button bo-primary" href="<?php echo esc_url( bakery_ordering_manager_url( 'manager-today' ) ); ?>" data-bo-broadcast-confirmation-close>Done</a>
+		</dialog>
+	<?php elseif ( isset( $broadcast_notices[ $broadcast_notice ] ) ) : ?>
+		<p class="bo-standing-notice" role="status"><?php echo esc_html( $broadcast_notices[ $broadcast_notice ] ); ?></p>
+	<?php endif; ?>
+	<dialog class="bo-broadcast-dialog bo-card" data-bo-broadcast-dialog aria-labelledby="bo-broadcast-title"<?php echo $compose_broadcast ? ' open' : ''; ?>>
+		<h2 id="bo-broadcast-title">Make Announcement</h2>
+		<p><strong>This announcement will go to all approved wholesale customers.</strong> It will appear in every customer’s Bakery Updates feed.</p>
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+			<?php wp_nonce_field( 'bakery_ordering_manager_broadcast' ); ?>
+			<input type="hidden" name="action" value="bakery_ordering_manager_broadcast">
+			<input type="hidden" name="broadcast_id" value="<?php echo esc_attr( wp_generate_uuid4() ); ?>">
+			<label for="bo-broadcast-subject">Announcement title</label>
+			<input type="text" id="bo-broadcast-subject" name="title" maxlength="120" required>
+			<label for="bo-broadcast-message">Announcement from the bakery manager</label>
+			<textarea id="bo-broadcast-message" name="message" rows="6" maxlength="5000" required></textarea>
+			<div class="bo-broadcast-actions">
+				<a class="bo-button" href="<?php echo esc_url( bakery_ordering_manager_url( 'manager-today' ) ); ?>" data-bo-broadcast-close>Cancel</a>
+				<button class="bo-button bo-primary" type="submit">Publish announcement to all customers</button>
+			</div>
+		</form>
+	</dialog>
 	<div class="bo-manager-tiles">
 		<?php foreach ( $tiles as $key => list( $label, $action, $description, $url ) ) : ?>
 			<article class="bo-card bo-manager-tile bo-tile-<?php echo esc_attr( $key ); ?>">

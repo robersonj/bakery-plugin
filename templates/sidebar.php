@@ -20,6 +20,7 @@ $menu = $bo_customer_mode ? array(
 	array( 'Standing Orders', 'layers', 'standing-management' ),
 	array( 'Production & Deliveries', 'truck', 'deliveries' ),
 	array( 'Calendar', 'calendar', 'manager-calendar' ),
+	array( 'Messages', 'mail', 'manager-messages' ),
 	array( 'Settings', 'edit', 'settings' ),
 	array( 'Closure conflicts', 'calendar', 'manager-conflicts' ),
 	array( 'Products', 'box', 'products' ),

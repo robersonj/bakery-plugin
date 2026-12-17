@@ -19,6 +19,7 @@ require_once __DIR__ . '/includes/standing-order-billing.php';
 require_once __DIR__ . '/includes/standing-order-views.php';
 require_once __DIR__ . '/includes/standing-order-management.php';
 require_once __DIR__ . '/includes/manager.php';
+require_once __DIR__ . '/includes/manager-activity.php';
 require_once __DIR__ . '/includes/manager-incoming.php';
 require_once __DIR__ . '/includes/customer-notifications.php';
 require_once __DIR__ . '/includes/problem-reports.php';
@@ -963,6 +964,11 @@ function bakery_ordering_handle_catalog_actions() {
 			wp_die( esc_html( $product->get_error_message() ) );
 		}
 		bakery_ordering_sync_woocommerce_product_status( $product );
+		if ( $existing && $existing->post_status === $product->post_status ) {
+			bakery_ordering_record_manager_event( 'Product updated', $product->post_title, bakery_ordering_dashboard_redirect_url( array( 'view' => 'products', 'edit_product' => $product_id ) ) );
+		} elseif ( ! $existing && 'draft' === $product->post_status ) {
+			bakery_ordering_record_manager_event( 'Product created', $product->post_title, bakery_ordering_dashboard_redirect_url( array( 'view' => 'products', 'edit_product' => $product_id ) ) );
+		}
 		wp_safe_redirect( bakery_ordering_dashboard_redirect_url( array( 'view' => 'products', 'updated' => '1' ) ) );
 		exit;
 	}
@@ -975,6 +981,9 @@ function bakery_ordering_handle_catalog_actions() {
 			if ( is_wp_error( $result ) && 'term_exists' !== $result->get_error_code() ) {
 				wp_die( esc_html( $result->get_error_message() ) );
 			}
+			if ( ! is_wp_error( $result ) ) {
+				bakery_ordering_record_manager_event( 'Product category created', $name, bakery_ordering_manager_url( 'categories' ) );
+			}
 		}
 		wp_safe_redirect( bakery_ordering_dashboard_redirect_url( array( 'view' => 'categories', 'updated' => '1' ) ) );
 		exit;
@@ -983,7 +992,11 @@ function bakery_ordering_handle_catalog_actions() {
 	if ( 'delete_category' === $action ) {
 		$term_id = isset( $_POST['term_id'] ) ? absint( $_POST['term_id'] ) : 0;
 		if ( $term_id ) {
-			wp_delete_term( $term_id, 'bo_product_category' );
+			$term = get_term( $term_id, 'bo_product_category' );
+			$deleted = wp_delete_term( $term_id, 'bo_product_category' );
+			if ( $term && ! is_wp_error( $term ) && $deleted && ! is_wp_error( $deleted ) ) {
+				bakery_ordering_record_manager_event( 'Product category removed', $term->name, bakery_ordering_manager_url( 'categories' ) );
+			}
 		}
 		wp_safe_redirect( bakery_ordering_dashboard_redirect_url( array( 'view' => 'categories', 'updated' => '1' ) ) );
 		exit;
@@ -1000,6 +1013,7 @@ function bakery_ordering_handle_catalog_actions() {
 			if ( ! empty( $_POST['group_description'] ) ) {
 				update_post_meta( $result, '_bo_group_description', sanitize_textarea_field( wp_unslash( $_POST['group_description'] ) ) );
 			}
+			bakery_ordering_record_manager_event( $group_id ? 'Pricing group updated' : 'Pricing group created', $name, bakery_ordering_manager_url( 'groups' ) );
 		}
 		wp_safe_redirect( bakery_ordering_dashboard_redirect_url( array( 'view' => 'groups', 'updated' => '1' ) ) );
 		exit;
@@ -1019,7 +1033,9 @@ function bakery_ordering_handle_catalog_actions() {
 			foreach ( get_posts( array( 'post_type' => 'bo_product', 'post_status' => array( 'publish', 'draft' ), 'numberposts' => -1, 'fields' => 'ids' ) ) as $product_id ) {
 				bakery_ordering_sync_woocommerce_product( $product_id );
 			}
-			wp_delete_post( $group_id, true );
+			if ( wp_delete_post( $group_id, true ) ) {
+				bakery_ordering_record_manager_event( 'Pricing group removed', $group->post_title, bakery_ordering_manager_url( 'groups' ) );
+			}
 		}
 		wp_safe_redirect( bakery_ordering_dashboard_redirect_url( array( 'view' => 'groups', 'updated' => '1' ) ) );
 		exit;
@@ -1129,6 +1145,7 @@ function bakery_ordering_handle_catalog_actions() {
 
 	if ( 'save_availability' === $action ) {
 		$settings = bakery_ordering_global_availability();
+		$previous_settings = $settings;
 		$settings['closed_weekdays'] = bakery_ordering_clean_weekdays( isset( $_POST['closed_weekdays'] ) ? wp_unslash( $_POST['closed_weekdays'] ) : array() );
 		$holiday_input = isset( $_POST['closed_holidays'] ) && is_array( $_POST['closed_holidays'] ) ? wp_unslash( $_POST['closed_holidays'] ) : array();
 		$settings['closed_holidays'] = bakery_ordering_clean_holidays( $holiday_input );
@@ -1151,6 +1168,9 @@ function bakery_ordering_handle_catalog_actions() {
 			}
 		}
 		update_option( 'bakery_ordering_global_availability', $settings, false );
+		if ( $settings !== $previous_settings ) {
+			bakery_ordering_record_manager_event( 'Availability settings updated', 'Bakery availability', bakery_ordering_manager_url( 'availability' ) );
+		}
 		$status_key = $date_error ? 'error' : 'updated';
 		$redirect = bakery_ordering_dashboard_redirect_url( array( 'view' => 'availability', $status_key => '1' ) );
 		wp_safe_redirect( $redirect );
@@ -1323,6 +1343,11 @@ function bakery_ordering_handle_catalog_actions() {
 		$woocommerce_id = bakery_ordering_sync_woocommerce_product( $product_id );
 		if ( is_wp_error( $woocommerce_id ) ) {
 			wp_die( esc_html( $woocommerce_id->get_error_message() ), '', array( 'response' => 500 ) );
+		}
+		if ( $existing && $existing->post_status === $product->post_status ) {
+			bakery_ordering_record_manager_event( 'Product updated', $product->post_title, bakery_ordering_dashboard_redirect_url( array( 'view' => 'products', 'edit_product' => $product_id ) ) );
+		} elseif ( ! $existing && 'draft' === $product->post_status ) {
+			bakery_ordering_record_manager_event( 'Product created', $product->post_title, bakery_ordering_dashboard_redirect_url( array( 'view' => 'products', 'edit_product' => $product_id ) ) );
 		}
 		$next = isset( $_POST['save_and_add'] ) ? array( 'view' => 'products', 'created' => '1' ) : array( 'view' => 'products', 'updated' => '1' );
 		wp_safe_redirect( bakery_ordering_dashboard_redirect_url( $next ) );

@@ -1,5 +1,45 @@
 (() => {
   document.querySelectorAll('.bo-dashboard').forEach((dashboard) => {
+    const confirmation = dashboard.querySelector('[data-bo-broadcast-confirmation]');
+    if (confirmation && typeof confirmation.showModal === 'function') {
+      const close = confirmation.querySelector('[data-bo-broadcast-confirmation-close]');
+      confirmation.removeAttribute('open');
+      confirmation.showModal();
+      close.addEventListener('click', (event) => {
+        event.preventDefault();
+        confirmation.close();
+      });
+      confirmation.addEventListener('close', () => {
+        const url = new URL(window.location.href);
+        url.searchParams.delete('broadcast_notice');
+        window.history.replaceState(null, '', url);
+        dashboard.querySelector('[data-bo-broadcast-open]')?.focus();
+      });
+    }
+    const broadcastDialog = dashboard.querySelector('[data-bo-broadcast-dialog]');
+    const broadcastOpen = dashboard.querySelector('[data-bo-broadcast-open]');
+    if (broadcastDialog && broadcastOpen && typeof broadcastDialog.showModal === 'function') {
+      if (broadcastDialog.open) {
+        broadcastDialog.removeAttribute('open');
+        broadcastDialog.showModal();
+      }
+      broadcastOpen.addEventListener('click', (event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        broadcastDialog.showModal();
+      });
+      broadcastDialog.querySelector('[data-bo-broadcast-close]').addEventListener('click', (event) => {
+        event.preventDefault();
+        broadcastDialog.close();
+      });
+      broadcastDialog.addEventListener('close', () => {
+        if (new URL(window.location.href).searchParams.get('compose_broadcast') === '1') {
+          window.location.assign(broadcastOpen.href.replace(/([?&])compose_broadcast=1(&?)/, (_, prefix, suffix) => suffix ? prefix : ''));
+        } else {
+          broadcastOpen.focus();
+        }
+      });
+    }
     const closureToggle = dashboard.querySelector('[data-bo-closure-open]');
     const closurePanel = dashboard.querySelector('#bo-customer-conflicts');
     if (closureToggle && closurePanel) {

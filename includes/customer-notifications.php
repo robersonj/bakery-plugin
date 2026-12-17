@@ -5,12 +5,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-function bakery_ordering_notify_customer( $user_id, $type, $title, $message, $url, $source_key, $email_sent = null ) {
+function bakery_ordering_notify_customer( $user_id, $type, $title, $message, $url, $source_key, $email_sent = null, $manager_id = 0 ) {
 	$user_id = (int) $user_id;
 	if ( $user_id <= 0 || ! $source_key ) {
 		return;
 	}
-	return bakery_ordering_with_standing_customer_lock( $user_id, static function () use ( $user_id, $type, $title, $message, $url, $source_key, $email_sent ) {
+	return bakery_ordering_with_standing_customer_lock( $user_id, static function () use ( $user_id, $type, $title, $message, $url, $source_key, $email_sent, $manager_id ) {
 		$now = bakery_ordering_now()->setTimezone( wp_timezone() );
 		wp_cache_delete( $user_id, 'user_meta' );
 		$entries = (array) get_user_meta( $user_id, '_bo_notifications', true );
@@ -25,6 +25,7 @@ function bakery_ordering_notify_customer( $user_id, $type, $title, $message, $ur
 			'title' => sanitize_text_field( $title ), 'message' => sanitize_textarea_field( $message ),
 			'url' => wp_validate_redirect( $url, '' ), 'source_key' => $source_key,
 			'created_at' => $now->format( DATE_ATOM ), 'read_at' => '', 'email_sent' => (bool) $email_sent,
+			'manager_id' => absint( $manager_id ),
 		) );
 		return update_user_meta( $user_id, '_bo_notifications', wp_slash( $entries ) );
 	} );
@@ -48,7 +49,7 @@ function bakery_ordering_notification_read() {
 		$now = bakery_ordering_now()->setTimezone( wp_timezone() )->format( DATE_ATOM );
 		$changed = false;
 		foreach ( $entries as &$entry ) {
-			if ( ! is_array( $entry ) || ( ! $all && $id !== ( $entry['id'] ?? '' ) ) ) {
+			if ( ! is_array( $entry ) || ! empty( $entry['deleted_at'] ) || ( ! $all && $id !== ( $entry['id'] ?? '' ) ) ) {
 				continue;
 			}
 			if ( $unread && ! empty( $entry['read_at'] ) ) {
@@ -66,6 +67,81 @@ function bakery_ordering_notification_read() {
 	exit;
 }
 add_action( 'admin_post_bakery_ordering_notification_read', 'bakery_ordering_notification_read' );
+
+/** Delete only an update belonging to the signed-in customer after confirmation. */
+function bakery_ordering_notification_delete() {
+	$user_id = get_current_user_id();
+	if ( 'POST' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) || ! bakery_ordering_can_access_wholesale( $user_id ) ) {
+		wp_die( 'Wholesale access is required.', '', array( 'response' => 403 ) );
+	}
+	$id = bakery_ordering_customer_input( $_POST, 'notification_id' );
+	if ( ! wp_is_uuid( $id, 4 ) ) {
+		wp_die( 'Invalid update.', '', array( 'response' => 400 ) );
+	}
+	check_admin_referer( 'bakery_ordering_notification_delete_' . $id );
+	$confirmed = '1' === bakery_ordering_customer_input( $_POST, 'confirm_delete' );
+	$result = bakery_ordering_with_standing_customer_lock( $user_id, static function () use ( $user_id, $id, $confirmed ) {
+		wp_cache_delete( $user_id, 'user_meta' );
+		$entries = (array) get_user_meta( $user_id, '_bo_notifications', true );
+		foreach ( $entries as $index => $entry ) {
+			if ( ! is_array( $entry ) || $id !== ( $entry['id'] ?? '' ) || ! empty( $entry['deleted_at'] ) ) {
+				continue;
+			}
+			if ( ! $confirmed ) {
+				return 'confirm';
+			}
+			// Keep the source key to prevent a retried publication from restoring the update.
+			$entries[ $index ] = array( 'source_key' => $entry['source_key'] ?? '', 'deleted_at' => bakery_ordering_now()->format( DATE_ATOM ) );
+			return update_user_meta( $user_id, '_bo_notifications', wp_slash( $entries ) ) ? 'deleted' : 'failed';
+		}
+		return 'missing';
+	} );
+	if ( 'confirm' === $result ) {
+		wp_safe_redirect( bakery_ordering_standing_url( 'dashboard', array( 'delete_update' => $id ) ) . '#bo-delete-update-confirm', 303 );
+		exit;
+	}
+	if ( 'deleted' !== $result ) {
+		wp_die( 'This update could not be deleted. Please return to the dashboard and try again.', '', array( 'response' => 409 ) );
+	}
+	wp_safe_redirect( bakery_ordering_standing_url( 'dashboard' ) . '#bo-customer-notifications', 303 );
+	exit;
+}
+add_action( 'admin_post_bakery_ordering_notification_delete', 'bakery_ordering_notification_delete' );
+
+/** Publish a manager message to the current approved wholesale customers. */
+function bakery_ordering_send_manager_broadcast() {
+	if ( 'POST' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) || ! bakery_ordering_can_manage_orders() ) {
+		wp_die( 'Manager access is required.', '', array( 'response' => 403 ) );
+	}
+	check_admin_referer( 'bakery_ordering_manager_broadcast' );
+	$title = isset( $_POST['title'] ) && is_string( $_POST['title'] ) ? sanitize_text_field( wp_unslash( $_POST['title'] ) ) : '';
+	$message = isset( $_POST['message'] ) && is_string( $_POST['message'] ) ? sanitize_textarea_field( wp_unslash( $_POST['message'] ) ) : '';
+	$token = bakery_ordering_customer_input( $_POST, 'broadcast_id' );
+	$title_length = function_exists( 'mb_strlen' ) ? mb_strlen( $title ) : strlen( $title );
+	if ( '' === trim( $title ) || $title_length > 120 || '' === trim( $message ) || strlen( $message ) > 5000 || ! wp_is_uuid( $token, 4 ) ) {
+		wp_safe_redirect( bakery_ordering_manager_url( 'manager-today', array( 'broadcast_notice' => 'invalid' ) ), 303 );
+		exit;
+	}
+	$customers = get_users( array( 'fields' => 'ID', 'meta_key' => bakery_ordering_customer_meta_key() ) );
+	$failed = 0;
+	$recipients = 0;
+	foreach ( $customers as $customer ) {
+		if ( ! bakery_ordering_can_access_wholesale( $customer ) ) {
+			continue;
+		}
+		++$recipients;
+		$result = bakery_ordering_notify_customer( $customer, 'manager_broadcast', $title, $message, '', 'manager_broadcast:' . $token, false, get_current_user_id() );
+		if ( ! $result || 'busy' === $result ) {
+			++$failed;
+		}
+	}
+	if ( $recipients ) {
+		bakery_ordering_record_manager_event( $failed ? 'Announcement partially published' : 'Announcement sent to all customers', $title, '', 'manager_broadcast:' . $token );
+	}
+	wp_safe_redirect( bakery_ordering_manager_url( 'manager-today', array( 'broadcast_notice' => $failed ? 'partial' : 'sent' ) ), 303 );
+	exit;
+}
+add_action( 'admin_post_bakery_ordering_manager_broadcast', 'bakery_ordering_send_manager_broadcast' );
 
 function bakery_ordering_customer_delivery_url( $id, $date ) {
 	return bakery_ordering_standing_url( 'delivery-calendar', array( 'day' => $date, 'month' => substr( $date, 0, 7 ) ) ) . '#delivery-' . absint( $id ) . '-' . $date;
@@ -138,7 +214,9 @@ function bakery_ordering_customer_dashboard_snapshot( $user_id ) {
 			++$data['requests'];
 		}
 	}
-	$data['updates'] = array_filter( (array) get_user_meta( $user_id, '_bo_notifications', true ), 'is_array' );
+	$data['updates'] = array_filter( (array) get_user_meta( $user_id, '_bo_notifications', true ), static function ( $entry ) {
+		return is_array( $entry ) && empty( $entry['deleted_at'] );
+	} );
 	$data['unread'] = count( array_filter( $data['updates'], static function ( $entry ) { return empty( $entry['read_at'] ); } ) );
 	return $cache[ $user_id ] = $data;
 }
@@ -278,9 +356,10 @@ function bakery_ordering_queue_product_update( $new_status, $old_status, $produc
 		return;
 	}
 	$product_id = (int) $product->ID;
-	$was_active = 'publish' === $old_status && bakery_ordering_is_wholesale_product( $product_id );
+	$was_published = 'publish' === $old_status;
+	$was_active = $was_published && bakery_ordering_is_wholesale_product( $product_id );
 	$name = $product->post_title;
-	bakery_ordering_flush_product_updates( $product_id, array( 'active' => $was_active, 'name' => $name ) );
+	bakery_ordering_flush_product_updates( $product_id, array( 'active' => $was_active, 'published' => $was_published, 'name' => $name ) );
 }
 add_action( 'transition_post_status', 'bakery_ordering_queue_product_update', 10, 3 );
 
@@ -306,13 +385,18 @@ function bakery_ordering_flush_product_updates( $product_id = 0, $previous = arr
 		$product = get_post( $id );
 		$start = bakery_ordering_clean_product_date( get_post_meta( $id, '_bo_product_start_date', true ) );
 		$end = bakery_ordering_clean_product_date( get_post_meta( $id, '_bo_product_end_date', true ) );
-		$active = $product && 'publish' === $product->post_status && bakery_ordering_is_wholesale_product( $id )
+		$published = $product && 'publish' === $product->post_status
 			&& ( ! $start || $start <= $today ) && ( ! $end || $end >= $today );
-		if ( $active === $previous['active'] ) {
+		$active = $published && bakery_ordering_is_wholesale_product( $id );
+		$name = $product ? $product->post_title : $previous['name'];
+		if ( $published === $previous['published'] || '' === trim( $name ) ) {
 			continue;
 		}
-		$name = $product ? $product->post_title : $previous['name'];
-		if ( '' === trim( $name ) ) {
+		$reason = $product ? get_post_meta( $id, '_bo_inactive_reason', true ) : '';
+		$label = $published ? 'Product became available' : ( 'expired' === $reason ? 'Product expired' : 'Product removed' );
+		$key = implode( ':', array( $active ? 'product_arrival' : 'product_removed', $id, wp_generate_uuid4() ) );
+		bakery_ordering_record_manager_event( $label, $name, $catalog_url, $key );
+		if ( $active === $previous['active'] ) {
 			continue;
 		}
 		if ( null === $customers ) {
@@ -322,7 +406,6 @@ function bakery_ordering_flush_product_updates( $product_id = 0, $previous = arr
 		$type = $active ? 'product_arrival' : 'product_removed';
 		$message = $active ? sprintf( '%s is now available in the wholesale catalog.', $name )
 			: sprintf( '%s is no longer available in the wholesale catalog.', $name );
-		$key = implode( ':', array( $type, $id, wp_generate_uuid4() ) );
 		foreach ( $customers as $customer ) {
 			bakery_ordering_notify_customer( $customer, $type, $name, $message, $catalog_url, $key );
 		}

@@ -19,12 +19,14 @@ $titles = array(
 	'manager-problems' => 'Problems & Refunds',
 	'manager-conflicts' => 'Closure conflicts',
 	'manager-calendar' => 'Calendar',
+	'manager-messages' => 'Messages',
 );
 $heading_title = $titles[ $view ];
 $heading_context = 'manager-today' === $view ? bakery_ordering_standing_date_label( $snapshot['today'], 'D, M j' ) : '';
 $heading_description = array(
 	'manager-today' => 'See what needs attention and what is going out the door.',
 	'manager-problems' => 'Review customer reports and decide how to help.',
+	'manager-messages' => 'Customer conversations with the bakery team.',
 )[ $view ] ?? '';
 ?>
 <div class="bo-dashboard bo-manager<?php echo $print ? ' bo-manager-print' : ''; ?>">
@@ -58,6 +60,11 @@ $heading_description = array(
 			</section>
 		<?php elseif ( 'manager-calendar' === $view ) : ?>
 			<?php require __DIR__ . '/manager-calendar.php'; ?>
+		<?php elseif ( 'manager-messages' === $view ) : ?>
+			<section class="bo-card" aria-labelledby="bo-messages-heading">
+				<h2 id="bo-messages-heading">Customer messages</h2>
+				<p>Customer conversations will appear here when direct messaging is available.</p>
+			</section>
 		<?php else : ?>
 			<?php require __DIR__ . '/manager-problems.php'; ?>
 		<?php endif; ?>

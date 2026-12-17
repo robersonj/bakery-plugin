@@ -68,11 +68,20 @@
 	gap: 8px;
 }
 .bo-customer-update .bo-customer-update-actions .bo-button {
+	width: 140px;
 	min-height: 36px;
 	padding: 6px 12px;
 	border-radius: 9px;
 	font-size: 14px !important;
 }
+.bo-delete-update-confirm {
+	margin: 16px 0;
+	padding: 16px;
+	border: 1px solid #d9b77b;
+	border-radius: 12px;
+	background: #fff8eb;
+}
+.bo-delete-update-confirm .bo-customer-update-actions { justify-content: flex-end; }
 .bo-customer-update .bo-customer-update-actions form { margin: 0; }
 .bo-customer-message { white-space: pre-line; }
 

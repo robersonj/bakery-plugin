@@ -170,6 +170,29 @@ $past_page = min( $past_pages, max( 1, absint( bakery_ordering_customer_input( $
 $update_groups['Past updates'] = array_slice( $update_groups['Past updates'], ( $past_page - 1 ) * 10, 10 );
 ?>
 <section class="bo-card bo-customer-section bo-customer-updates" id="bo-customer-notifications">
+	<?php
+	$delete_update_id = bakery_ordering_customer_input( $_GET, 'delete_update' );
+	if ( wp_is_uuid( $delete_update_id, 4 ) ) :
+		foreach ( $snapshot['updates'] as $delete_update ) :
+			if ( $delete_update_id !== ( $delete_update['id'] ?? '' ) ) {
+				continue;
+			}
+			?>
+			<div class="bo-delete-update-confirm" id="bo-delete-update-confirm" role="region" aria-labelledby="bo-delete-update-heading">
+				<h3 id="bo-delete-update-heading">Delete this update?</h3>
+				<p><?php echo esc_html( $delete_update['title'] ); ?> will be removed from your Bakery Updates.</p>
+				<div class="bo-customer-update-actions">
+					<a class="bo-button" href="<?php echo esc_url( bakery_ordering_standing_url( 'dashboard' ) . '#bo-customer-notifications' ); ?>">Cancel</a>
+					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+						<?php wp_nonce_field( 'bakery_ordering_notification_delete_' . $delete_update_id ); ?>
+						<input type="hidden" name="action" value="bakery_ordering_notification_delete">
+						<input type="hidden" name="notification_id" value="<?php echo esc_attr( $delete_update_id ); ?>">
+						<button class="bo-button" type="submit" name="confirm_delete" value="1">Confirm delete</button>
+					</form>
+				</div>
+			</div>
+			<?php break; ?>
+		<?php endforeach; endif; ?>
 	<div class="bo-card-heading">
 		<h2>Updates from the bakery</h2>
 		<?php if ( $snapshot['unread'] ) : ?>
@@ -188,7 +211,7 @@ $update_groups['Past updates'] = array_slice( $update_groups['Past updates'], ( 
 			<?php if ( ! $group ) : ?><p><?php echo $is_unread ? 'No unread updates.' : 'No past updates yet.'; ?></p><?php endif; ?>
 			<?php foreach ( $group as $update ) :
 				$timestamp = strtotime( $update['created_at'] );
-				$product_badges = array( 'product_arrival' => 'New Product Arrival', 'product_removed' => 'Product Removed' );
+				$product_badges = array( 'product_arrival' => 'New Product Arrival', 'product_removed' => 'Product Removed', 'manager_broadcast' => 'Bakery Manager Announcement' );
 				$update_label = $product_badges[ $update['type'] ] ?? bakery_ordering_closure_update_label( $update, $user->ID );
 				$positive_badge = in_array( $update_label, array( 'Request approved', 'New Product Arrival' ), true );
 				?>
@@ -214,6 +237,11 @@ $update_groups['Past updates'] = array_slice( $update_groups['Past updates'], ( 
 								<input type="hidden" name="action" value="bakery_ordering_notification_read">
 								<?php if ( ! $is_unread ) : ?><input type="hidden" name="mark_unread" value="1"><?php endif; ?>
 								<button class="bo-button" type="submit" name="notification_id" value="<?php echo esc_attr( $update['id'] ); ?>"><?php echo $is_unread ? 'Mark as read' : 'Mark as unread'; ?></button>
+							</form>
+							<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+								<?php wp_nonce_field( 'bakery_ordering_notification_delete_' . $update['id'], '_wpnonce', false ); ?>
+								<input type="hidden" name="action" value="bakery_ordering_notification_delete">
+								<button class="bo-button" type="submit" name="notification_id" value="<?php echo esc_attr( $update['id'] ); ?>">Delete</button>
 							</form>
 						</div>
 						</div>
