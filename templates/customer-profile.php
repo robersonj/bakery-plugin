@@ -79,12 +79,16 @@ $can_delete_customer = current_user_can( 'delete_user', $user_id );
 			<label><?php esc_html_e( 'Pricing group', 'bakery-ordering' ); ?><select name="group"><option value="0"><?php esc_html_e( 'No group', 'bakery-ordering' ); ?></option><?php foreach ( bakery_ordering_price_groups() as $group ) : ?><option value="<?php echo esc_attr( $group->ID ); ?>" <?php selected( $profile['group'], $group->ID ); ?>><?php echo esc_html( $group->post_title ); ?></option><?php endforeach; ?></select></label>
 			<label><?php esc_html_e( 'Tax status', 'bakery-ordering' ); ?><select name="tax" data-bo-tax-status><option value="taxable" <?php selected( $profile['tax'], 'taxable' ); ?>><?php esc_html_e( 'Taxable', 'bakery-ordering' ); ?></option><option value="exempt" <?php selected( $profile['tax'], 'exempt' ); ?>><?php esc_html_e( 'Exempt', 'bakery-ordering' ); ?></option></select></label>
 		</div>
+		<?php
+		$tax_exempt_form_info = bakery_ordering_customer_tax_exempt_form_info( $profile, $user_id );
+		$has_tax_exempt_form = ! empty( $profile['tax_exempt_form']['stored'] ) || ! empty( $profile['tax_exempt_attachment'] );
+		?>
 		<div class="bo-tax-exempt-upload" data-bo-tax-exempt-upload-section<?php echo 'exempt' !== $profile['tax'] ? ' hidden' : ''; ?>>
 			<div><h4><?php esc_html_e( 'Tax-exempt form', 'bakery-ordering' ); ?></h4><p><?php esc_html_e( 'Attach the customer’s completed exemption certificate. PDF, JPG, or PNG.', 'bakery-ordering' ); ?></p></div>
-			<label class="bo-tax-upload-button" data-bo-tax-upload-label><span data-bo-tax-upload-text><?php echo ! empty( $profile['tax_exempt_attachment'] ) ? esc_html__( 'Replace form', 'bakery-ordering' ) : esc_html__( 'Upload form', 'bakery-ordering' ); ?></span><input type="file" name="tax_exempt_form" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" data-bo-tax-upload></label>
-			<?php if ( ! empty( $profile['tax_exempt_attachment'] ) && wp_get_attachment_url( $profile['tax_exempt_attachment'] ) ) : ?>
+			<label class="bo-tax-upload-button" data-bo-tax-upload-label><span data-bo-tax-upload-text><?php echo $has_tax_exempt_form ? esc_html__( 'Replace form', 'bakery-ordering' ) : esc_html__( 'Upload form', 'bakery-ordering' ); ?></span><input type="file" name="tax_exempt_form" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" data-bo-tax-upload></label>
+			<?php if ( ! empty( $tax_exempt_form_info['url'] ) ) : ?>
 				<div class="bo-tax-current-file-row">
-					<a class="bo-tax-current-file" href="<?php echo esc_url( wp_get_attachment_url( $profile['tax_exempt_attachment'] ) ); ?>" target="_blank" rel="noopener"><?php echo bakery_ordering_icon( 'upload' ); ?><span><?php echo esc_html( get_the_title( $profile['tax_exempt_attachment'] ) ?: __( 'View current form', 'bakery-ordering' ) ); ?></span></a>
+					<a class="bo-tax-current-file" href="<?php echo esc_url( $tax_exempt_form_info['url'] ); ?>" rel="noopener"><?php echo bakery_ordering_icon( 'upload' ); ?><span><?php echo esc_html( $tax_exempt_form_info['label'] ); ?></span></a>
 					<button type="submit" class="bo-tax-delete-file" name="remove_tax_exempt_form" value="1" data-bo-confirm-tax-delete aria-label="<?php esc_attr_e( 'Delete tax-exempt form', 'bakery-ordering' ); ?>" title="<?php esc_attr_e( 'Delete tax-exempt form', 'bakery-ordering' ); ?>"><svg aria-hidden="true" viewBox="0 0 10 10" focusable="false"><path d="M2 2l6 6M8 2L2 8" /></svg></button>
 				</div>
 			<?php endif; ?>
@@ -121,17 +125,18 @@ $can_delete_customer = current_user_can( 'delete_user', $user_id );
 	<?php foreach ( array_reverse( $profile['history'] ) as $event ) :
 		$actor = get_userdata( $event['actor'] );
 		$changes = array();
-		$fields = array( 'business' => __( 'Business', 'bakery-ordering' ), 'contact' => __( 'Contact', 'bakery-ordering' ), 'phone' => __( 'Phone', 'bakery-ordering' ), 'status' => __( 'Status', 'bakery-ordering' ), 'group' => __( 'Pricing group ID', 'bakery-ordering' ), 'tax' => __( 'Tax status', 'bakery-ordering' ), 'tax_exempt_attachment' => __( 'Tax-exempt form', 'bakery-ordering' ) );
+		$fields = array( 'business' => __( 'Business', 'bakery-ordering' ), 'contact' => __( 'Contact', 'bakery-ordering' ), 'phone' => __( 'Phone', 'bakery-ordering' ), 'status' => __( 'Status', 'bakery-ordering' ), 'group' => __( 'Pricing group ID', 'bakery-ordering' ), 'tax' => __( 'Tax status', 'bakery-ordering' ) );
 		foreach ( $fields as $field => $label ) {
 			$old = $event['before'][ $field ] ?? '';
 			$new = $event['after'][ $field ] ?? '';
 			if ( $old !== $new ) {
-				if ( 'tax_exempt_attachment' === $field ) {
-					$changes[] = $label . ': ' . ( ! $new ? __( 'deleted', 'bakery-ordering' ) : ( $old ? __( 'replaced', 'bakery-ordering' ) : __( 'uploaded', 'bakery-ordering' ) ) );
-				} else {
-					$changes[] = $label . ': ' . ( '' === $old ? $new : $old . ' → ' . $new );
-				}
+				$changes[] = $label . ': ' . ( '' === $old ? $new : $old . ' → ' . $new );
 			}
+		}
+		$old_form = bakery_ordering_customer_tax_exempt_history_value( $event['before'] ?? array() );
+		$new_form = bakery_ordering_customer_tax_exempt_history_value( $event['after'] ?? array() );
+		if ( $old_form !== $new_form ) {
+			$changes[] = __( 'Tax-exempt form', 'bakery-ordering' ) . ': ' . ( '' === $new_form ? __( 'deleted', 'bakery-ordering' ) : ( '' !== $old_form ? __( 'replaced', 'bakery-ordering' ) : __( 'uploaded', 'bakery-ordering' ) ) );
 		}
 		?>
 		<article class="bo-customer-history-item"><div><strong><?php echo esc_html( $actor ? $actor->display_name : '#' . $event['actor'] ); ?></strong><time><?php echo esc_html( wp_date( get_option( 'date_format' ) . ' · ' . get_option( 'time_format' ), $event['time'] ) ); ?></time></div><p><?php echo esc_html( implode( ' · ', $changes ) ); ?></p></article>

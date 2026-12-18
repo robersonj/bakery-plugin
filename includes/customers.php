@@ -315,6 +315,9 @@ function bakery_ordering_save_customer() {
 	$display_name_source = bakery_ordering_customer_input( $_POST, 'display_name_source' );
 	$tax = bakery_ordering_customer_input( $_POST, 'tax' );
 	$group_id = absint( bakery_ordering_customer_input( $_POST, 'group' ) );
+	$tax_exempt_form = is_array( $before['tax_exempt_form'] ?? null ) ? $before['tax_exempt_form'] : array();
+	$tax_exempt_file_to_delete = '';
+	$uploaded_tax_exempt_file = '';
 	$tax_exempt_attachment = absint( $before['tax_exempt_attachment'] ?? 0 );
 	$tax_exempt_attachment_to_delete = 0;
 	$groups = wp_list_pluck( bakery_ordering_price_groups(), 'ID' );
@@ -323,10 +326,12 @@ function bakery_ordering_save_customer() {
 		wp_die( esc_html__( 'Select a valid status, pricing group, and tax setting.', 'bakery-ordering' ), '', array( 'response' => 400 ) );
 	}
 
-	if ( '1' === bakery_ordering_customer_input( $_POST, 'remove_tax_exempt_form' ) && $tax_exempt_attachment ) {
+	if ( '1' === bakery_ordering_customer_input( $_POST, 'remove_tax_exempt_form' ) && ( ! empty( $tax_exempt_form['stored'] ) || $tax_exempt_attachment ) ) {
+		$tax_exempt_file_to_delete = is_string( $tax_exempt_form['stored'] ?? null ) ? $tax_exempt_form['stored'] : '';
 		$tax_exempt_attachment_to_delete = $tax_exempt_attachment;
+		$tax_exempt_form = array();
 		$tax_exempt_attachment = 0;
-	} elseif ( isset( $_FILES['tax_exempt_form'] ) && UPLOAD_ERR_NO_FILE !== $_FILES['tax_exempt_form']['error'] ) {
+	} elseif ( isset( $_FILES['tax_exempt_form']['error'] ) && UPLOAD_ERR_NO_FILE !== $_FILES['tax_exempt_form']['error'] ) {
 		if ( ! current_user_can( 'upload_files' ) ) {
 			wp_die( esc_html__( 'You cannot upload tax-exempt forms.', 'bakery-ordering' ), '', array( 'response' => 403 ) );
 		}
@@ -334,31 +339,69 @@ function bakery_ordering_save_customer() {
 			wp_die( esc_html__( 'The tax-exempt form could not be uploaded. Please try again.', 'bakery-ordering' ), '', array( 'response' => 400 ) );
 		}
 		$file = $_FILES['tax_exempt_form'];
-		$checked_type = wp_check_filetype_and_ext( $file['tmp_name'], sanitize_file_name( $file['name'] ) );
+		$tmp = $file['tmp_name'] ?? '';
+		$raw_name = $file['name'] ?? '';
+		if ( ! is_string( $tmp ) || ! is_uploaded_file( $tmp ) || ! is_string( $raw_name ) || '' === $raw_name ) {
+			wp_die( esc_html__( 'The tax-exempt form could not be uploaded. Please try again.', 'bakery-ordering' ), '', array( 'response' => 400 ) );
+		}
+		$size = filesize( $tmp );
+		if ( ! $size || $size > wp_max_upload_size() ) {
+			wp_die( esc_html__( 'The tax-exempt form could not be uploaded. Please try again.', 'bakery-ordering' ), '', array( 'response' => 400 ) );
+		}
+		$original_name = sanitize_file_name( wp_unslash( $raw_name ) );
+		$checked_type = wp_check_filetype_and_ext( $tmp, $original_name, bakery_ordering_tax_exempt_form_types() );
 		$allowed_types = array( 'application/pdf', 'image/jpeg', 'image/png' );
-		if ( empty( $checked_type['type'] ) || ! in_array( $checked_type['type'], $allowed_types, true ) ) {
+		$ext = strtolower( (string) ( $checked_type['ext'] ?? '' ) );
+		if ( empty( $checked_type['type'] ) || ! in_array( $checked_type['type'], $allowed_types, true ) || ! in_array( $ext, array( 'pdf', 'jpg', 'jpeg', 'png' ), true ) ) {
 			wp_die( esc_html__( 'Upload a PDF, JPG, or PNG tax-exempt form.', 'bakery-ordering' ), '', array( 'response' => 400 ) );
 		}
-		require_once ABSPATH . 'wp-admin/includes/file.php';
-		require_once ABSPATH . 'wp-admin/includes/media.php';
-		require_once ABSPATH . 'wp-admin/includes/image.php';
-		$attachment_id = media_handle_upload( 'tax_exempt_form', 0 );
-		if ( is_wp_error( $attachment_id ) ) {
-			wp_die( esc_html( $attachment_id->get_error_message() ), '', array( 'response' => 400 ) );
+		$stored_name = wp_generate_uuid4() . '.' . $ext;
+		$destination = bakery_ordering_tax_exempt_form_path( $stored_name, true );
+		if ( ! $destination || ! move_uploaded_file( $tmp, $destination ) ) {
+			wp_die( esc_html__( 'The tax-exempt form could not be stored. Please try again.', 'bakery-ordering' ), '', array( 'response' => 500 ) );
 		}
-		$tax_exempt_attachment = (int) $attachment_id;
-		update_post_meta( $attachment_id, '_bakery_ordering_customer_id', $user_id );
+		if ( ! chmod( $destination, 0600 ) ) {
+			wp_delete_file( $destination );
+			wp_die( esc_html__( 'The tax-exempt form could not be stored. Please try again.', 'bakery-ordering' ), '', array( 'response' => 500 ) );
+		}
+		$uploaded_tax_exempt_file = $stored_name;
+		$tax_exempt_file_to_delete = is_string( $tax_exempt_form['stored'] ?? null ) ? $tax_exempt_form['stored'] : '';
+		$tax_exempt_attachment_to_delete = $tax_exempt_attachment;
+		$tax_exempt_form = array(
+			'stored' => $stored_name,
+			'name'   => $original_name,
+			'mime'   => $checked_type['type'],
+		);
+		$tax_exempt_attachment = 0;
 	}
 
-	$after = array_replace( $before, array( 'status' => $status, 'business' => $business, 'contact' => $contact, 'phone' => $phone, 'group' => $group_id, 'tax' => $tax, 'display_name_source' => $display_name_source, 'tax_exempt_attachment' => $tax_exempt_attachment ) );
+	$updates = array( 'status' => $status, 'business' => $business, 'contact' => $contact, 'phone' => $phone, 'group' => $group_id, 'tax' => $tax, 'display_name_source' => $display_name_source );
+	if ( $tax_exempt_attachment || array_key_exists( 'tax_exempt_attachment', $before ) ) {
+		$updates['tax_exempt_attachment'] = $tax_exempt_attachment;
+	}
+	$after = array_replace( $before, $updates );
+	if ( $tax_exempt_form ) {
+		$after['tax_exempt_form'] = $tax_exempt_form;
+	} else {
+		unset( $after['tax_exempt_form'] );
+	}
 	if ( $after !== $before ) {
 		$after['history'][] = bakery_ordering_customer_event( get_current_user_id(), $before, $after );
 		if ( ! update_user_meta( $user_id, $key, wp_slash( $after ), $before ) ) {
+			if ( $uploaded_tax_exempt_file ) {
+				bakery_ordering_delete_tax_exempt_form_file( $uploaded_tax_exempt_file );
+			}
 			wp_die( esc_html__( 'The customer could not be saved. Reload the profile and try again.', 'bakery-ordering' ), '', array( 'response' => 409 ) );
 		}
 	}
+	if ( $tax_exempt_file_to_delete ) {
+		bakery_ordering_delete_tax_exempt_form_file( $tax_exempt_file_to_delete );
+	}
 	if ( $tax_exempt_attachment_to_delete ) {
-		wp_delete_attachment( $tax_exempt_attachment_to_delete, true );
+		$attachment_owner = absint( get_post_meta( $tax_exempt_attachment_to_delete, '_bakery_ordering_customer_id', true ) );
+		if ( ! $attachment_owner || $attachment_owner === $user_id ) {
+			wp_delete_attachment( $tax_exempt_attachment_to_delete, true );
+		}
 	}
 
 	$display_name = 'business' === $display_name_source ? $business : $contact;
@@ -411,9 +454,14 @@ function bakery_ordering_delete_customer() {
 	if ( ! $user || ! is_array( $profile ) || $user_id === get_current_user_id() || in_array( 'administrator', $user->roles, true ) || in_array( 'shop_manager', $user->roles, true ) || user_can( $user_id, 'manage_options' ) || user_can( $user_id, 'manage_woocommerce' ) ) {
 		wp_die( esc_html__( 'This account cannot be deleted.', 'bakery-ordering' ), '', array( 'response' => 403 ) );
 	}
+	$tax_exempt_form = is_array( $profile['tax_exempt_form'] ?? null ) ? $profile['tax_exempt_form'] : array();
+	$tax_exempt_file = is_string( $tax_exempt_form['stored'] ?? null ) ? $tax_exempt_form['stored'] : '';
 	$attachment_id = absint( $profile['tax_exempt_attachment'] ?? 0 );
 	delete_user_meta( $user_id, bakery_ordering_customer_meta_key() );
 	$user->remove_role( 'bakery_ordering_wholesale' );
+	if ( $tax_exempt_file ) {
+		bakery_ordering_delete_tax_exempt_form_file( $tax_exempt_file );
+	}
 	if ( $attachment_id && absint( get_post_meta( $attachment_id, '_bakery_ordering_customer_id', true ) ) === $user_id ) {
 		wp_delete_attachment( $attachment_id, true );
 	}
@@ -434,6 +482,161 @@ function bakery_ordering_delete_customer() {
 	exit;
 }
 add_action( 'admin_post_bakery_ordering_delete_customer', 'bakery_ordering_delete_customer' );
+
+function bakery_ordering_tax_exempt_form_types() {
+	return array(
+		'pdf'      => 'application/pdf',
+		'jpg|jpeg' => 'image/jpeg',
+		'png'      => 'image/png',
+	);
+}
+
+function bakery_ordering_tax_exempt_form_path( $stored_name, $create = false ) {
+	if ( ! is_string( $stored_name ) || ! preg_match( '/\A[a-f0-9-]{36}\.(pdf|jpe?g|png)\z/', $stored_name ) || ! function_exists( 'bakery_ordering_private_upload_directory' ) ) {
+		return '';
+	}
+	$directory = bakery_ordering_private_upload_directory( 'tax-exempt-forms', $create );
+	$path = $directory ? $directory . $stored_name : '';
+	return $path && ! is_link( $path ) ? $path : '';
+}
+
+function bakery_ordering_delete_tax_exempt_form_file( $stored_name ) {
+	$path = bakery_ordering_tax_exempt_form_path( $stored_name );
+	if ( $path && is_file( $path ) ) {
+		wp_delete_file( $path );
+	}
+}
+
+function bakery_ordering_tax_exempt_form_url( $customer_id ) {
+	global $bakery_ordering_customer_view;
+	$customer_id = absint( $customer_id );
+	if ( ! $customer_id ) {
+		return '';
+	}
+	$args = array(
+		'action'      => 'bakery_ordering_tax_exempt_form',
+		'customer_id' => $customer_id,
+	);
+	if ( ! empty( $bakery_ordering_customer_view ) ) {
+		$args['mode'] = 'customer';
+	}
+	return wp_nonce_url(
+		add_query_arg( $args, admin_url( 'admin-post.php' ) ),
+		'bakery_ordering_tax_exempt_form_' . $customer_id
+	);
+}
+
+function bakery_ordering_customer_tax_exempt_form_info( $profile, $customer_id ) {
+	$form = is_array( $profile['tax_exempt_form'] ?? null ) ? $profile['tax_exempt_form'] : array();
+	if ( ! empty( $form['stored'] ) ) {
+		$path = bakery_ordering_tax_exempt_form_path( $form['stored'] );
+		if ( $path && is_file( $path ) ) {
+			$name = is_string( $form['name'] ?? null ) ? trim( $form['name'] ) : '';
+			return array(
+				'url'   => bakery_ordering_tax_exempt_form_url( $customer_id ),
+				'label' => '' !== $name ? $name : __( 'View current form', 'bakery-ordering' ),
+			);
+		}
+	}
+	$attachment_id = absint( $profile['tax_exempt_attachment'] ?? 0 );
+	if ( $attachment_id ) {
+		$legacy_file = (string) get_attached_file( $attachment_id );
+		if ( $legacy_file && is_file( $legacy_file ) ) {
+			$label = get_the_title( $attachment_id ) ?: basename( $legacy_file );
+			return array(
+				'url'   => bakery_ordering_tax_exempt_form_url( $customer_id ),
+				'label' => $label ?: __( 'View current form', 'bakery-ordering' ),
+			);
+		}
+		$legacy_url = wp_get_attachment_url( $attachment_id );
+		if ( $legacy_url ) {
+			return array(
+				'url'   => $legacy_url,
+				'label' => get_the_title( $attachment_id ) ?: __( 'View current form', 'bakery-ordering' ),
+			);
+		}
+	}
+	return array( 'url' => '', 'label' => '' );
+}
+
+function bakery_ordering_customer_tax_exempt_history_value( $snapshot ) {
+	if ( ! is_array( $snapshot ) ) {
+		return '';
+	}
+	if ( ! empty( $snapshot['tax_exempt_form']['stored'] ) && is_string( $snapshot['tax_exempt_form']['stored'] ) ) {
+		return 'file:' . $snapshot['tax_exempt_form']['stored'];
+	}
+	$attachment_id = absint( $snapshot['tax_exempt_attachment'] ?? 0 );
+	return $attachment_id ? 'attachment:' . $attachment_id : '';
+}
+
+function bakery_ordering_handle_tax_exempt_form_download() {
+	if ( 'GET' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) ) {
+		wp_die( esc_html__( 'Invalid request method.', 'bakery-ordering' ), '', array( 'response' => 405 ) );
+	}
+	$current_user_id = get_current_user_id();
+	$customer_id = absint( bakery_ordering_customer_input( $_GET, 'customer_id' ) );
+	$is_manager = current_user_can( 'manage_options' ) || current_user_can( 'manage_woocommerce' );
+	$is_owner = $customer_id && $current_user_id === $customer_id;
+	if ( ! is_user_logged_in() || ! $current_user_id || ! $customer_id || ( ! $is_manager && ! $is_owner ) ) {
+		wp_die( esc_html__( 'You do not have access to this tax-exempt form.', 'bakery-ordering' ), '', array( 'response' => 403 ) );
+	}
+	check_admin_referer( 'bakery_ordering_tax_exempt_form_' . $customer_id );
+
+	$profile = get_user_meta( $customer_id, bakery_ordering_customer_meta_key(), true );
+	if ( ! is_array( $profile ) ) {
+		wp_die( esc_html__( 'Tax-exempt form unavailable.', 'bakery-ordering' ), '', array( 'response' => 404 ) );
+	}
+
+	$allowed_mimes = bakery_ordering_tax_exempt_form_types();
+	$path = '';
+	$mime = '';
+	$download_name = '';
+
+	$form = is_array( $profile['tax_exempt_form'] ?? null ) ? $profile['tax_exempt_form'] : array();
+	if ( ! empty( $form['stored'] ) ) {
+		$path = bakery_ordering_tax_exempt_form_path( $form['stored'] );
+		$detected = $path ? ( wp_check_filetype( $path, $allowed_mimes )['type'] ?? false ) : false;
+		if ( ! $path || ! is_file( $path ) || ! is_readable( $path ) || ! $detected || $detected !== ( $form['mime'] ?? '' ) ) {
+			wp_die( esc_html__( 'Tax-exempt form unavailable.', 'bakery-ordering' ), '', array( 'response' => 404 ) );
+		}
+		$mime = $detected;
+		$download_name = is_string( $form['name'] ?? null ) ? $form['name'] : '';
+	} elseif ( ! empty( $profile['tax_exempt_attachment'] ) ) {
+		$attachment_id = absint( $profile['tax_exempt_attachment'] );
+		$owner = $attachment_id ? absint( get_post_meta( $attachment_id, '_bakery_ordering_customer_id', true ) ) : 0;
+		if ( $owner && $owner !== $customer_id ) {
+			wp_die( esc_html__( 'Tax-exempt form unavailable.', 'bakery-ordering' ), '', array( 'response' => 404 ) );
+		}
+		$path = $attachment_id ? (string) get_attached_file( $attachment_id ) : '';
+		$detected = $path ? ( wp_check_filetype( $path, $allowed_mimes )['type'] ?? false ) : false;
+		if ( ! $path || is_link( $path ) || ! is_file( $path ) || ! is_readable( $path ) || ! $detected ) {
+			wp_die( esc_html__( 'Tax-exempt form unavailable.', 'bakery-ordering' ), '', array( 'response' => 404 ) );
+		}
+		$mime = $detected;
+		$download_name = basename( $path );
+	} else {
+		wp_die( esc_html__( 'Tax-exempt form unavailable.', 'bakery-ordering' ), '', array( 'response' => 404 ) );
+	}
+
+	$ext = strtolower( (string) pathinfo( $path, PATHINFO_EXTENSION ) );
+	$fallback_name = 'tax-exempt-form.' . $ext;
+	$download_name = sanitize_file_name( $download_name );
+	$download_name = str_replace( array( "\r", "\n", '"' ), '', $download_name );
+	if ( '' === $download_name ) {
+		$download_name = $fallback_name;
+	}
+
+	nocache_headers();
+	header( 'X-Content-Type-Options: nosniff' );
+	header( "Content-Security-Policy: default-src 'none'; sandbox" );
+	header( 'Content-Type: ' . $mime );
+	header( 'Content-Disposition: attachment; filename="' . $fallback_name . '"; filename*=UTF-8' . "''" . rawurlencode( $download_name ) );
+	header( 'Content-Length: ' . filesize( $path ) );
+	readfile( $path );
+	exit;
+}
+add_action( 'admin_post_bakery_ordering_tax_exempt_form', 'bakery_ordering_handle_tax_exempt_form_download' );
 
 function bakery_ordering_customer_status_meta_query( $status ) {
 	// Status is the first key. Exclude old statuses inside the history.

@@ -213,7 +213,7 @@
 .bo-standing-field :is(input, textarea), #bo-standing-picker-fallback select {
 	width: 100%;
 	padding: 9px 11px;
-	border: 1px solid var(--bakery_ordering_border_subtle);
+	border: 1px solid var(--bakery_ordering_border_control);
 	border-radius: 8px;
 	color: #233c31;
 	background: #fff;
@@ -258,7 +258,7 @@
 .bo-standing-drawer header p { margin: 6px 0 0; color: var(--standing-muted); font-size: 14px; }
 .bo-standing-drawer footer { position: sticky; bottom: 0; justify-content: flex-end; border-top: 1px solid var(--standing-border); }
 .bo-standing-drawer footer .bo-standing-editor-bulk-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-right: auto; }
-.bo-standing-drawer footer .bo-standing-remove-all { border-color: #e0b9ae; color: #8b3828; }
+.bo-standing-drawer footer .bo-standing-remove-all { border-color: #b86b62; color: #8b3828; }
 .bo-standing-editor-body { padding: 17px 23px; }
 .bo-standing-editor-empty { margin: 10px 0; background: #f4f1ed; border: 1px dashed #d8d1c8; border-radius: 9px; }
 .bo-standing-unselected-note { margin: 8px 0 12px; padding: 9px 12px; border-radius: 8px; background: #fff3dc; color: #6d4b17; font-size: 13px; }
@@ -278,9 +278,9 @@
 .bo-standing-editor-table th small { display: block; color: var(--standing-muted); font-size: 12px; font-weight: 500; }
 .bo-standing-editor-remove { width: 42px; padding-right: 8px !important; padding-left: 4px !important; }
 .bo-standing-editor-remove .bo-standing-remove { vertical-align: middle; }
-.bo-standing-remove { display: inline-grid; width: 28px; height: 28px; place-items: center; padding: 4px; border: 1px solid #ead8d5; border-radius: 8px; background: #fff8f6; color: #923e32; cursor: pointer; }
+.bo-standing-remove { display: inline-grid; width: 28px; height: 28px; place-items: center; padding: 4px; border: 1px solid #b86b62; border-radius: 8px; background: #fff8f6; color: #923e32; cursor: pointer; }
 .bo-standing-remove .bo-icon { width: 16px; height: 16px; padding: 0; background: transparent; color: inherit; }
-.bo-standing-remove:hover { border-color: #ca9388; background: #fbe8e4; }
+.bo-standing-remove:hover { border-color: #9f564d; background: #fbe8e4; }
 .bo-standing-editor-body > .bo-standing-inset { margin-top: 12px; background: var(--standing-paper); border: 1px solid var(--bakery_ordering_border_subtle); }
 .bo-standing-editor-body > .bo-standing-inset ul { margin-bottom: 0; }
 .bo-calendar-legend { margin: 0 0 12px; font-size: 12px; }
@@ -378,7 +378,7 @@
 .bo-standing-request-fields :is(input, select) { box-sizing: border-box; width: 100%; min-width: 0; height: 40px; min-height: 40px; }
 .bo-standing-request-fields select,
 .bo-standing-type select, .bo-standing-picker-filters select {
-	border: 1px solid var(--bakery_ordering_border_subtle);
+	border: 1px solid var(--bakery_ordering_border_control);
 	border-radius: 8px;
 	padding: 8px;
 	background: #fff;

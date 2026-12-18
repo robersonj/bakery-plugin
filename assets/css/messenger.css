@@ -85,6 +85,11 @@ body:has(.bo-cart-launch) .bo-messenger { bottom: 96px; }
 	text-decoration: none;
 }
 .bo-messenger-controls :is(a, button):hover { background: #e7efea; }
+[data-bo-message-mute] svg { display: block; }
+[data-bo-message-mute] .bo-mute-slash { display: none; }
+[data-bo-message-mute][aria-pressed="true"] .bo-mute-waves { display: none; }
+[data-bo-message-mute][aria-pressed="true"] .bo-mute-slash { display: inline; }
+.bo-messenger-controls .bo-message-mute-toggle[aria-pressed="true"] { background: #e8f1eb; color: #902e24; }
 .bo-messenger-rail {
 	flex: 0 0 66px;
 	display: flex;
@@ -198,7 +203,7 @@ body:has(.bo-cart-launch) .bo-messenger { bottom: 96px; }
 	width: 100%;
 	min-height: 44px;
 	max-height: 108px;
-	border: 1px solid #b8c8bf;
+	border: 1px solid var(--bakery_ordering_border_control);
 	border-radius: 24px;
 	padding: 11px 13px;
 	background: #f5f8f6;
@@ -275,12 +280,28 @@ body:has(.bo-cart-launch) .bo-messenger { bottom: 96px; }
 .bo-inbox-list-header { padding: 16px; }
 .bo-inbox-list-header > div, .bo-inbox-chat-header { display: flex; align-items: center; gap: 14px; }
 .bo-inbox-list-header > div { justify-content: space-between; }
+.bo-inbox-header-actions { display: flex; align-items: center; gap: 8px; }
+.bo-inbox-shell .bo-message-mute-toggle {
+	box-sizing: border-box;
+	width: 44px;
+	height: 44px;
+	min-width: 44px;
+	min-height: 44px;
+	padding: 0;
+	background: #fff;
+	cursor: pointer;
+	font: inherit;
+}
+.bo-inbox-shell .bo-message-mute-toggle:hover { background: #edf4ef; }
+.bo-inbox-shell .bo-message-mute-toggle[aria-pressed="true"] { background: #e8f1eb; border-color: #739889; color: #902e24; }
+.bo-customer-mute { margin-left: auto; }
+.bo-inbox-chat-mute { display: none; }
 .bo-inbox-list-header h2 { font-size: 24px; }
 .bo-inbox-list-header input, .bo-inbox-shell .bo-message-compose textarea {
-	width: 100%; font: inherit; color: #19382d; border: 1px solid #b8c8bf; border-radius: 26px; padding: 12px 17px; background: #fff;
+	width: 100%; font: inherit; color: #19382d; border: 1px solid var(--bakery_ordering_border_control); border-radius: 26px; padding: 12px 17px; background: #fff;
 }
 .bo-inbox-list-header input { margin-top: 12px; min-height: 46px; }
-.bo-inbox-action { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 8px 16px; border: 1px solid #b8c8bf; border-radius: 13px; color: #19382d; text-decoration: none; white-space: nowrap; }
+.bo-inbox-action { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 8px 16px; border: 1px solid var(--bakery_ordering_border_control); border-radius: 13px; color: #19382d; text-decoration: none; white-space: nowrap; }
 .bo-inbox-primary, .bo-inbox-shell .bo-message-compose button { background: #275846; color: #fff; border: 1px solid #275846; border-radius: 28px; }
 .bo-inbox-avatar { display: grid; place-items: center; flex: 0 0 42px; height: 42px; border-radius: 50%; background: #e0eee6; color: #1c5240; text-transform: uppercase; font-weight: 700; }
 .bo-inbox-chat-header .bo-inbox-avatar { background: #f7e7d0; color: #663f19; }
@@ -337,6 +358,8 @@ body:has(.bo-cart-launch) .bo-messenger { bottom: 96px; }
 	.bo-inbox-show-chat .bo-inbox-chat { display: flex; }
 	.bo-inbox-list { flex: 1; border: 0; }
 	.bo-inbox-back { display: inline-flex; }
+	.bo-inbox-chat-mute { display: inline-flex; margin-left: auto; }
+	.bo-inbox-chat-mute + .bo-inbox-profile { margin-left: 0; }
 	.bo-inbox-chat-header { flex-wrap: wrap; gap: 8px; padding: 10px 12px; }
 	.bo-inbox-stream { padding: 14px; }
 	.bo-inbox-message { max-width: 87%; }
@@ -395,7 +418,7 @@ body:has(.bo-cart-launch) .bo-messenger-window { max-height: calc(100dvh - 184px
 	min-height: 44px;
 	padding: 0;
 	border-radius: 50%;
-	border-color: #b8c8bf;
+	border-color: var(--bakery_ordering_border_control);
 	background: #fff;
 	color: #19382d;
 	font-size: 15px !important;
@@ -458,15 +481,33 @@ body:has(.bo-cart-launch) .bo-messenger-window { max-height: calc(100dvh - 184px
 .bakery_ordering_message_controls {
 	position: absolute;
 	top: 50%;
-	left: calc(100% + 3px);
+	left: 100%;
+	padding-left: 3px;
 	transform: translateY(-50%);
 	display: flex;
+	align-items: center;
+	gap: 0;
+	opacity: 0;
+	transition: opacity .12s ease;
+}
+.bo-inbox-message.is-own .bakery_ordering_message_controls {
+	left: auto;
+	right: 100%;
+	padding-left: 0;
+	padding-right: 3px;
+}
+.bo-inbox-message:is(:hover, :focus-within) .bakery_ordering_message_controls,
+.bakery_ordering_message_controls:has([aria-expanded="true"]) {
+	opacity: 1;
 }
 .bakery_ordering_message_controls button {
+	box-sizing: border-box;
 	display: grid;
 	place-items: center;
-	width: 28px;
-	height: 36px;
+	width: 22px;
+	height: 24px;
+	min-width: 0;
+	min-height: 0;
 	padding: 0;
 	border: 1px solid transparent;
 	border-radius: 50%;
@@ -474,13 +515,15 @@ body:has(.bo-cart-launch) .bo-messenger-window { max-height: calc(100dvh - 184px
 	color: #7b8981;
 	cursor: pointer;
 }
+.bakery_ordering_message_controls button svg {
+	display: block;
+	width: 15px;
+	height: 15px;
+}
 .bo-dashboard .bakery_ordering_message_controls button { color: #7b8981; }
 .bakery_ordering_message_controls button:is(:hover, :focus-visible, [aria-expanded="true"]) {
+	background: #e7efea;
 	color: #194d38;
-}
-.bo-inbox-stream .bo-inbox-message:has(.bakery_ordering_message_controls),
-.bo-messenger-history .bo-inbox-message:has(.bakery_ordering_message_controls) {
-	max-width: min(82%, calc(100% - 94px));
 }
 .bo-inbox-message > :is(.bo-inbox-bubble-text, .bo-message-attachments):has(> .bakery_ordering_reaction_chips) {
 	margin-top: 16px;
@@ -549,6 +592,7 @@ body:has(.bo-cart-launch) .bo-messenger-window { max-height: calc(100dvh - 184px
 	color: #19382d;
 	font: 600 15px/1.3 system-ui, sans-serif;
 	text-align: left;
+	white-space: nowrap;
 	cursor: pointer;
 }
 .bo-message-action-menu button:hover, .bo-message-action-menu button:focus-visible { background: #e8f1eb; outline: 2px solid #739889; }
@@ -607,7 +651,7 @@ body:has(.bo-cart-launch) .bo-messenger-window { max-height: calc(100dvh - 184px
 .bo-messenger-pane form .bo-message-reply-preview button {
 	min-height: 36px;
 	padding: 0 10px;
-	border-color: #b8c8bf;
+	border-color: var(--bakery_ordering_border_control);
 	background: #fff;
 	color: #19382d;
 }
@@ -706,13 +750,22 @@ body:has(.bo-cart-launch) .bo-messenger-window { max-height: calc(100dvh - 184px
 	max-width: min(82%, calc(100% - 66px));
 }
 
-:is(.bo-messenger-window:not(.bo-messenger-manager) .bo-messenger-history, .bo-customer-view .bo-inbox-stream) {
+.bo-messenger-history,
+.bo-inbox-stream {
 	overflow-x: hidden;
 }
-/* Leave space for the incoming avatar and the two buttons beside the bubble. */
-:is(.bo-messenger-window:not(.bo-messenger-manager) .bo-messenger-history, .bo-customer-view .bo-inbox-stream)
-	.bo-inbox-message:has(.bakery_ordering_message_controls) {
-	max-width: min(82%, calc(100% - 100px));
+/* Leave space for the incoming avatar and the compact hover buttons beside the bubble. */
+.bo-messenger-history .bo-inbox-message.is-own:has(.bakery_ordering_message_controls),
+.bo-inbox-stream .bo-inbox-message.is-own:has(.bakery_ordering_message_controls) {
+	max-width: min(82%, calc(100% - 34px));
+}
+.bo-messenger-history .bo-inbox-message:not(.is-own):not([data-message-deleted]):has(.bakery_ordering_message_controls),
+.bo-inbox-stream .bo-inbox-message:not(.is-own):not([data-message-deleted]):has(.bakery_ordering_message_controls) {
+	max-width: min(80%, calc(100% - 108px));
+}
+.bo-messenger-history .bo-inbox-message:not(.is-own):has(> .bo-message-quote):has(.bakery_ordering_message_controls),
+.bo-inbox-stream .bo-inbox-message:not(.is-own):has(> .bo-message-quote):has(.bakery_ordering_message_controls) {
+	max-width: min(80%, calc(100% - 132px));
 }
 :is(.bo-messenger-window:not(.bo-messenger-manager) .bo-messenger-history, .bo-customer-view .bo-inbox-stream)
 	.bakery_ordering_reaction_chips:has(> :nth-child(3)) {
@@ -851,7 +904,7 @@ body:has(.bo-cart-launch) .bo-messenger-window { max-height: calc(100dvh - 184px
 	width: 100%;
 	min-height: 40px;
 	padding: 8px 12px;
-	border: 1px solid #b8c8bf;
+	border: 1px solid var(--bakery_ordering_border_control);
 	border-radius: 10px;
 	background: #f5f8f6;
 	color: inherit;

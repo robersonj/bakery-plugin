@@ -5,6 +5,67 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/** Cap active notifications at 150 (all unread first, then newest read) and prune tombstones (>90 days or >200). */
+function bakery_ordering_prune_notifications( $entries, $now = null ) {
+	if ( ! is_array( $entries ) ) {
+		return array();
+	}
+	$now_ts = $now instanceof DateTimeInterface ? $now->getTimestamp() : bakery_ordering_now()->getTimestamp();
+	$tombstone_cutoff = $now_ts - ( 90 * DAY_IN_SECONDS );
+
+	$active = array();
+	$unread_indices = array();
+	$read_indices = array();
+	$tombstones = array();
+
+	foreach ( array_values( array_filter( $entries, 'is_array' ) ) as $index => $entry ) {
+		if ( ! empty( $entry['deleted_at'] ) ) {
+			$deleted_ts = is_string( $entry['deleted_at'] ) ? strtotime( $entry['deleted_at'] ) : false;
+			if ( false !== $deleted_ts && $deleted_ts >= $tombstone_cutoff ) {
+				$tombstones[] = array( 'ts' => $deleted_ts, 'index' => $index, 'entry' => $entry );
+			}
+			continue;
+		}
+		$created_ts = isset( $entry['created_at'] ) && is_string( $entry['created_at'] ) ? ( strtotime( $entry['created_at'] ) ?: 0 ) : 0;
+		$active[ $index ] = array( 'ts' => $created_ts, 'index' => $index, 'entry' => $entry );
+		if ( empty( $entry['read_at'] ) ) {
+			$unread_indices[] = $index;
+		} else {
+			$read_indices[] = $index;
+		}
+	}
+
+	$by_newest_active = static function ( $a, $b ) use ( $active ) {
+		return ( $active[ $b ]['ts'] <=> $active[ $a ]['ts'] ) ?: ( $a <=> $b );
+	};
+	usort( $unread_indices, $by_newest_active );
+	usort( $read_indices, $by_newest_active );
+
+	$kept_unread = array_slice( $unread_indices, 0, 150 );
+	$remaining = max( 0, 150 - count( $kept_unread ) );
+	$kept_read = $remaining > 0 ? array_slice( $read_indices, 0, $remaining ) : array();
+	$keep_set = array_fill_keys( array_merge( $kept_unread, $kept_read ), true );
+
+	$kept_active = array();
+	foreach ( $active as $index => $item ) {
+		if ( isset( $keep_set[ $index ] ) ) {
+			$kept_active[] = $item['entry'];
+		}
+	}
+
+	usort( $tombstones, static function ( $a, $b ) {
+		return ( $b['ts'] <=> $a['ts'] ) ?: ( $a['index'] <=> $b['index'] );
+	} );
+	$kept_tombstones = array_map(
+		static function ( $item ) {
+			return $item['entry'];
+		},
+		array_slice( $tombstones, 0, 200 )
+	);
+
+	return array_merge( $kept_active, $kept_tombstones );
+}
+
 function bakery_ordering_notify_customer( $user_id, $type, $title, $message, $url, $source_key, $email_sent = null, $manager_id = 0 ) {
 	$user_id = (int) $user_id;
 	if ( $user_id <= 0 || ! $source_key ) {
@@ -13,10 +74,10 @@ function bakery_ordering_notify_customer( $user_id, $type, $title, $message, $ur
 	return bakery_ordering_with_standing_customer_lock( $user_id, static function () use ( $user_id, $type, $title, $message, $url, $source_key, $email_sent, $manager_id ) {
 		$now = bakery_ordering_now()->setTimezone( wp_timezone() );
 		wp_cache_delete( $user_id, 'user_meta' );
-		$entries = (array) get_user_meta( $user_id, '_bo_notifications', true );
-		$entries = array_filter( $entries, 'is_array' );
+		$raw_entries = get_user_meta( $user_id, '_bo_notifications', true );
+		$entries = is_array( $raw_entries ) ? array_values( array_filter( $raw_entries, 'is_array' ) ) : array();
 		foreach ( $entries as $entry ) {
-			if ( $source_key === $entry['source_key'] ) {
+			if ( $source_key === ( $entry['source_key'] ?? '' ) ) {
 				return true;
 			}
 		}
@@ -27,6 +88,7 @@ function bakery_ordering_notify_customer( $user_id, $type, $title, $message, $ur
 			'created_at' => $now->format( DATE_ATOM ), 'read_at' => '', 'email_sent' => (bool) $email_sent,
 			'manager_id' => absint( $manager_id ),
 		) );
+		$entries = bakery_ordering_prune_notifications( $entries, $now );
 		return update_user_meta( $user_id, '_bo_notifications', wp_slash( $entries ) );
 	} );
 }
@@ -45,11 +107,13 @@ function bakery_ordering_notification_read() {
 	}
 	bakery_ordering_with_standing_customer_lock( $user_id, static function () use ( $id, $all, $unread, $user_id ) {
 		wp_cache_delete( $user_id, 'user_meta' );
-		$entries = (array) get_user_meta( $user_id, '_bo_notifications', true );
-		$now = bakery_ordering_now()->setTimezone( wp_timezone() )->format( DATE_ATOM );
+		$raw_entries = get_user_meta( $user_id, '_bo_notifications', true );
+		$entries = is_array( $raw_entries ) ? array_values( array_filter( $raw_entries, 'is_array' ) ) : array();
+		$now_dt = bakery_ordering_now()->setTimezone( wp_timezone() );
+		$now = $now_dt->format( DATE_ATOM );
 		$changed = false;
 		foreach ( $entries as &$entry ) {
-			if ( ! is_array( $entry ) || ! empty( $entry['deleted_at'] ) || ( ! $all && $id !== ( $entry['id'] ?? '' ) ) ) {
+			if ( ! empty( $entry['deleted_at'] ) || ( ! $all && $id !== ( $entry['id'] ?? '' ) ) ) {
 				continue;
 			}
 			if ( $unread && ! empty( $entry['read_at'] ) ) {
@@ -61,7 +125,11 @@ function bakery_ordering_notification_read() {
 			}
 		}
 		unset( $entry );
-		return ! $changed || (bool) update_user_meta( $user_id, '_bo_notifications', wp_slash( $entries ) );
+		$pruned = bakery_ordering_prune_notifications( $entries, $now_dt );
+		if ( ! $changed && $pruned === $entries ) {
+			return true;
+		}
+		return (bool) update_user_meta( $user_id, '_bo_notifications', wp_slash( $pruned ) );
 	} );
 	wp_safe_redirect( bakery_ordering_standing_url( 'dashboard' ) . '#bo-customer-notifications', 303 );
 	exit;
@@ -82,16 +150,19 @@ function bakery_ordering_notification_delete() {
 	$confirmed = '1' === bakery_ordering_customer_input( $_POST, 'confirm_delete' );
 	$result = bakery_ordering_with_standing_customer_lock( $user_id, static function () use ( $user_id, $id, $confirmed ) {
 		wp_cache_delete( $user_id, 'user_meta' );
-		$entries = (array) get_user_meta( $user_id, '_bo_notifications', true );
+		$raw_entries = get_user_meta( $user_id, '_bo_notifications', true );
+		$entries = is_array( $raw_entries ) ? array_values( array_filter( $raw_entries, 'is_array' ) ) : array();
+		$now = bakery_ordering_now();
 		foreach ( $entries as $index => $entry ) {
-			if ( ! is_array( $entry ) || $id !== ( $entry['id'] ?? '' ) || ! empty( $entry['deleted_at'] ) ) {
+			if ( $id !== ( $entry['id'] ?? '' ) || ! empty( $entry['deleted_at'] ) ) {
 				continue;
 			}
 			if ( ! $confirmed ) {
 				return 'confirm';
 			}
 			// Keep the source key to prevent a retried publication from restoring the update.
-			$entries[ $index ] = array( 'source_key' => $entry['source_key'] ?? '', 'deleted_at' => bakery_ordering_now()->format( DATE_ATOM ) );
+			$entries[ $index ] = array( 'source_key' => $entry['source_key'] ?? '', 'deleted_at' => $now->format( DATE_ATOM ) );
+			$entries = bakery_ordering_prune_notifications( $entries, $now );
 			return update_user_meta( $user_id, '_bo_notifications', wp_slash( $entries ) ) ? 'deleted' : 'failed';
 		}
 		return 'missing';
@@ -196,9 +267,37 @@ function bakery_ordering_customer_dashboard_snapshot( $user_id ) {
 		}
 	}
 	if ( function_exists( 'wc_get_orders' ) ) {
-		foreach ( wc_get_orders( array( 'customer_id' => $user_id, 'limit' => -1, 'type' => 'shop_order' ) ) as $order ) {
+		$active_statuses = array();
+		if ( function_exists( 'wc_get_order_statuses' ) ) {
+			foreach ( array_keys( wc_get_order_statuses() ) as $status_key ) {
+				$slug = 0 === strpos( $status_key, 'wc-' ) ? substr( $status_key, 3 ) : $status_key;
+				if ( ! in_array( $slug, array( 'cancelled', 'failed', 'refunded', 'trash' ), true ) ) {
+					$active_statuses[] = $slug;
+				}
+			}
+		}
+		if ( ! $active_statuses ) {
+			$active_statuses = array( 'pending', 'processing', 'on-hold', 'completed' );
+		}
+		$orders = wc_get_orders( array(
+			'customer_id' => $user_id,
+			'type'        => 'shop_order',
+			'status'      => $active_statuses,
+			'orderby'     => 'date',
+			'order'       => 'DESC',
+			'limit'       => 100,
+			'meta_query'  => array(
+				array(
+					'key'     => '_bo_delivery_date',
+					'value'   => $today,
+					'compare' => '>=',
+					'type'    => 'CHAR',
+				),
+			),
+		) );
+		foreach ( $orders as $order ) {
 			$date = bakery_ordering_clean_product_date( $order->get_meta( '_bo_delivery_date' ) );
-			if ( $date < $today || ! bakery_ordering_manager_order_contains_wholesale( $order ) || in_array( $order->get_status(), array( 'cancelled', 'failed', 'refunded' ), true ) ) {
+			if ( ! $date || $date < $today || ! bakery_ordering_manager_order_contains_wholesale( $order ) || in_array( $order->get_status(), array( 'cancelled', 'failed', 'refunded' ), true ) ) {
 				continue;
 			}
 			$closed = bakery_ordering_get_closure( $date );
@@ -218,7 +317,34 @@ function bakery_ordering_customer_dashboard_snapshot( $user_id ) {
 	foreach ( array( 'deliveries', 'conflicts' ) as $list ) {
 		usort( $data[ $list ], static function ( $a, $b ) { return strcmp( $a['date'], $b['date'] ); } );
 	}
-	foreach ( get_posts( array( 'post_type' => 'bo_issue_report', 'post_status' => 'private', 'author' => $user_id, 'fields' => 'ids', 'posts_per_page' => -1 ) ) as $id ) {
+	$issue_ids = get_posts( array(
+		'post_type'              => 'bo_issue_report',
+		'post_status'            => 'private',
+		'author'                 => $user_id,
+		'fields'                 => 'ids',
+		'posts_per_page'         => 100,
+		'orderby'                => 'ID',
+		'order'                  => 'DESC',
+		'no_found_rows'          => true,
+		'update_post_term_cache' => false,
+		'meta_query'             => array(
+			'relation' => 'OR',
+			array(
+				'key'     => '_bo_issue',
+				'value'   => serialize( 'status' ) . serialize( 'new' ),
+				'compare' => 'LIKE',
+			),
+			array(
+				'key'     => '_bo_issue',
+				'value'   => serialize( 'status' ) . serialize( 'in_review' ),
+				'compare' => 'LIKE',
+			),
+		),
+	) );
+	if ( $issue_ids ) {
+		update_meta_cache( 'post', $issue_ids );
+	}
+	foreach ( $issue_ids as $id ) {
 		$report = bakery_ordering_issue_record( $id );
 		if ( $report && (int) $report['customer'] === $user_id && bakery_ordering_issue_can_read( $report ) && in_array( $report['status'], array( 'new', 'in_review' ), true ) ) {
 			++$data['requests'];

@@ -11,6 +11,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 			<header class="bo-inbox-chat-header">
 				<span class="bo-inbox-avatar" aria-hidden="true">HB</span>
 				<div><h2>Hos Bakery</h2><p>Direct messages with the bakery team</p></div>
+				<button type="button" class="bo-inbox-action bo-message-mute-toggle bo-customer-mute" data-bo-message-mute aria-pressed="false" aria-label="Mute message sounds" title="Mute message sounds" hidden><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path class="bo-mute-waves" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><path class="bo-mute-slash" d="m16 9 5 6m0-6-5 6"/></svg></button>
 			</header>
 			<?php if ( ! bakery_ordering_can_access_wholesale( get_current_user_id() ) ) : ?>
 				<p class="bo-inbox-note">Customer preview — sign in as a wholesale customer to send messages.</p>

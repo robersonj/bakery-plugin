@@ -124,6 +124,9 @@ $close_url = bakery_ordering_issue_manager_url( $queue_args );
 				<p><?php echo esc_html( 'gateway' === $pending['refund_method'] ? 'This will send the refund through the original payment gateway.' : 'This will record the refund. Return the funds separately.' ); ?></p>
 			<?php elseif ( isset( $pending['redelivery_items'] ) ) : ?>
 				<p><?php echo esc_html( bakery_ordering_standing_date_label( $pending['redelivery_date'], 'l, F j, Y' ) ); ?></p>
+				<?php if ( isset( $pending['redelivery_date'] ) && bakery_ordering_is_closed( $pending['redelivery_date'] ) ) : ?>
+					<p class="bo-manager-notice bo-manager-error">The bakery is closed on this date. This re-delivery will be flagged and excluded from production totals.</p>
+				<?php endif; ?>
 				<ul><?php foreach ( $pending['redelivery_items'] as $item ) : ?><li><?php echo esc_html( $item['name'] . ' · ' . $item['qty'] . ( $item['unit'] ? ' ' . $item['unit'] : '' ) ); ?></li><?php endforeach; ?></ul>
 			<?php endif; ?>
 			<?php if ( $pending['customer_note'] ) : ?><p class="bo-manager-note"><?php echo esc_html( $pending['customer_note'] ); ?></p><?php endif; ?>

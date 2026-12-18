@@ -12,6 +12,16 @@ function bakery_ordering_register_messages() {
 			'supports' => false, 'capabilities' => array( 'create_posts' => 'do_not_allow' ),
 		) );
 	}
+	$alloptions = wp_load_alloptions();
+	if ( isset( $alloptions['bakery_ordering_messages_last_id'] ) || isset( $alloptions['bakery_ordering_messages_revision'] ) ) {
+		global $wpdb;
+		$changed = $wpdb->query(
+			"UPDATE {$wpdb->options} SET autoload='no' WHERE option_name IN ('bakery_ordering_messages_last_id','bakery_ordering_messages_revision') AND autoload<>'no'"
+		);
+		if ( $changed ) {
+			wp_cache_delete( 'alloptions', 'options' );
+		}
+	}
 }
 add_action( 'init', 'bakery_ordering_register_messages' );
 
@@ -316,13 +326,33 @@ function bakery_ordering_messages_save( $customer, $role, $body, $client, $uploa
 	return 'busy' === $result ? new WP_Error( 'busy', 'Conversation is busy. Try again.' ) : $result;
 }
 
+/** Ensure counter options exist with autoload='no' and stay out of alloptions/notoptions caches. */
+function bakery_ordering_messages_prepare_counter_option( $key ) {
+	global $wpdb;
+	$added = add_option( $key, 0, '', false );
+	$fixed = $wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->options} SET autoload='no' WHERE option_name=%s AND autoload<>'no'", $key ) );
+	$alloptions = wp_cache_get( 'alloptions', 'options' );
+	if ( ( ! $added && $fixed ) || ( is_array( $alloptions ) && array_key_exists( $key, $alloptions ) ) ) {
+		wp_cache_delete( 'alloptions', 'options' );
+	}
+}
+
+function bakery_ordering_messages_invalidate_counter_cache( $key ) {
+	wp_cache_delete( $key, 'options' );
+	wp_cache_delete( 'notoptions', 'options' );
+}
+
 /** Keep the global high-water mark monotonic across different customer locks. */
 function bakery_ordering_messages_set_last_id( $id ) {
 	global $wpdb;
 	$key = 'bakery_ordering_messages_last_id';
-	add_option( $key, 0, '', false );
-	$wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->options} SET option_value=GREATEST(CAST(option_value AS UNSIGNED),%d) WHERE option_name=%s", $id, $key ) );
-	wp_cache_delete( $key, 'options' );
+	$id = max( 0, (int) $id );
+	bakery_ordering_messages_prepare_counter_option( $key );
+	$wpdb->query( $wpdb->prepare(
+		"INSERT INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %d, 'no') ON DUPLICATE KEY UPDATE option_value=GREATEST(CAST(option_value AS UNSIGNED), %d), autoload='no'",
+		$key, $id, $id
+	) );
+	bakery_ordering_messages_invalidate_counter_cache( $key );
 	bakery_ordering_messages_bump_revision();
 }
 
@@ -330,9 +360,12 @@ function bakery_ordering_messages_set_last_id( $id ) {
 function bakery_ordering_messages_bump_revision() {
 	global $wpdb;
 	$key = 'bakery_ordering_messages_revision';
-	add_option( $key, 0, '', false );
-	$wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->options} SET option_value=CAST(option_value AS UNSIGNED)+1 WHERE option_name=%s", $key ) );
-	wp_cache_delete( $key, 'options' );
+	bakery_ordering_messages_prepare_counter_option( $key );
+	$wpdb->query( $wpdb->prepare(
+		"INSERT INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, 1, 'no') ON DUPLICATE KEY UPDATE option_value=CAST(option_value AS UNSIGNED)+1, autoload='no'",
+		$key
+	) );
+	bakery_ordering_messages_invalidate_counter_cache( $key );
 }
 
 function bakery_ordering_messages_mark_read( $customer, $role, $last ) {
@@ -610,11 +643,13 @@ function bakery_ordering_messages_ajax_delete() {
 			return 'hidden';
 		}
 		if ( get_post_meta( $id, '_bo_message_deleted', true ) ) {
+			bakery_ordering_message_purge_attachments( $id );
 			return true;
 		}
 		if ( ! add_post_meta( $id, '_bo_message_deleted', 1, true ) ) {
 			return false;
 		}
+		bakery_ordering_message_purge_attachments( $id );
 		$reader = 'customer' === $role ? 'manager' : 'customer';
 		if ( $id > (int) get_post_meta( $thread, '_bo_' . $reader . '_last_read_id', true ) ) {
 			$key = '_bo_unread_' . $reader;

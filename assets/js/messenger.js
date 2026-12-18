@@ -65,9 +65,34 @@
   let bakery_ordering_message_audio;
   let bakery_ordering_message_audio_resume;
   let bakery_ordering_last_audible_message = 0;
+  const muteStorageKey = storageKey + '-muted';
+  let bakery_ordering_messages_muted = false;
+  try {
+    bakery_ordering_messages_muted = localStorage.getItem(muteStorageKey) === '1';
+  } catch (_) {}
+
+  function bakery_ordering_sync_mute_buttons() {
+    const label = bakery_ordering_messages_muted ? 'Unmute message sounds' : 'Mute message sounds';
+    document.querySelectorAll('[data-bo-message-mute]').forEach((button) => {
+      button.hidden = false;
+      button.setAttribute('aria-pressed', String(bakery_ordering_messages_muted));
+      button.setAttribute('aria-label', label);
+      button.title = label;
+    });
+  }
+
+  function bakery_ordering_set_muted(muted, persist = true) {
+    bakery_ordering_messages_muted = Boolean(muted);
+    if (persist) {
+      try {
+        localStorage.setItem(muteStorageKey, bakery_ordering_messages_muted ? '1' : '0');
+      } catch (_) {}
+    }
+    bakery_ordering_sync_mute_buttons();
+  }
 
   function bakery_ordering_enable_message_audio(event) {
-    if (!event.isTrusted || bakery_ordering_message_audio?.state === 'running' || bakery_ordering_message_audio_resume) return;
+    if (bakery_ordering_messages_muted || !event.isTrusted || bakery_ordering_message_audio?.state === 'running' || bakery_ordering_message_audio_resume) return;
     const Audio = window.AudioContext || window.webkitAudioContext;
     if (!Audio) return;
     try {
@@ -81,6 +106,7 @@
   }
 
   function bakery_ordering_play_message_sound(received) {
+    if (bakery_ordering_messages_muted) return;
     const audio = bakery_ordering_message_audio;
     if (!audio || document.visibilityState !== 'visible') return;
     // A send gesture may have just started resuming Safari's audio context.
@@ -111,6 +137,13 @@
     }
   }
 
+  bakery_ordering_sync_mute_buttons();
+  document.querySelectorAll('[data-bo-message-mute]').forEach((button) => {
+    button.addEventListener('click', (event) => {
+      bakery_ordering_set_muted(!bakery_ordering_messages_muted);
+      if (!bakery_ordering_messages_muted) bakery_ordering_enable_message_audio(event);
+    });
+  });
   document.addEventListener('click', bakery_ordering_enable_message_audio, true);
   document.addEventListener('keydown', bakery_ordering_enable_message_audio, true);
 
@@ -247,15 +280,20 @@
 
   function bakery_ordering_schedule_poll(immediate = false) {
     clearTimeout(timer);
+    timer = undefined;
+    if (document.visibilityState !== 'visible') {
+      pollAgain = false;
+      return;
+    }
     if (immediate && polling) {
       pollAgain = true;
       return;
     }
     const views = bakery_ordering_visible_threads();
-    const interval = views.full || views.popup ? 2800 : 8000;
-    const delay = document.visibilityState === 'visible' && !root.hidden
-      ? Math.min(60000, interval * 2 ** Math.min(failures, 3)) : 8000;
-    timer = setTimeout(poll, immediate ? 0 : delay);
+    const interval = views.full || views.popup ? 6000 : 30000;
+    const delay = !root.hidden
+      ? Math.min(60000, interval * 2 ** Math.min(failures, 3)) : 30000;
+    timer = setTimeout(poll, immediate && !root.hidden ? 0 : delay);
   }
 
   function bakery_ordering_clear_typing_for_message(id, message) {
@@ -428,38 +466,49 @@
       });
       bubble.append(chips);
     }
-    if (focused) article.querySelector('[data-bakery_ordering_react]')?.focus({ preventScroll: true });
+    if (focused) article.querySelector('[data-bakery_ordering_react], [data-bakery_ordering_more_actions]')?.focus({ preventScroll: true });
   }
 
   function bakery_ordering_message_controls(article) {
-    if (article.hasAttribute('data-message-deleted') || article.querySelector('[data-bakery_ordering_react]')) return;
+    if (article.hasAttribute('data-message-deleted') || article.querySelector('[data-bakery_ordering_more_actions]')) return;
     bakery_ordering_render_reactions(article, JSON.parse(article.getAttribute('data-bakery_ordering_reactions') || '[]'));
-    if (article.classList.contains('is-own')) {
-      article.tabIndex = 0;
-      return;
-    }
     const bubble = bakery_ordering_reaction_bubble(article);
     if (!bubble) return;
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'bakery_ordering_reaction_trigger';
-    button.setAttribute('data-bakery_ordering_react', '');
-    button.setAttribute('aria-label', 'React to message');
-    button.setAttribute('aria-haspopup', 'dialog');
-    button.setAttribute('aria-expanded', 'false');
-    button.title = 'React to message';
-    button.innerHTML = '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8 14c1.7 2.7 6.3 2.7 8 0M9 10h.01m6 0h.01" stroke-width="2"/></svg>';
-    const reply = document.createElement('button');
-    reply.type = 'button';
-    reply.className = 'bakery_ordering_reply_trigger';
-    reply.setAttribute('aria-label', 'Reply to message');
-    reply.title = 'Reply to message';
-    reply.innerHTML = '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m10 5-6 6 6 6M4 11h10a6 6 0 0 1 6 6v2"/></svg>';
-    reply.addEventListener('click', () => bakery_ordering_reply_to_message(article));
-
+    const isOwn = article.classList.contains('is-own');
+    if (isOwn) {
+      article.tabIndex = 0;
+    }
     const controls = document.createElement('div');
     controls.className = 'bakery_ordering_message_controls';
-    controls.append(button, reply);
+    if (!isOwn) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'bakery_ordering_reaction_trigger';
+      button.setAttribute('data-bakery_ordering_react', '');
+      button.setAttribute('aria-label', 'React to message');
+      button.setAttribute('aria-haspopup', 'dialog');
+      button.setAttribute('aria-expanded', 'false');
+      button.title = 'React to message';
+      button.innerHTML = '<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8 14c1.7 2.7 6.3 2.7 8 0M9 10h.01m6 0h.01" stroke-width="2.1"/></svg>';
+      const reply = document.createElement('button');
+      reply.type = 'button';
+      reply.className = 'bakery_ordering_reply_trigger';
+      reply.setAttribute('aria-label', 'Reply to message');
+      reply.title = 'Reply to message';
+      reply.innerHTML = '<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m10 5-6 6 6 6M4 11h10a6 6 0 0 1 6 6v2"/></svg>';
+      reply.addEventListener('click', () => bakery_ordering_reply_to_message(article));
+      controls.append(button, reply);
+    }
+    const more = document.createElement('button');
+    more.type = 'button';
+    more.className = 'bakery_ordering_more_trigger';
+    more.setAttribute('data-bakery_ordering_more_actions', '');
+    more.setAttribute('aria-label', 'More actions');
+    more.setAttribute('aria-haspopup', 'dialog');
+    more.setAttribute('aria-expanded', 'false');
+    more.title = 'More actions';
+    more.innerHTML = '<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><circle cx="7" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="17" cy="12" r="1.7"/></svg>';
+    controls.append(more);
     bubble.append(controls);
   }
 
@@ -1174,7 +1223,9 @@
   function closeMessageActions(restoreFocus = false) {
     if (actionMenu.querySelector('.bakery_ordering_emoji_picker:not([hidden])')) bakery_ordering_close_active_emoji?.();
     actionMenu.hidden = true;
-    if (activeTrigger?.matches('[data-bakery_ordering_react]')) activeTrigger.setAttribute('aria-expanded', 'false');
+    if (activeTrigger?.matches('[data-bakery_ordering_react], [data-bakery_ordering_more_actions]')) {
+      activeTrigger.setAttribute('aria-expanded', 'false');
+    }
     if (restoreFocus && activeTrigger?.isConnected) activeTrigger.focus({ preventScroll: true });
     activeTrigger = null;
   }
@@ -1422,19 +1473,23 @@
     const chatThread = isPopup ? thread : Number(full.dataset.thread);
     const chatCustomer = isPopup ? customer : Number(full.dataset.customer);
     const feedback = form.querySelector('[data-bo-message-status], [data-bo-messenger-status]');
-    const contextMenu = event.type !== 'click';
-    const trigger = article.querySelector('[data-bakery_ordering_react]');
-    if (!contextMenu && !actionMenu.hidden && activeTrigger === trigger) {
+    const clickedMore = event.type === 'click' ? event.target.closest('[data-bakery_ordering_more_actions]') : null;
+    const clickedReact = event.type === 'click' ? event.target.closest('[data-bakery_ordering_react]') : null;
+    const showFullMenu = event.type !== 'click' || Boolean(clickedMore);
+    const reactTrigger = article.querySelector('[data-bakery_ordering_react]');
+    const moreTrigger = article.querySelector('[data-bakery_ordering_more_actions]');
+    const trigger = clickedReact || clickedMore || moreTrigger || reactTrigger;
+    if (event.type === 'click' && !actionMenu.hidden && activeTrigger === trigger) {
       closeMessageActions(true);
       return;
     }
     closeMessageActions();
     activeTrigger = trigger || article;
-    trigger?.setAttribute('aria-expanded', 'true');
+    if (trigger?.hasAttribute('aria-expanded')) trigger.setAttribute('aria-expanded', 'true');
     actionMenu.replaceChildren();
-    if (trigger) bakery_ordering_show_reaction_menu(article, contextMenu);
+    if (reactTrigger) bakery_ordering_show_reaction_menu(article, showFullMenu);
     else actionMenu.setAttribute('aria-label', 'Message actions');
-    if (contextMenu) {
+    if (showFullMenu) {
       const addAction = (text, handler, className = '') => {
         const button = document.createElement('button');
         button.type = 'button';
@@ -1448,9 +1503,12 @@
       if (deleteForEveryone && article.querySelector('.bo-message-body')) {
         addAction('Edit', () => bakery_ordering_edit_message(form, article, chatThread, chatCustomer));
       }
-      addAction('Delete', async () => {
+      const deleteLabel = deleteForEveryone ? 'Delete for everyone' : 'Hide for me';
+      addAction(deleteLabel, async () => {
         closeMessageActions(true);
-        const prompt = deleteForEveryone ? 'Delete this message for everyone in the conversation?' : 'Delete this message from your view? Other participants will still see it.';
+        const prompt = deleteForEveryone
+          ? 'Delete this message for everyone? Nobody in the conversation will be able to see it.'
+          : 'Hide this message for you? Other people in the conversation will still see it.';
         if (!window.confirm(prompt)) return;
         try {
           const result = await request('delete', { message_id: id, thread_id: chatThread, customer_id: chatCustomer });
@@ -1475,7 +1533,8 @@
     }
     const anchor = activeTrigger.getBoundingClientRect();
     actionMenu.hidden = false;
-    const x = event.type === 'contextmenu' && event.clientX ? event.clientX : anchor.right + 4;
+    const defaultX = article.classList.contains('is-own') ? anchor.left - actionMenu.offsetWidth - 4 : anchor.right + 4;
+    const x = event.type === 'contextmenu' && event.clientX ? event.clientX : defaultX;
     const quickRow = actionMenu.querySelector('.bakery_ordering_reaction_quick');
     const y = quickRow
       ? (anchor.top + anchor.bottom - quickRow.offsetHeight) / 2 - quickRow.offsetTop
@@ -1501,12 +1560,12 @@
       }
     });
     container.addEventListener('click', (event) => {
-      const button = event.target.closest('[data-bakery_ordering_react]');
+      const button = event.target.closest('[data-bakery_ordering_react], [data-bakery_ordering_more_actions]');
       if (button) openMessageActions(button.closest('[data-message-id]'), event);
     });
   });
   document.addEventListener('pointerdown', (event) => {
-    const onTrigger = activeTrigger?.matches('[data-bakery_ordering_react]') && activeTrigger.contains(event.target);
+    const onTrigger = activeTrigger?.matches('[data-bakery_ordering_react], [data-bakery_ordering_more_actions]') && activeTrigger.contains(event.target);
     if (!actionMenu.hidden && !actionMenu.contains(event.target) && !onTrigger) closeMessageActions();
   });
   actionMenu.addEventListener('focusout', (event) => {
@@ -2191,10 +2250,12 @@
       const incoming = data.incoming;
       if (incoming) {
         const incomingId = Number(incoming.message.id);
-        if (bakery_ordering_message_audio?.state === 'running' && document.visibilityState === 'visible' &&
+        if (!bakery_ordering_messages_muted && bakery_ordering_message_audio?.state === 'running' && document.visibilityState === 'visible' &&
             !incoming.message.hidden_for_me && incomingId > bakery_ordering_last_audible_message) {
           bakery_ordering_last_audible_message = incomingId;
           if (claim(incomingId, '-sound')) bakery_ordering_play_message_sound(true);
+        } else if (incomingId > bakery_ordering_last_audible_message) {
+          bakery_ordering_last_audible_message = incomingId;
         }
         const exactFull = full && stream?.getClientRects().length && (!config.manager || Number(full.dataset.thread) === Number(incoming.thread));
         if (exactFull) {
@@ -2234,19 +2295,31 @@
   window.addEventListener('storage', (event) => {
     if (event.key === storageKey + '-read' && event.newValue) {
       try { updateUnread(JSON.parse(event.newValue).count); } catch (_) {}
+    } else if (event.key === muteStorageKey) {
+      bakery_ordering_set_muted(event.newValue === '1', false);
     }
   });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') {
+      clearTimeout(timer);
+      timer = undefined;
+      pollAgain = false;
       bakery_ordering_stop_typing();
       bakery_ordering_typing_snapshot = {};
       bakery_ordering_render_typing();
+      return;
     }
-    bakery_ordering_schedule_poll(document.visibilityState === 'visible');
+    if (!polling && !root.hidden) {
+      clearTimeout(timer);
+      timer = undefined;
+      poll();
+    } else {
+      bakery_ordering_schedule_poll(true);
+    }
   });
   window.addEventListener('focus', () => {
     const views = bakery_ordering_visible_threads();
-    if (views.full || views.popup) bakery_ordering_schedule_poll(true);
+    if ((views.full || views.popup) && !polling) bakery_ordering_schedule_poll(true);
     if (full) refreshFull().catch(() => {});
   });
   // Native cart dialogs and workspace drawers take precedence.

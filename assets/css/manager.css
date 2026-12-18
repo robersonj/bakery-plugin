@@ -1427,7 +1427,7 @@ body:has(.bo-workspace-drawer) {
 .bo-issue-quantity button:not([hidden]) {
 	min-width: 36px;
 	min-height: 56px;
-	border: 1px solid #99ab9e;
+	border: 1px solid var(--bakery_ordering_border_control);
 	border-radius: 8px;
 	color: #1e4a37;
 	background: #f6faf6;
@@ -1660,7 +1660,7 @@ body:has(.bo-workspace-drawer) {
 .bo-broadcast-dialog input[type="text"] {
   width: 100%;
   padding: 12px;
-  border: 1px solid var(--bakery_ordering_border_subtle);
+  border: 1px solid var(--bakery_ordering_border_control);
   border-radius: 10px;
   font: inherit;
 }
@@ -1668,7 +1668,7 @@ body:has(.bo-workspace-drawer) {
 .bo-broadcast-dialog textarea {
   width: 100%;
   padding: 12px;
-  border: 1px solid var(--bakery_ordering_border_subtle);
+  border: 1px solid var(--bakery_ordering_border_control);
   border-radius: 10px;
   font: inherit;
   resize: vertical;

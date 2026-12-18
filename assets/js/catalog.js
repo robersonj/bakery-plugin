@@ -1,19 +1,52 @@
 (() => {
   const customerDeleteLink = document.querySelector('[data-bo-open-customer-delete]');
   const customerDeleteDialog = document.querySelector('#bo-customer-delete-confirmation');
-  if (customerDeleteLink && customerDeleteDialog && typeof customerDeleteDialog.showModal === 'function' && !customerDeleteDialog.open) {
+  if (customerDeleteLink && customerDeleteDialog && typeof customerDeleteDialog.showModal === 'function') {
     const cancelCustomerDelete = customerDeleteDialog.querySelector('[data-bo-cancel-customer-delete]');
+    let savedScrollLock = null;
+    const lockCustomerDeleteScroll = () => {
+      if (savedScrollLock) return;
+      savedScrollLock = {
+        html: document.documentElement.style.overflow,
+        body: document.body.style.overflow,
+      };
+      document.documentElement.style.overflow = 'hidden';
+      document.body.style.overflow = 'hidden';
+    };
+    const unlockCustomerDeleteScroll = () => {
+      if (!savedScrollLock) return;
+      document.documentElement.style.overflow = savedScrollLock.html;
+      document.body.style.overflow = savedScrollLock.body;
+      savedScrollLock = null;
+    };
+    const openCustomerDeleteModal = () => {
+      lockCustomerDeleteScroll();
+      customerDeleteDialog.showModal();
+      cancelCustomerDelete?.focus();
+    };
+    if (customerDeleteDialog.open) {
+      customerDeleteDialog.removeAttribute('open');
+      openCustomerDeleteModal();
+    }
     customerDeleteLink.addEventListener('click', (event) => {
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
-      customerDeleteDialog.showModal();
-      cancelCustomerDelete.focus();
+      openCustomerDeleteModal();
     });
-    cancelCustomerDelete.addEventListener('click', (event) => {
+    cancelCustomerDelete?.addEventListener('click', (event) => {
       event.preventDefault();
       customerDeleteDialog.close();
     });
-    customerDeleteDialog.addEventListener('close', () => customerDeleteLink.focus());
+    customerDeleteDialog.addEventListener('close', () => {
+      unlockCustomerDeleteScroll();
+      const url = new URL(window.location.href);
+      if (url.searchParams.get('customer_action') === 'delete') {
+        url.searchParams.delete('customer_action');
+        if (url.hash === '#bo-customer-delete-confirmation') url.hash = '';
+        window.history.replaceState(null, '', url);
+      }
+      customerDeleteLink.focus();
+    });
   }
 
   const importTrigger = document.querySelector('[data-bo-open-qbo-import]');

@@ -61,7 +61,13 @@ function bakery_ordering_message_attachment_thumbnail( $path ) {
 }
 
 function bakery_ordering_message_remove_attachments( $files ) {
+	if ( ! is_array( $files ) ) {
+		return;
+	}
 	foreach ( $files as $file ) {
+		if ( ! is_array( $file ) ) {
+			continue;
+		}
 		foreach ( array( 'stored', 'thumbnail' ) as $key ) {
 			$path = bakery_ordering_message_attachment_path( $file[ $key ] ?? '' );
 			if ( $path && is_file( $path ) ) {
@@ -69,6 +75,14 @@ function bakery_ordering_message_remove_attachments( $files ) {
 			}
 		}
 	}
+}
+
+function bakery_ordering_message_purge_attachments( $id ) {
+	$files = get_post_meta( $id, '_bo_message_attachments', true );
+	if ( is_array( $files ) && $files ) {
+		bakery_ordering_message_remove_attachments( $files );
+	}
+	delete_post_meta( $id, '_bo_message_attachments' );
 }
 
 function bakery_ordering_message_store_attachments( $upload ) {
@@ -138,7 +152,7 @@ function bakery_ordering_message_store_attachments( $upload ) {
 function bakery_ordering_message_attachment_payload( $id ) {
 	$result = array();
 	foreach ( (array) get_post_meta( $id, '_bo_message_attachments', true ) as $index => $file ) {
-		if ( empty( $file['stored'] ) ) {
+		if ( ! is_array( $file ) || empty( $file['stored'] ) ) {
 			continue;
 		}
 		$args = array( 'action' => 'bakery_ordering_message_attachment', 'message_id' => $id, 'file' => $index,
@@ -195,11 +209,10 @@ function bakery_ordering_handle_message_attachment() {
 	exit;
 }
 add_action( 'admin_post_bakery_ordering_message_attachment', 'bakery_ordering_handle_message_attachment' );
-add_action( 'admin_post_nopriv_bakery_ordering_message_attachment', 'bakery_ordering_handle_message_attachment' );
 
 function bakery_ordering_message_attachment_delete_post( $id ) {
 	if ( 'bo_message' === get_post_type( $id ) ) {
-		bakery_ordering_message_remove_attachments( (array) get_post_meta( $id, '_bo_message_attachments', true ) );
+		bakery_ordering_message_remove_attachments( get_post_meta( $id, '_bo_message_attachments', true ) );
 	}
 }
 add_action( 'before_delete_post', 'bakery_ordering_message_attachment_delete_post' );

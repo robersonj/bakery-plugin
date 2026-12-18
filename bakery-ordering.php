@@ -32,6 +32,13 @@ require_once __DIR__ . '/includes/manager-calendar.php';
 require_once __DIR__ . '/includes/standing-order-fulfillment.php';
 require_once __DIR__ . '/includes/customer-view.php';
 
+function bakery_ordering_declare_woocommerce_compatibility() {
+	if ( class_exists( \Automattic\WooCommerce\Utilities\FeaturesUtil::class ) ) {
+		\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility( 'custom_order_tables', __FILE__, true );
+	}
+}
+add_action( 'before_woocommerce_init', 'bakery_ordering_declare_woocommerce_compatibility' );
+
 function bakery_ordering_ajax_bulk_delete_products() {
 	if ( ! current_user_can( 'manage_options' ) ) {
 		wp_send_json_error( array( 'message' => 'You do not have permission to delete products.' ), 403 );
@@ -455,6 +462,85 @@ function bakery_ordering_exclude_wholesale_from_retail( $purchasable, $product )
 }
 add_filter( 'woocommerce_is_purchasable', 'bakery_ordering_exclude_wholesale_from_retail', 10, 2 );
 add_filter( 'woocommerce_variation_is_purchasable', 'bakery_ordering_exclude_wholesale_from_retail', 10, 2 );
+
+function bakery_ordering_is_linked_wholesale_wc_product( $wc_product_id ) {
+	$wc_product_id = absint( $wc_product_id );
+	if ( ! $wc_product_id ) {
+		return false;
+	}
+	$parent_id = wp_get_post_parent_id( $wc_product_id );
+	$base_id = $parent_id ? $parent_id : $wc_product_id;
+	$catalog_id = absint( get_post_meta( $base_id, '_bo_catalog_product_id', true ) );
+	if ( ! $catalog_id && $base_id !== $wc_product_id ) {
+		$catalog_id = absint( get_post_meta( $wc_product_id, '_bo_catalog_product_id', true ) );
+	}
+	return $catalog_id > 0 && bakery_ordering_is_wholesale_product( $catalog_id );
+}
+
+function bakery_ordering_cart_type_flags() {
+	$flags = array( 'wholesale' => false, 'retail' => false );
+	if ( ! function_exists( 'WC' ) || ! WC()->cart ) {
+		return $flags;
+	}
+	foreach ( WC()->cart->get_cart() as $cart_item ) {
+		if ( empty( $cart_item['quantity'] ) ) {
+			continue;
+		}
+		$product_id = ! empty( $cart_item['product_id'] ) ? absint( $cart_item['product_id'] ) : 0;
+		$variation_id = ! empty( $cart_item['variation_id'] ) ? absint( $cart_item['variation_id'] ) : 0;
+		$is_wholesale = bakery_ordering_is_linked_wholesale_wc_product( $product_id )
+			|| ( $variation_id && bakery_ordering_is_linked_wholesale_wc_product( $variation_id ) );
+		if ( $is_wholesale ) {
+			$flags['wholesale'] = true;
+		} else {
+			$flags['retail'] = true;
+		}
+	}
+	return $flags;
+}
+
+function bakery_ordering_validate_add_to_cart( $passed, $product_id, $quantity = 1, $variation_id = 0 ) {
+	if ( ! $passed || ! function_exists( 'WC' ) || ! WC()->cart ) {
+		return $passed;
+	}
+	$adding_wholesale = bakery_ordering_is_linked_wholesale_wc_product( $product_id )
+		|| ( $variation_id && bakery_ordering_is_linked_wholesale_wc_product( $variation_id ) );
+	$flags = bakery_ordering_cart_type_flags();
+	if ( $adding_wholesale && $flags['retail'] ) {
+		if ( function_exists( 'wc_add_notice' ) ) {
+			wc_add_notice( __( 'Wholesale and retail items cannot be purchased in the same order. Complete or empty your retail cart before adding wholesale products.', 'bakery-ordering' ), 'error' );
+		}
+		return false;
+	}
+	if ( ! $adding_wholesale && $flags['wholesale'] ) {
+		if ( function_exists( 'wc_add_notice' ) ) {
+			wc_add_notice( __( 'Wholesale and retail items cannot be purchased in the same order. Complete or empty your wholesale cart before adding retail products.', 'bakery-ordering' ), 'error' );
+		}
+		return false;
+	}
+	return $passed;
+}
+add_filter( 'woocommerce_add_to_cart_validation', 'bakery_ordering_validate_add_to_cart', 10, 4 );
+
+function bakery_ordering_check_cart_items() {
+	if ( ! function_exists( 'WC' ) || ! WC()->cart ) {
+		return;
+	}
+	$flags = bakery_ordering_cart_type_flags();
+	if ( $flags['wholesale'] && $flags['retail'] ) {
+		$mixed_message = __( 'Wholesale and retail items cannot be purchased in the same order. Remove either the wholesale or retail items to continue.', 'bakery-ordering' );
+		if ( function_exists( 'wc_add_notice' ) && ( ! function_exists( 'wc_has_notice' ) || ! wc_has_notice( $mixed_message, 'error' ) ) ) {
+			wc_add_notice( $mixed_message, 'error' );
+		}
+	}
+	if ( $flags['wholesale'] && ! bakery_ordering_can_access_wholesale( get_current_user_id() ) && ! current_user_can( 'manage_woocommerce' ) ) {
+		$access_message = __( 'Your account does not have active wholesale ordering access. Remove wholesale items from your cart to continue.', 'bakery-ordering' );
+		if ( function_exists( 'wc_add_notice' ) && ( ! function_exists( 'wc_has_notice' ) || ! wc_has_notice( $access_message, 'error' ) ) ) {
+			wc_add_notice( $access_message, 'error' );
+		}
+	}
+}
+add_action( 'woocommerce_check_cart_items', 'bakery_ordering_check_cart_items' );
 
 function bakery_ordering_sync_woocommerce_product( $catalog_product_id ) {
 	if ( ! function_exists( 'wc_get_product' ) || ! function_exists( 'wc_get_product_id_by_sku' ) ) {

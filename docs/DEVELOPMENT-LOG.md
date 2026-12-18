@@ -1,5 +1,42 @@
 # Development log
 
+## 2026-12-17 — Direct messaging tap actions, delete/hide labels, and sound mute toggle
+
+- Added a compact hover-revealed `···` ("More actions") trigger inside `.bakery_ordering_message_controls` on both own (left side) and received (right side) message bubbles—tightening icon sizes/spacing and clamping horizontal overflow so no bottom scrollbar appears—to open `openMessageActions()` on click alongside existing reaction, right-click, and keyboard shortcuts.
+- Renamed message removal actions and confirmations to distinguish `"Delete for everyone"` from `"Hide for me"`, and added a `localStorage`-persisted, cross-header/tab-synced sound mute/unmute toggle with `aria-pressed`/`aria-label` updates in the floating popup, Manager inbox, and Customer messages headers.
+- Verified PHP syntax (`php -l`), JavaScript syntax (`node --check`), and `git diff --check`; live runtime verification in Local remains to be run.
+
+## 2026-12-17 — Bound customer notifications user meta and dashboard snapshot queries
+
+- Capped active `_bo_notifications` entries at 150 per customer (keeping all unread items first, then newest read items) and pruned `deleted_at` tombstones older than 90 days (capped at the 200 most recent) across notification create, read/unread, and delete writes.
+- Bounded `bakery_ordering_customer_dashboard_snapshot()` by replacing unbounded `wc_get_orders()` (`limit => -1`) with an HPOS-compatible active-status query (`_bo_delivery_date >= $today`, newest first, `limit => 100`) and bounding the `bo_issue_report` query (`posts_per_page => 100`, newest first, filtered to open `new`/`in_review` reports).
+- Verified PHP syntax (`php -l`) and `git diff --check`; live runtime verification in Local remains to be run.
+
+## 2026-12-17 — Declare WooCommerce HPOS compatibility and prevent mixed wholesale/retail carts
+
+- Declared `custom_order_tables` (HPOS) compatibility on `before_woocommerce_init` via `FeaturesUtil::declare_compatibility()`.
+- Preserved `bakery_ordering_exclude_wholesale_from_retail()` and added `woocommerce_add_to_cart_validation` and `woocommerce_check_cart_items` guards to block mixing linked wholesale products with retail products and block checkout when a cart holds wholesale items for an account without active wholesale access or `manage_woocommerce`.
+- Verified PHP syntax (`php -l`) and `git diff --check`; live runtime verification in Local remains to be run.
+
+## 2026-12-17 — Harden Use as customer identity switching
+
+- Cleared active WooCommerce sessions and expired `wp_woocommerce_session_*` and cart cookies when entering or leaving `Use as customer` without deleting or overwriting a wholesale customer's live database cart, and prevented WooCommerce session/persistent-cart writes during switched requests.
+- Emitted `nocache_headers()` inside `bakery_ordering_enter_customer_view()` whenever customer view is active, and audited all customer-facing `admin_post_bakery_ordering_*` and `wp_ajax_bakery_ordering_*` endpoints—adding `tax_exempt_form` with `mode=customer` gating so both manager and customer-view downloads match their nonce identity.
+- Verified PHP syntax (`php -l`) and `git diff --check`; live runtime verification in Local remains to be run.
+
+## 2026-12-17 — Messaging counter cache safety, attachment hardening, and poll tuning
+
+- Hardened `bakery_ordering_messages_last_id` and `bakery_ordering_messages_revision` for persistent object caches by enforcing `autoload = 'no'`, converting any existing autoloaded rows (and clearing `alloptions` once), performing atomic `INSERT ... ON DUPLICATE KEY UPDATE` writes after `add_option()`, and invalidating both the option key and `notoptions` in the `options` cache group.
+- Removed `admin_post_nopriv_` hooks for message attachments and problem photos while keeping `Content-Disposition: attachment` for PDFs, `X-Content-Type-Options: nosniff`, and `Content-Security-Policy: default-src 'none'; sandbox` on message attachment downloads; added disk file and post-meta cleanup for attachments when a sender deletes a message for everyone.
+- Adjusted messenger polling intervals to 6s (active open view) and 30s (collapsed/idle), pausing scheduled poll timers completely while the tab is hidden and triggering a single immediate poll when visibility returns to `visible`.
+- Verified PHP syntax (`php -l`), JavaScript syntax (`node --check`), and `git diff --check`; live runtime verification in Local remains to be run.
+
+## 2026-12-17 — Private storage for tax-exemption certificates
+
+- Moved customer tax-exemption certificate uploads out of the public WordPress Media Library into the plugin's private outside-web-root `tax-exempt-forms-<blog ID>` directory with UUID filenames and `0600` permissions, storing file metadata on the customer profile and cleaning up old private files and legacy Media Library attachments on replace, removal, and customer deletion.
+- Added an authenticated `admin_post_bakery_ordering_tax_exempt_form` download endpoint (with no `nopriv` handler) requiring `manage_options`/`manage_woocommerce` or the owning customer and streaming files as `attachment` with `nosniff` and sandbox CSP headers; updated the customer profile link and activity history accordingly while preserving the profile header layout.
+- Verified with Local's PHP 8.2.36 syntax checks (`php -l`), `git diff --check`, and isolated PHP unit checks; live WordPress upload/download/delete verification in Local remains to be run.
+
 ## 2026-12-17 — Edit sent messages
 
 - Added Edit to the context menu for sent text in both Messages views. Edits keep the original message and update the conversation, quotes, and thread preview. The server checks the sender and conversation, and rejects a stale edit from another window.

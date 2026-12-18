@@ -9,7 +9,7 @@ function bakery_ordering_issue_photo_directory( $create = false ) {
 }
 
 function bakery_ordering_private_upload_directory( $folder, $create = false ) {
-	if ( ! in_array( $folder, array( 'problem-photos', 'message-attachments' ), true ) ) {
+	if ( ! in_array( $folder, array( 'problem-photos', 'message-attachments', 'tax-exempt-forms' ), true ) ) {
 		return '';
 	}
 	$root = $_SERVER['DOCUMENT_ROOT'] ?? '';
@@ -144,4 +144,3 @@ function bakery_ordering_handle_issue_photo() {
 	exit;
 }
 add_action( 'admin_post_bakery_ordering_issue_photo', 'bakery_ordering_handle_issue_photo' );
-add_action( 'admin_post_nopriv_bakery_ordering_issue_photo', 'bakery_ordering_handle_issue_photo' );

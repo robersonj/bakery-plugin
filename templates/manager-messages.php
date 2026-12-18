@@ -41,7 +41,10 @@ $today = bakery_ordering_now()->setTimezone( wp_timezone() );
 		<header class="bo-inbox-list-header">
 			<div>
 				<h2>Messages</h2>
-				<a class="bo-inbox-action bo-inbox-primary" data-bo-inbox-toggle href="<?php echo esc_url( $picking ? $list_url : add_query_arg( 'new_message', 1 ) ); ?>" aria-expanded="<?php echo $picking ? 'true' : 'false'; ?>"><?php echo $picking ? 'Close' : '+ New'; ?></a>
+				<div class="bo-inbox-header-actions">
+					<button type="button" class="bo-inbox-action bo-message-mute-toggle" data-bo-message-mute aria-pressed="false" aria-label="Mute message sounds" title="Mute message sounds" hidden><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path class="bo-mute-waves" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><path class="bo-mute-slash" d="m16 9 5 6m0-6-5 6"/></svg></button>
+					<a class="bo-inbox-action bo-inbox-primary" data-bo-inbox-toggle href="<?php echo esc_url( $picking ? $list_url : add_query_arg( 'new_message', 1 ) ); ?>" aria-expanded="<?php echo $picking ? 'true' : 'false'; ?>"><?php echo $picking ? 'Close' : '+ New'; ?></a>
+				</div>
 			</div>
 			<input type="search" aria-label="Search customers" placeholder="Search customers…" data-bo-inbox-search hidden>
 		</header>
@@ -91,6 +94,7 @@ $today = bakery_ordering_now()->setTimezone( wp_timezone() );
 				<a class="bo-inbox-back bo-inbox-action" href="<?php echo esc_url( $list_url ); ?>">← All messages</a>
 				<span class="bo-inbox-avatar" aria-hidden="true"><?php echo esc_html( $initials( $chat_name ) ); ?></span>
 				<div><h2><?php echo esc_html( $chat_name ); ?></h2><p>Wholesale customer</p></div>
+				<button type="button" class="bo-inbox-action bo-message-mute-toggle bo-inbox-chat-mute" data-bo-message-mute aria-pressed="false" aria-label="Mute message sounds" title="Mute message sounds" hidden><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path class="bo-mute-waves" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><path class="bo-mute-slash" d="m16 9 5 6m0-6-5 6"/></svg></button>
 				<a class="bo-inbox-action bo-inbox-profile" href="<?php echo esc_url( bakery_ordering_dashboard_redirect_url( array( 'view' => 'customers', 'customer' => $message_customer ) ) ); ?>">Customer profile</a>
 			</header>
 			<?php require __DIR__ . '/message-conversation.php'; ?>
