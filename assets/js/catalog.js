@@ -1150,3 +1150,99 @@
     search.querySelector('input')?.addEventListener('input', filterCustomers);
   });
 })();
+
+(() => {
+  document.querySelectorAll('[data-bo-calendar-preview]').forEach((wrap) => {
+    const chip = wrap.querySelector('a');
+    const card = wrap.querySelector('[role="tooltip"]');
+    if (!chip || !card) return;
+    let timer;
+    const hide = () => {
+      window.clearTimeout(timer);
+      card.hidden = true;
+    };
+    const show = () => {
+      window.clearTimeout(timer);
+      card.hidden = false;
+      const anchor = chip.getBoundingClientRect();
+      const box = card.getBoundingClientRect();
+      const left = Math.max(12, Math.min(anchor.left, window.innerWidth - box.width - 12));
+      const top = anchor.top >= box.height + 22
+        ? anchor.top - box.height - 10
+        : Math.min(anchor.bottom + 10, window.innerHeight - box.height - 12);
+      card.style.left = left + 'px';
+      card.style.top = Math.max(12, top) + 'px';
+    };
+    wrap.addEventListener('mouseenter', () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(show, 600);
+    });
+    wrap.addEventListener('mouseleave', () => {
+      if (document.activeElement !== chip) hide();
+      else if (!card.hidden && !chip.matches(':focus-visible')) hide();
+    });
+    chip.addEventListener('focus', show);
+    chip.addEventListener('blur', hide);
+    chip.addEventListener('keydown', (event) => { if (event.key === 'Escape') hide(); });
+    window.addEventListener('scroll', hide, true);
+    window.addEventListener('resize', hide);
+  });
+})();
+
+(() => {
+  const dialog = document.querySelector('[data-bo-calendar-move-dialog]');
+  if (!dialog || typeof dialog.showModal !== 'function') return;
+  const form = dialog.querySelector('form');
+  const description = dialog.querySelector('[data-bo-calendar-move-description]');
+  let dragging;
+  let returnFocus;
+  const clearTargets = () => {
+    document.querySelectorAll('.is-drop-target').forEach((cell) => cell.classList.remove('is-drop-target'));
+  };
+  const open = (chip, date = '') => {
+    let target;
+    try { target = JSON.parse(chip.dataset.boMoveTarget); } catch { return; }
+    form.elements.source.value = target.source;
+    form.elements.order_id.value = target.order_id;
+    form.elements.delivery_date.value = target.delivery_date || '';
+    form.elements.new_date.value = date || '';
+    form.elements.customer_approved.checked = false;
+    description.textContent = chip.dataset.boMoveName + ' · ' + chip.dataset.boMoveDate;
+    returnFocus = chip;
+    dialog.showModal();
+  };
+  document.querySelectorAll('[data-bo-move-target]').forEach((chip) => {
+    chip.addEventListener('dragstart', (event) => {
+      dragging = chip;
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('text/plain', chip.dataset.boMoveName);
+    });
+    chip.addEventListener('dragend', () => { dragging = null; clearTargets(); });
+    chip.closest('[data-bo-calendar-preview]')?.querySelector('[data-bo-calendar-move-button]')
+      ?.addEventListener('click', () => open(chip));
+  });
+  document.querySelectorAll('[data-bo-calendar-drop]').forEach((cell) => {
+    const allowed = () => dragging && !cell.classList.contains('is-closed')
+      && cell.dataset.boCalendarDrop !== dragging.dataset.boMoveDate
+      && cell.dataset.boCalendarDrop >= form.elements.new_date.min;
+    cell.addEventListener('dragover', (event) => {
+      if (!allowed()) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'move';
+      cell.classList.add('is-drop-target');
+    });
+    cell.addEventListener('dragleave', (event) => {
+      if (!cell.contains(event.relatedTarget)) cell.classList.remove('is-drop-target');
+    });
+    cell.addEventListener('drop', (event) => {
+      if (!allowed()) return;
+      event.preventDefault();
+      const chip = dragging;
+      dragging = null;
+      clearTargets();
+      open(chip, cell.dataset.boCalendarDrop);
+    });
+  });
+  dialog.querySelector('[data-bo-calendar-move-cancel]').addEventListener('click', () => dialog.close());
+  dialog.addEventListener('close', () => returnFocus?.focus());
+})();

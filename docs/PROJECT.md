@@ -237,3 +237,7 @@ Customers can edit a submitted Weekly Order Sheet or a pending late request unti
 Production & Deliveries provides separate packing lists with checkboxes, ordered quantities, actual packed quantities, and notes for the bakery manager. The packer can fill the fields before printing or write on the printed sheet. Packing entries are a handoff to the manager and do not update the order. Confirm how managers should record the final billable amounts after packing, whether customers should pay on Tuesday or Wednesday of the delivery week, and how to handle shortages when payment has already been collected.
 
 The Print packing lists action opens a manager-only, print-ready PDF generated for the selected delivery date. The separate Fill in packing lists view remains available for typing quantities and notes before printing.
+
+### Manager calendar date changes
+
+Managers can drag an eligible standing or one-off wholesale delivery to an open date, or use its Move control to choose a date. Saving requires the manager to attest that the customer approved the change. The customer receives a confirmation in Bakery Updates when a linked account exists. Standing deliveries must remain before their cutoff and cannot move onto another occurrence of the same schedule. Linked fulfillment orders, weekly sheets, and problem-report re-deliveries are excluded from calendar dragging. Overflow dates link to their respective month.

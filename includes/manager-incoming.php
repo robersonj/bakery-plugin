@@ -356,7 +356,7 @@ function bakery_ordering_manager_fulfillment_fields( $target, $before, $after ) 
 }
 
 /** Apply a closure decision while holding the standing customer or order lock. */
-function bakery_ordering_manager_resolve_closure( $target, $action, $new_date, $note, $email, $request_token = '' ) {
+function bakery_ordering_manager_resolve_closure( $target, $action, $new_date, $note, $email, $request_token = '', $calendar_move = false ) {
 	if ( ! bakery_ordering_can_manage_orders() || ! $target || ! in_array( $action, array( 'cancel', 'move', 'notice' ), true ) ) {
 		return 'unavailable';
 	}
@@ -369,7 +369,7 @@ function bakery_ordering_manager_resolve_closure( $target, $action, $new_date, $
 	if ( $standing && ! $owner ) {
 		return 'unavailable';
 	}
-	return bakery_ordering_with_standing_customer_lock( $standing ? $owner : 'manager-order-' . $id, static function () use ( $target, $action, $new_date, $note, $email, $standing, $id, $owner, $request_token ) {
+	return bakery_ordering_with_standing_customer_lock( $standing ? $owner : 'manager-order-' . $id, static function () use ( $target, $action, $new_date, $note, $email, $standing, $id, $owner, $request_token, $calendar_move ) {
 		if ( $standing ) {
 			wp_cache_delete( $id, 'post_meta' );
 			if ( $owner !== (int) get_post_meta( $id, '_bo_customer_id', true ) ) {
@@ -377,11 +377,18 @@ function bakery_ordering_manager_resolve_closure( $target, $action, $new_date, $
 			}
 		}
 		$record = bakery_ordering_manager_incoming_record( $target );
-		if ( ! $record || empty( $record['row']['closure'] ) || 'delivered' === $record['row']['fulfillment'] ) {
+		if ( ! $record || ( ! $calendar_move && empty( $record['row']['closure'] ) ) || 'delivered' === $record['row']['fulfillment'] ) {
+			return 'stale';
+		}
+		if ( $calendar_move && ( 'move' !== $action || ! in_array( $record['row']['fulfillment'], array( 'new', 'confirmed', 'flagged' ), true )
+			|| ( $standing && ( $record['order'] || empty( $record['delivery']['items'] ) || ! empty( $record['delivery']['locked'] ) || ! empty( $record['delivery']['moved_delivery'] ) ) ) ) ) {
 			return 'stale';
 		}
 		$date = $record['row']['date'];
-		$label = $record['row']['closure']['label'];
+		if ( $calendar_move && ( ! $date || $date < bakery_ordering_now()->setTimezone( wp_timezone() )->format( 'Y-m-d' ) ) ) {
+			return 'stale';
+		}
+		$label = $record['row']['closure']['label'] ?? '';
 		$now = bakery_ordering_now()->setTimezone( wp_timezone() );
 		$name = $record['row']['name'];
 		$order = $record['order'];
@@ -407,8 +414,19 @@ function bakery_ordering_manager_resolve_closure( $target, $action, $new_date, $
 		if ( 'move' === $action ) {
 			$new_date = bakery_ordering_clean_product_date( $new_date );
 			$links = $standing ? (array) get_post_meta( $id, '_bo_fulfilled_orders', true ) : array();
-			if ( ! $new_date || $new_date < $now->format( 'Y-m-d' ) || bakery_ordering_is_closed( $new_date ) || ( $standing && ! empty( $links[ $new_date ] ) ) ) {
+			if ( ! $new_date || $new_date === $date || $new_date < $now->format( 'Y-m-d' ) || bakery_ordering_is_closed( $new_date ) || ( $standing && ! empty( $links[ $new_date ] ) ) ) {
 				return 'invalid_date';
+			}
+			if ( $calendar_move && $standing ) {
+				$cutoff = bakery_ordering_get_cutoff( $new_date );
+				if ( ! $cutoff || $now >= $cutoff ) {
+					return 'invalid_date';
+				}
+				foreach ( bakery_ordering_get_deliveries( $owner, $new_date, $new_date ) as $destination ) {
+					if ( (int) $destination['standing_order']->ID === $id && ! $destination['skipped'] ) {
+						return 'date_occupied';
+					}
+				}
 			}
 		}
 		$old_label = bakery_ordering_standing_date_label( $date, 'l, F j, Y' );
@@ -419,6 +437,9 @@ function bakery_ordering_manager_resolve_closure( $target, $action, $new_date, $
 			'notice' => sprintf( 'Hos Bakery is closed for %s on %s. Your %s delivery cannot go out on that date. Please contact us to discuss the next steps.', $label, $old_label, $name ),
 		);
 		$message = $messages[ $action ];
+		if ( $calendar_move ) {
+			$message = sprintf( 'Your %s delivery has been moved from %s to %s as approved.', $name, $old_label, $new_label );
+		}
 		$titles = array(
 			'cancel' => 'Bakery canceled your delivery',
 			'move' => 'Bakery moved your delivery',
@@ -426,7 +447,7 @@ function bakery_ordering_manager_resolve_closure( $target, $action, $new_date, $
 		);
 		$request = bakery_ordering_customer_closure_request( $target, $date, $order );
 		$approved_cancel = 'cancel' === $action && 'cancel' === ( $request['decision'] ?? '' );
-		$approved_move = 'move' === $action && ( $request_token || (
+		$approved_move = ! $calendar_move && 'move' === $action && ( $request_token || (
 			'move' === ( $request['decision'] ?? '' ) && $new_date === ( $request['new_date'] ?? '' )
 		) );
 		$title = $titles[ $action ];
@@ -440,7 +461,7 @@ function bakery_ordering_manager_resolve_closure( $target, $action, $new_date, $
 
 		if ( $standing ) {
 			$entry = array_merge( $current, array( 'handled_by' => get_current_user_id(), 'handled_at' => $now->format( DATE_ATOM ), 'manager_note' => $note ) );
-			$operations = array( 'cancel' => 'closure_canceled_by_manager', 'move' => 'closure_moved_by_manager', 'notice' => 'closure_notice_sent' );
+			$operations = array( 'cancel' => 'closure_canceled_by_manager', 'move' => $calendar_move ? 'calendar_moved_by_manager' : 'closure_moved_by_manager', 'notice' => 'closure_notice_sent' );
 			if ( 'cancel' === $action ) {
 				$entry['closure_action'] = 'skip';
 				$entry['skip'] = true;
@@ -488,10 +509,10 @@ function bakery_ordering_manager_resolve_closure( $target, $action, $new_date, $
 			'message' => $message . ( $note ? "\n\nBakery note:\n" . $note : '' ),
 			'address' => $address,
 			'customer_id' => $record['row']['customer_id'],
-			'notification_type' => $approved_cancel || $approved_move ? 'closure_request_approved' : array( 'cancel' => 'closure_canceled', 'move' => 'closure_moved', 'notice' => 'closure_notice' )[ $action ],
+			'notification_type' => $calendar_move ? 'delivery_moved' : ( $approved_cancel || $approved_move ? 'closure_request_approved' : array( 'cancel' => 'closure_canceled', 'move' => 'closure_moved', 'notice' => 'closure_notice' )[ $action ] ),
 			'notification_url' => $standing ? bakery_ordering_customer_delivery_url( $id, 'move' === $action ? $new_date : $date ) : $order->get_view_order_url(),
-			'notification_key' => implode( ':', array( 'closure', $target['source'], $id, $date, $action, $new_date, hash( 'sha256', $note ) ) ),
-			'email' => ! $standing || 'cancel' !== $action || $email,
+			'notification_key' => implode( ':', array( $calendar_move ? 'calendar' : 'closure', $target['source'], $id, $date, $action, $new_date, hash( 'sha256', $note ) ) ),
+			'email' => ! $calendar_move && ( ! $standing || 'cancel' !== $action || $email ),
 		);
 	} );
 }
@@ -540,6 +561,28 @@ function bakery_ordering_handle_manager_closure() {
 }
 add_action( 'admin_post_bakery_ordering_manager_closure', 'bakery_ordering_handle_manager_closure' );
 add_action( 'admin_post_nopriv_bakery_ordering_manager_closure', 'bakery_ordering_handle_manager_closure' );
+
+function bakery_ordering_handle_calendar_move() {
+	if ( 'POST' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) || ! bakery_ordering_can_manage_orders() ) {
+		wp_die( esc_html__( 'Manager access is required.', 'bakery-ordering' ), '', array( 'response' => 403 ) );
+	}
+	check_admin_referer( 'bakery_ordering_calendar_move' );
+	$target = bakery_ordering_manager_incoming_target( $_POST );
+	$date = bakery_ordering_clean_product_date( bakery_ordering_customer_input( $_POST, 'new_date' ) );
+	if ( ! $target || ! $date || '1' !== bakery_ordering_customer_input( $_POST, 'customer_approved' ) ) {
+		wp_die( esc_html__( 'Confirm customer approval and choose a delivery date.', 'bakery-ordering' ), '', array( 'response' => 400 ) );
+	}
+	$result = bakery_ordering_manager_resolve_closure( $target, 'move', $date, '', false, '', true );
+	if ( is_array( $result ) ) {
+		bakery_ordering_notify_customer( $result['customer_id'], $result['notification_type'], $result['subject'], $result['message'], $result['notification_url'], $result['notification_key'] );
+		bakery_ordering_record_manager_event( 'Delivery moved by bakery', $result['message'], bakery_ordering_manager_calendar_url( $date ) );
+		$result = 'moved';
+	}
+	wp_safe_redirect( bakery_ordering_manager_calendar_url( $date, array( 'bo_calendar_move' => $result ) ), 303 );
+	exit;
+}
+add_action( 'admin_post_bakery_ordering_calendar_move', 'bakery_ordering_handle_calendar_move' );
+add_action( 'admin_post_nopriv_bakery_ordering_calendar_move', 'bakery_ordering_handle_calendar_move' );
 
 function bakery_ordering_manager_closure_fields( $target, $action ) {
 	wp_nonce_field( bakery_ordering_manager_closure_nonce( $target, $action ) );

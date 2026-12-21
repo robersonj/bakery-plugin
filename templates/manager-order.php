@@ -191,6 +191,7 @@ if ( $order ) {
 			$closure_labels = array(
 				'closure_canceled_by_manager' => 'Delivery canceled by bakery for closure',
 				'closure_moved_by_manager'    => 'Delivery moved by bakery',
+				'calendar_moved_by_manager'   => 'Delivery moved by bakery',
 				'closure_notice_sent'         => 'Closure notice sent',
 			);
 			$label  = $closure_labels[ $action ] ?? ( isset( $statuses[ $state ] ) ? $statuses[ $state ][0] : ucwords( str_replace( '_', ' ', $action ) ) );

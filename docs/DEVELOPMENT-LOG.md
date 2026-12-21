@@ -1739,3 +1739,13 @@ Next step: provide `ProductsServicesList_HOS_Bakery_LLC_12_11_2026.csv` if the r
 - Connected Print packing lists to a manager-only PDF export generated from the selected day’s included deliveries. Kept the editable HTML checklist as Fill in packing lists. Verified PHP syntax, whitespace, one-page output, and multi-page output with repeated headers and no missing rows using standalone fixtures. Local authenticated download remains unverified.
 
 - Replaced the remaining webpage print button on the editable packing list with a PDF download. Both packing actions now return a PDF file. The editable form includes checkmarks, actual quantities, and shortage notes in the export. PHP lint, whitespace checks, and an isolated PDF endpoint fixture passed. Authenticated browser download remains unverified.
+
+- Manager calendar dates now list clickable customer names linking to the corresponding order details. Removed dozen totals from the calendar grid. PHP syntax and whitespace checks passed. Local visual verification remains pending.
+
+- Styled manager calendar customer links as chips and removed customer counts.
+
+- Added keyboard-accessible delivery previews to manager calendar chips, showing status and item quantities on hover or focus. Local visual verification remains pending.
+
+- Fixed manager calendar hover previews by enqueueing their script and shared preview styles on the calendar view. PHP and JavaScript syntax and whitespace checks passed.
+
+- Added manager calendar delivery dragging and a date-picker alternative with customer approval confirmation and Bakery Updates notifications. Added links and dates to overflow cells. Calendar moves exclude linked fulfillment, weekly sheets, and re-deliveries. PHP and JavaScript syntax and whitespace checks passed. Authenticated Local verification remains pending at the WordPress login screen.

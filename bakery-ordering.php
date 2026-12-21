@@ -1484,6 +1484,10 @@ function bakery_ordering_assets() {
 	wp_enqueue_script( 'bakery-ordering-cart', plugins_url( 'assets/js/cart.js', __FILE__ ), array(), filemtime( __DIR__ . '/assets/js/cart.js' ), true );
 	wp_enqueue_script( 'bakery-ordering-dashboard', plugins_url( 'assets/js/dashboard.js', __FILE__ ), array(), filemtime( __DIR__ . '/assets/js/dashboard.js' ), true );
 	$view = sanitize_key( bakery_ordering_customer_input( $_GET, 'view' ) );
+	if ( 'manager-calendar' === $view && bakery_ordering_can_manage_orders() && 'customer' !== sanitize_key( bakery_ordering_customer_input( $_GET, 'mode' ) ) ) {
+		wp_enqueue_style( 'bakery-ordering-order-actions', plugins_url( 'assets/css/order-actions.css', __FILE__ ), array( 'bakery-ordering-dashboard' ), filemtime( __DIR__ . '/assets/css/order-actions.css' ) );
+		wp_enqueue_script( 'bakery-ordering-catalog', plugins_url( 'assets/js/catalog.js', __FILE__ ), array(), filemtime( __DIR__ . '/assets/js/catalog.js' ), true );
+	}
 	wp_enqueue_style( 'bakery-ordering-messenger', plugins_url( 'assets/css/messenger.css', __FILE__ ), array(), filemtime( __DIR__ . '/assets/css/messenger.css' ) );
 	wp_enqueue_script( 'bakery-ordering-messenger', plugins_url( 'assets/js/messenger.js', __FILE__ ), array(), filemtime( __DIR__ . '/assets/js/messenger.js' ), true );
 	if ( in_array( $view, array( 'order-history', 'report-problem' ), true ) || ( bakery_ordering_can_manage_orders() && 'customer' !== sanitize_key( bakery_ordering_customer_input( $_GET, 'mode' ) ) ) ) {

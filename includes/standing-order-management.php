@@ -414,6 +414,7 @@ function bakery_ordering_standing_manager_history( $orders ) {
 		'closure_handled' => 'Closure request handled',
 		'closure_canceled_by_manager' => 'Delivery canceled by bakery for closure',
 		'closure_moved_by_manager' => 'Delivery moved by bakery',
+		'calendar_moved_by_manager' => 'Delivery moved by bakery',
 		'closure_notice_sent' => 'Closure notice sent',
 		'report_shortage' => 'Delivery shortage reported',
 		'correct_delivery' => 'Delivery shortage reviewed',

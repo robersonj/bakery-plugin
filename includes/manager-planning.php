@@ -101,6 +101,7 @@ function bakery_ordering_plan_standing_row( $delivery, $owner, $linked ) {
 		'affected'        => $expected && 'delivered' !== $status && ( $items || $invalid ) && ! $delivery['closure_handled'],
 		'closure_request' => $request,
 		'closure_target' => $row['target'],
+		'calendar_move_target' => ! $pending && ! $skipped && ! $linked && empty( $delivery['locked'] ) && in_array( $status, array( 'new', 'confirmed', 'flagged' ), true ) ? $row['target'] : array(),
 		'customer_closure_request' => $closed ? bakery_ordering_customer_closure_request( $row['target'], $date ) : array(),
 		'cutoff'          => $expected && ! $closed && ( $items || $invalid ) ? $delivery['cutoff'] : null,
 	);
@@ -131,6 +132,7 @@ function bakery_ordering_plan_woocommerce_row( $row, $order ) {
 		'affected'        => ! $void && 'delivered' !== $row['fulfillment'] && $items,
 		'closure_request' => false,
 		'closure_target' => $row['target'],
+		'calendar_move_target' => ! $void && in_array( $row['fulfillment'], array( 'new', 'confirmed', 'flagged' ), true ) ? $row['target'] : array(),
 		'customer_closure_request' => $closed ? bakery_ordering_customer_closure_request( $row['target'], $date, $order ) : array(),
 		'cutoff'          => null,
 	);

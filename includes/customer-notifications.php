@@ -448,6 +448,9 @@ add_action( 'admin_post_bakery_ordering_customer_closure_request', 'bakery_order
 /** Label current updates and identify older approvals from the saved request. */
 function bakery_ordering_closure_update_label( $update, $customer_id ) {
 	$type = $update['type'] ?? '';
+	if ( 'delivery_moved' === $type ) {
+		return 'Date change confirmed';
+	}
 	if ( 'closure_request_approved' === $type || in_array( $update['title'] ?? '', array( 'Cancellation request approved', 'Delivery date request approved' ), true ) ) {
 		return 'Request approved';
 	}
