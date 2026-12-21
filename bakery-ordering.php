@@ -1486,7 +1486,7 @@ function bakery_ordering_assets() {
 	$view = sanitize_key( bakery_ordering_customer_input( $_GET, 'view' ) );
 	if ( 'manager-calendar' === $view && bakery_ordering_can_manage_orders() && 'customer' !== sanitize_key( bakery_ordering_customer_input( $_GET, 'mode' ) ) ) {
 		wp_enqueue_style( 'bakery-ordering-order-actions', plugins_url( 'assets/css/order-actions.css', __FILE__ ), array( 'bakery-ordering-dashboard' ), filemtime( __DIR__ . '/assets/css/order-actions.css' ) );
-		wp_enqueue_script( 'bakery-ordering-catalog', plugins_url( 'assets/js/catalog.js', __FILE__ ), array(), filemtime( __DIR__ . '/assets/js/catalog.js' ), true );
+		wp_enqueue_script( 'bakery-ordering-manager-calendar', plugins_url( 'assets/js/manager-calendar.js', __FILE__ ), array(), filemtime( __DIR__ . '/assets/js/manager-calendar.js' ), true );
 	}
 	wp_enqueue_style( 'bakery-ordering-messenger', plugins_url( 'assets/css/messenger.css', __FILE__ ), array(), filemtime( __DIR__ . '/assets/css/messenger.css' ) );
 	wp_enqueue_script( 'bakery-ordering-messenger', plugins_url( 'assets/js/messenger.js', __FILE__ ), array(), filemtime( __DIR__ . '/assets/js/messenger.js' ), true );
@@ -1665,6 +1665,7 @@ function bakery_ordering_icon( $name ) {
 		'user-add' => '<circle cx="9" cy="7" r="4"/><path d="M2 22v-2a8 8 0 0 1 14-5.3M19 12v8m-4-4h8"/>',
 		'truck' => '<path d="M2 5h12v13H2zM14 9h4l4 5v4h-8"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="19" r="2"/>',
 		'delete' => '<path d="M3 6h18m-2 0-.9 14H5.9L5 6m4 0V4h6v2m-5 4v6m4-6v6"/>',
+		'view' => '<path d="M2 13s4-7 10-7 10 7 10 7-4 7-10 7S2 13 2 13z"/><circle cx="12" cy="13" r="3"/>',
 		'upload' => '<path d="M12 16V3m-5 5 5-5 5 5M4 15v5a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-5"/>',
 		'edit' => '<path d="m4 16 12-12q2-2 4 0t0 4L8 20l-5 1zM14 6l4 4"/>',
 		'duplicate' => '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>',

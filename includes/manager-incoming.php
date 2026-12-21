@@ -563,22 +563,56 @@ add_action( 'admin_post_bakery_ordering_manager_closure', 'bakery_ordering_handl
 add_action( 'admin_post_nopriv_bakery_ordering_manager_closure', 'bakery_ordering_handle_manager_closure' );
 
 function bakery_ordering_handle_calendar_move() {
+	$background = '1' === bakery_ordering_customer_input( $_POST, 'background' );
 	if ( 'POST' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) || ! bakery_ordering_can_manage_orders() ) {
+		if ( $background ) {
+			wp_send_json_error( array( 'message' => 'Your manager session has expired. Sign in and try again.' ), 403 );
+		}
 		wp_die( esc_html__( 'Manager access is required.', 'bakery-ordering' ), '', array( 'response' => 403 ) );
 	}
+	if ( $background && ! wp_verify_nonce( bakery_ordering_customer_input( $_POST, '_wpnonce' ), 'bakery_ordering_calendar_move' ) ) {
+		wp_send_json_error( array( 'message' => 'The calendar session expired. Reload the calendar and try again.' ), 403 );
+	}
 	check_admin_referer( 'bakery_ordering_calendar_move' );
-	$target = bakery_ordering_manager_incoming_target( $_POST );
+	$source = bakery_ordering_customer_input( $_POST, 'source' );
+	$id = absint( bakery_ordering_customer_input( $_POST, 'order_id' ) );
+	$old_date = bakery_ordering_clean_product_date( bakery_ordering_customer_input( $_POST, 'delivery_date' ) );
+	$target = 'weekly' === $source && $id && $old_date ? array( 'source' => 'weekly', 'order_id' => $id, 'delivery_date' => $old_date ) : bakery_ordering_manager_incoming_target( $_POST );
 	$date = bakery_ordering_clean_product_date( bakery_ordering_customer_input( $_POST, 'new_date' ) );
 	if ( ! $target || ! $date || '1' !== bakery_ordering_customer_input( $_POST, 'customer_approved' ) ) {
+		if ( $background ) {
+			wp_send_json_error( array( 'message' => 'The order or destination date was missing.' ), 400 );
+		}
 		wp_die( esc_html__( 'Confirm customer approval and choose a delivery date.', 'bakery-ordering' ), '', array( 'response' => 400 ) );
 	}
-	$result = bakery_ordering_manager_resolve_closure( $target, 'move', $date, '', false, '', true );
+	$linked = 'standing' === $source && $id && $old_date && ! empty( ( (array) get_post_meta( $id, '_bo_fulfilled_orders', true ) )[ $old_date ] );
+	$result = $target && ( 'weekly' === $source || $linked )
+		? bakery_ordering_calendar_move_linked( $source, $id, $old_date, $date )
+		: bakery_ordering_manager_resolve_closure( $target, 'move', $date, '', false, '', true );
 	if ( is_array( $result ) ) {
 		bakery_ordering_notify_customer( $result['customer_id'], $result['notification_type'], $result['subject'], $result['message'], $result['notification_url'], $result['notification_key'] );
 		bakery_ordering_record_manager_event( 'Delivery moved by bakery', $result['message'], bakery_ordering_manager_calendar_url( $date ) );
 		$result = 'moved';
 	}
-	wp_safe_redirect( bakery_ordering_manager_calendar_url( $date, array( 'bo_calendar_move' => $result ) ), 303 );
+	$calendar_day = bakery_ordering_clean_product_date( bakery_ordering_customer_input( $_POST, 'calendar_day' ) );
+	if ( $background ) {
+		$errors = array(
+			'invalid_date' => 'That delivery date is closed, in the past, or past the standing order cutoff.',
+			'product_unavailable' => 'An item on this weekly order is unavailable on the selected date.',
+			'date_occupied' => 'This standing order already has a delivery on the selected date.',
+			'stale' => 'The order changed or is no longer eligible to move.',
+			'busy' => 'This order is being updated. Try the drop again.',
+			'save_failed' => 'WordPress could not save the delivery date.',
+		);
+		if ( 'moved' !== $result ) {
+			wp_send_json_error( array( 'message' => $errors[ $result ] ?? 'This delivery cannot be moved.' ), 409 );
+		}
+		wp_send_json_success( array(
+			'result' => $result,
+			'calendar_url' => wp_make_link_relative( bakery_ordering_manager_calendar_url( $calendar_day ?: $date, array( 'bo_calendar_move' => $result ) ) ),
+		) );
+	}
+	wp_safe_redirect( bakery_ordering_manager_calendar_url( $calendar_day ?: $date, array( 'bo_calendar_move' => $result ) ), 303 );
 	exit;
 }
 add_action( 'admin_post_bakery_ordering_calendar_move', 'bakery_ordering_handle_calendar_move' );

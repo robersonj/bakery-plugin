@@ -101,7 +101,7 @@ function bakery_ordering_plan_standing_row( $delivery, $owner, $linked ) {
 		'affected'        => $expected && 'delivered' !== $status && ( $items || $invalid ) && ! $delivery['closure_handled'],
 		'closure_request' => $request,
 		'closure_target' => $row['target'],
-		'calendar_move_target' => ! $pending && ! $skipped && ! $linked && empty( $delivery['locked'] ) && in_array( $status, array( 'new', 'confirmed', 'flagged' ), true ) ? $row['target'] : array(),
+		'calendar_move_target' => ! $pending && ! $skipped && ( $linked ? ( 'bo-fulfillment' === $linked->get_status() && 'ready' === $linked->get_meta( '_bo_fulfillment_state' ) ) : ( empty( $delivery['locked'] ) && empty( $delivery['moved_delivery'] ) ) ) && in_array( $status, array( 'new', 'confirmed', 'flagged' ), true ) ? $row['target'] : array(),
 		'customer_closure_request' => $closed ? bakery_ordering_customer_closure_request( $row['target'], $date ) : array(),
 		'cutoff'          => $expected && ! $closed && ( $items || $invalid ) ? $delivery['cutoff'] : null,
 	);
@@ -268,6 +268,9 @@ function bakery_ordering_manager_plan_rows( $from, $to, $include_pending = true 
 		$order_id = (int) get_post_meta( $id, '_bo_woocommerce_order_id', true );
 		$order = $confirmed && $order_id && function_exists( 'wc_get_order' ) ? wc_get_order( $order_id ) : false;
 		$key = 'weekly:' . $id;
+		$can_move = $confirmed
+			? ( $order && 'bo-fulfillment' === $order->get_status() && 'ready' === $order->get_meta( '_bo_fulfillment_state' ) )
+			: ! $order_id && in_array( $status, array( 'submitted', 'pending_late_approval' ), true );
 		$items = $order ? bakery_ordering_plan_wc_items( $order, true ) : bakery_ordering_plan_standing_items( (array) get_post_meta( $id, '_bo_items', true ) );
 		if ( ! $order ) {
 			$icing = bakery_ordering_weekly_icing_quantities( $id );
@@ -283,6 +286,7 @@ function bakery_ordering_manager_plan_rows( $from, $to, $include_pending = true 
 			'items' => $items,
 			'flags' => array( $confirmed ? 'Confirmed' : ( 'pending_late_approval' === $status ? 'Late Request' : 'Awaiting confirmation' ) ),
 			'url' => $order ? $order->get_edit_order_url() : bakery_ordering_manager_url( 'manager-incoming' ) . '#weekly-' . $id,
+			'calendar_move_target' => $can_move ? array( 'source' => 'weekly', 'order_id' => $id, 'delivery_date' => get_post_meta( $id, '_bo_delivery_date', true ) ) : array(),
 			'included' => $confirmed, 'affected' => false, 'closure_request' => false, 'cutoff' => null,
 			'awaiting_confirmation' => ! $confirmed,
 		);

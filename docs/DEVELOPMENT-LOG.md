@@ -1749,3 +1749,27 @@ Next step: provide `ProductsServicesList_HOS_Bakery_LLC_12_11_2026.csv` if the r
 - Fixed manager calendar hover previews by enqueueing their script and shared preview styles on the calendar view. PHP and JavaScript syntax and whitespace checks passed.
 
 - Added manager calendar delivery dragging and a date-picker alternative with customer approval confirmation and Bakery Updates notifications. Added links and dates to overflow cells. Calendar moves exclude linked fulfillment, weekly sheets, and re-deliveries. PHP and JavaScript syntax and whitespace checks passed. Authenticated Local verification remains pending at the WordPress login screen.
+
+- Replaced native calendar link dragging with a dedicated pointer-based calendar script, visible grips, and drop highlights. Pointer gesture fixture, JavaScript syntax, PHP syntax, and whitespace checks passed. Authenticated Local visual verification remains pending.
+
+- Expanded calendar dragging to confirmed weekly orders and ready linked standing deliveries, which were previously excluded. Linked changes update both the source record and WooCommerce under a transaction. Removed pointer interception from the date overlay. PHP and JavaScript syntax, pointer gesture fixture, and whitespace checks passed. Authenticated Local verification remains pending.
+
+- Removed calendar Move controls and confirmation dialogs. Dropping an eligible chip now immediately saves the date change and sends the customer update. The manager is assumed to have obtained customer approval beforehand.
+
+- Enabled dragging for submitted weekly orders and pending late requests while retaining their approval status. PHP lint and the simulated pointer drop passed. Local HTTP access was unavailable. Next, verify with a submitted weekly order in the authenticated calendar.
+
+- Calendar drops now save in the background and update the calendar grid and day panel in place. The selected day and horizontal scroll position are preserved. PHP and JavaScript syntax, whitespace, and a simulated background drop passed. Next, verify the in-place update in the authenticated Local calendar.
+
+- Calendar drops now display the chip at the destination immediately while saving in the background. Failed requests restore the previous display, and invalid drops explain the allowed destination. The simulated drop verified the immediate placement and server reconciliation. Live calendar verification remains pending.
+
+- Calendar drops now post to a same-origin endpoint and receive a JSON response directly from the save handler. Manager session and nonce failures report actionable errors. Verified syntax and the simulated background drop. Local was unreachable, so the reported save failure could not be reproduced live.
+
+- Separated the calendar save response from the calendar redraw. A successful save keeps the chip at its destination even if loading updated calendar details fails. Verified the live endpoint rejection without a manager session, plus syntax and a simulated successful drop. An authenticated save still needs verification with a test delivery.
+
+- Calendar redraws now verify that the returned grid contains the saved delivery at its destination. Save rejections return their specific reason directly. Verified a real Local database move from December 31 to December 30 using a temporary submitted weekly order, then removed the fixture. PHP and JavaScript syntax and whitespace checks passed. The original order’s browser drop remains unverified.
+
+- Matched the browser drop encoding to the form-encoded request verified against Local. An authenticated HTTP test moved a temporary confirmed weekly order from December 31 to December 30, verified its chip in the destination cell, and verified one Bakery Updates notification. Removed the temporary order, customer, and login session after testing.
+
+- Added side-by-side View and Delete controls to calendar previews. Previews remain open while hovered or focused. View uses the existing order URL and Delete is disabled until its action is defined. Syntax and whitespace checks passed.
+
+- Calendar month navigation, Today, and date selection now update the calendar in place and support browser history. JavaScript syntax and whitespace checks passed.

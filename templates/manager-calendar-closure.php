@@ -23,7 +23,6 @@ $notices = array(
 $ok = in_array( $result, array( 'closure_saved', 'closure_removed' ), true );
 ?>
 <div class="bo-calendar-closure-form">
-	<h3>Closures</h3>
 	<?php if ( isset( $notices[ $result ] ) ) : ?><p class="bo-manager-notice<?php echo $ok ? '' : ' bo-manager-error'; ?>" role="<?php echo $ok ? 'status' : 'alert'; ?>"><?php echo esc_html( $notices[ $result ] ); ?></p><?php endif; ?>
 	<?php if ( $draft ) :
 		$entry  = $draft['closure'];

@@ -9,6 +9,142 @@ function bakery_ordering_manager_calendar_url( $date, $args = array() ) {
 	return bakery_ordering_manager_url( 'manager-calendar', array( 'month' => substr( $date, 0, 7 ), 'day' => $date ) + $args ) . '#bo-manager-calendar-day';
 }
 
+/** Move a saved weekly or linked standing fulfillment order with its source record. */
+function bakery_ordering_calendar_move_linked( $source, $id, $old_date, $new_date ) {
+	if ( ! bakery_ordering_can_manage_orders() || ! in_array( $source, array( 'weekly', 'standing' ), true ) ) {
+		return 'unavailable';
+	}
+	$customer = (int) get_post_meta( $id, '_bo_customer_id', true );
+	if ( ! $customer ) {
+		return 'stale';
+	}
+	return bakery_ordering_with_standing_customer_lock( $customer, static function () use ( $source, $id, $old_date, $new_date, $customer ) {
+		global $wpdb;
+		wp_cache_delete( $id, 'post_meta' );
+		$today = bakery_ordering_now()->setTimezone( wp_timezone() )->format( 'Y-m-d' );
+		if ( $customer !== (int) get_post_meta( $id, '_bo_customer_id', true ) || $old_date < $today
+			|| ! $new_date || $new_date === $old_date || $new_date < $today || bakery_ordering_is_closed( $new_date ) ) {
+			return 'invalid_date';
+		}
+		$links = array();
+		$pending_weekly = false;
+		if ( 'weekly' === $source ) {
+			$status = get_post_meta( $id, '_bo_status', true );
+			$pending_weekly = in_array( $status, array( 'submitted', 'pending_late_approval' ), true );
+			if ( 'bo_weekly_order' !== get_post_type( $id ) || 'private' !== get_post_status( $id )
+				|| ( ! $pending_weekly && 'confirmed' !== $status ) || $old_date !== get_post_meta( $id, '_bo_delivery_date', true ) ) {
+				return 'stale';
+			}
+			$wc_id = (int) get_post_meta( $id, '_bo_woocommerce_order_id', true );
+			$order = $wc_id && function_exists( 'wc_get_order' ) ? wc_get_order( $wc_id ) : null;
+			if ( ( $pending_weekly && $wc_id ) || ( ! $pending_weekly && ( ! $order || $id !== (int) $order->get_meta( '_bo_weekly_order_id' )
+				|| $customer !== (int) $order->get_customer_id() || $old_date !== $order->get_meta( '_bo_delivery_date' ) ) ) ) {
+				return 'stale';
+			}
+			if ( $new_date !== bakery_ordering_weekly_open_date( new DateTimeImmutable( $new_date, wp_timezone() ) ) ) {
+				return 'invalid_date';
+			}
+			foreach ( (array) get_post_meta( $id, '_bo_items', true ) as $product => $quantity ) {
+				if ( $quantity && bakery_ordering_weekly_product_exclusion( $product, $new_date ) ) {
+					return 'product_unavailable';
+				}
+			}
+		} else {
+			$links = (array) get_post_meta( $id, '_bo_fulfilled_orders', true );
+			if ( 'bo_standing_order' !== get_post_type( $id ) || ! empty( $links[ $new_date ] ) ) {
+				return 'date_occupied';
+			}
+			$order = bakery_ordering_manager_linked_delivery_order( $id, $old_date, $customer, absint( $links[ $old_date ] ?? 0 ) );
+			foreach ( bakery_ordering_get_deliveries( $customer, $new_date, $new_date ) as $delivery ) {
+				if ( (int) $delivery['standing_order']->ID === $id && ! $delivery['skipped'] ) {
+					return 'date_occupied';
+				}
+			}
+			$statuses = (array) get_post_meta( $id, '_bo_delivery_status', true );
+			if ( ! in_array( $statuses[ $old_date ] ?? 'confirmed', array( 'new', 'confirmed', 'flagged' ), true ) ) {
+				return 'stale';
+			}
+		}
+		if ( ! $pending_weekly && ( ! $order || 'bo-fulfillment' !== $order->get_status() || 'ready' !== $order->get_meta( '_bo_fulfillment_state' )
+			|| ! in_array( $order->get_meta( '_bo_fulfillment_status' ) ?: 'confirmed', array( 'new', 'confirmed', 'flagged' ), true ) ) ) {
+			return 'stale';
+		}
+		$message = sprintf( 'Your delivery has been moved from %s to %s as approved.', bakery_ordering_format_calendar_date( $old_date ), bakery_ordering_format_calendar_date( $new_date ) );
+		if ( false === $wpdb->query( 'START TRANSACTION' ) ) {
+			return 'save_failed';
+		}
+		try {
+			if ( $order ) {
+				$order->update_meta_data( '_bo_delivery_date', $new_date );
+				$order->save();
+				$order->read_meta_data( true );
+				if ( $new_date !== $order->get_meta( '_bo_delivery_date' ) ) {
+					throw new RuntimeException( 'Could not save delivery date.' );
+				}
+			}
+			$now = bakery_ordering_now()->setTimezone( wp_timezone() );
+			if ( 'weekly' === $source ) {
+				$history = bakery_ordering_standing_order_history( get_post_meta( $id, '_bo_history', true ), 'calendar_moved_by_manager', get_current_user_id(), $now, array( 'date' => $old_date, 'moved_to' => $new_date ) );
+				bakery_ordering_weekly_save( $id, array( 'delivery_date' => $new_date, 'history' => $history ) );
+			} else {
+				$items = array();
+				foreach ( $order->get_items() as $line ) {
+					$product = absint( $line->get_meta( '_bo_catalog_product_id' ) );
+					if ( $product ) {
+						$items[ $product ] = (int) $line->get_quantity();
+					}
+				}
+				if ( ! $items ) {
+					throw new RuntimeException( 'Missing standing delivery items.' );
+				}
+				$changes = (array) get_post_meta( $id, '_bo_overrides', true );
+				$origin = $old_date;
+				foreach ( $changes as $source_date => $change ) {
+					if ( 'moved' === ( $change['closure_action'] ?? '' ) && $old_date === ( $change['moved_to'] ?? '' ) ) {
+						$origin = $source_date;
+						break;
+					}
+				}
+				$changes[ $origin ] = array_merge( $changes[ $origin ] ?? array(), array(
+					'closure_action' => 'moved', 'skip' => true, 'moved_to' => $new_date, 'moved_items' => $items,
+					'handled_by' => get_current_user_id(), 'handled_at' => $now->format( DATE_ATOM ),
+				) );
+				if ( ! bakery_ordering_write_standing_order_change( $id, '_bo_overrides', $changes, 'calendar_moved_by_manager', get_current_user_id(), $now, array( 'date' => $old_date, 'moved_to' => $new_date ) ) ) {
+					throw new RuntimeException( 'Could not save standing delivery.' );
+				}
+				$links[ $new_date ] = $links[ $old_date ];
+				unset( $links[ $old_date ] );
+				if ( ! update_post_meta( $id, '_bo_fulfilled_orders', $links ) ) {
+					throw new RuntimeException( 'Could not update fulfillment link.' );
+				}
+				$statuses = (array) get_post_meta( $id, '_bo_delivery_status', true );
+				if ( isset( $statuses[ $old_date ] ) ) {
+					$statuses[ $new_date ] = $statuses[ $old_date ];
+					unset( $statuses[ $old_date ] );
+					if ( ! update_post_meta( $id, '_bo_delivery_status', $statuses ) ) {
+						throw new RuntimeException( 'Could not update delivery status.' );
+					}
+				}
+			}
+			if ( ( $order && ! $order->add_order_note( $message, false, true ) ) || false === $wpdb->query( 'COMMIT' ) ) {
+				throw new RuntimeException( 'Could not commit delivery change.' );
+			}
+		} catch ( Throwable $error ) {
+			$wpdb->query( 'ROLLBACK' );
+			clean_post_cache( $id );
+			if ( class_exists( 'WC_Cache_Helper' ) ) {
+				WC_Cache_Helper::invalidate_cache_group( 'orders' );
+			}
+			return 'save_failed';
+		}
+		return array(
+			'customer_id' => $customer, 'notification_type' => 'delivery_moved', 'subject' => 'Bakery moved your delivery',
+			'message' => $message, 'notification_url' => 'standing' === $source ? bakery_ordering_customer_delivery_url( $id, $new_date ) : ( $order ? $order->get_view_order_url() : bakery_ordering_standing_url( 'weekly-order' ) ),
+			'notification_key' => implode( ':', array( 'calendar', $source, $id, $old_date, $new_date ) ),
+		);
+	} );
+}
+
 function bakery_ordering_calendar_dozen_quantity( $item ) {
 	$unit = strtolower( trim( $item['unit'] ) );
 	if ( in_array( $unit, array( 'dozen', 'doz', 'dz' ), true ) ) {
