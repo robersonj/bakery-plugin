@@ -52,6 +52,7 @@ function bakery_ordering_manager_snapshot() {
 		'tomorrow'   => $tomorrow,
 		'last'       => $last,
 		'new'        => $new,
+		'weekly_pending' => bakery_ordering_weekly_pending(),
 		'deliveries' => array(),
 		'conflicts'  => array(),
 		'approvals'  => count( array_filter( $orders, 'bakery_ordering_standing_needs_review' ) ),
@@ -108,7 +109,7 @@ function bakery_ordering_manager_snapshot() {
 function bakery_ordering_attention_counts() {
 	$snapshot = bakery_ordering_manager_snapshot();
 	return $snapshot ? array(
-		'new'       => count( $snapshot['new'] ),
+		'new'       => count( $snapshot['new'] ) + count( $snapshot['weekly_pending'] ),
 		'approvals' => $snapshot['approvals'],
 		'problems'  => $snapshot['problems'],
 		'conflicts' => count( $snapshot['conflicts'] ),

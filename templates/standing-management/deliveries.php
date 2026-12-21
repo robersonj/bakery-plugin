@@ -31,18 +31,28 @@ $heading = bakery_ordering_standing_date_label( $date, 'l, F j, Y' );
 $date_url = bakery_ordering_standing_management_url( 'deliveries', array( 'delivery_date' => $date ) );
 $hold_count = count( array_filter( $rows, static function ( $row ) { return ! $row['included']; } ) );
 if ( $sheet ) :
+	$print_labels = array( 'production' => 'Print production sheet', 'deliveries' => 'Print delivery sheets', 'packing' => 'Print packing lists' );
 	?>
 	<div class="bo-manager-order-actions bo-plan-tools">
 		<a class="bo-button" href="<?php echo esc_url( $date_url ); ?>">Back to Production &amp; Deliveries</a>
-		<button type="button" class="bo-button bo-primary" data-bo-print hidden>Print <?php echo 'production' === $sheet ? 'production sheet' : 'delivery sheets'; ?></button>
-		<noscript><p>Use your browser’s Print command.</p></noscript>
+		<?php if ( 'packing' === $sheet ) : ?>
+			<button type="submit" form="bo-packing-pdf-form" class="bo-button bo-primary">Download packing list PDF</button>
+		<?php else : ?>
+			<button type="button" class="bo-button bo-primary" data-bo-print hidden><?php echo esc_html( $print_labels[ $sheet ] ); ?></button>
+			<noscript><p>Use your browser’s Print command.</p></noscript>
+		<?php endif; ?>
 	</div>
 	<?php if ( 'production' === $sheet ) : ?>
 		<h1>Production sheet</h1><h2><?php echo esc_html( $heading ); ?></h2>
+		<?php if ( array_filter( $rows, static function ( $row ) { return in_array( 'Late Request', $row['flags'], true ); } ) ) : ?>
+			<p class="bo-weekly-warning">Late weekly requests are awaiting approval for this delivery date. Their quantities are excluded from this sheet.</p>
+		<?php endif; ?>
 		<?php if ( $closure ) : ?><p><strong><?php echo esc_html( 'Bakery closed · ' . $closure['label'] ); ?></strong></p><?php endif; ?>
 		<?php if ( $hold_count ) : ?><p><?php echo esc_html( sprintf( _n( '%d delivery is outside the production totals. See the selected day for details.', '%d deliveries are outside the production totals. See the selected day for details.', $hold_count, 'bakery-ordering' ), $hold_count ) ); ?></p><?php endif; ?>
 		<?php require __DIR__ . '/production-totals.php'; ?>
-	<?php else :
+	<?php elseif ( 'packing' === $sheet ) :
+		require __DIR__ . '/packing-lists.php';
+	else :
 		if ( ! $groups ) : ?><h1>Delivery sheets</h1><h2><?php echo esc_html( $heading ); ?></h2><p>No deliveries scheduled for printing.</p><?php endif;
 		require __DIR__ . '/delivery-groups.php';
 	endif;
@@ -83,6 +93,8 @@ endif;
 		<p><?php echo esc_html( sprintf( _n( '%d customer', '%d customers', $day_summary['customers'], 'bakery-ordering' ), $day_summary['customers'] ) . ' · ' . bakery_ordering_plan_quantity( array( 'qty' => $day_summary['dozens'], 'unit' => 'Dozen' ) ) ); ?></p></div>
 	<div class="bo-manager-order-actions bo-plan-tools">
 		<a class="bo-button bo-primary" href="<?php echo esc_url( add_query_arg( 'sheet', 'production', $date_url ) ); ?>"><?php echo bakery_ordering_icon( 'print' ); ?> Print production sheet</a>
+		<a class="bo-button" href="<?php echo esc_url( bakery_ordering_packing_pdf_url( $date ) ); ?>"><?php echo bakery_ordering_icon( 'print' ); ?> Print packing lists (PDF)</a>
+		<a class="bo-button" href="<?php echo esc_url( add_query_arg( 'sheet', 'packing', $date_url ) ); ?>">Fill in packing lists</a>
 		<a class="bo-button" href="<?php echo esc_url( add_query_arg( 'sheet', 'deliveries', $date_url ) ); ?>"><?php echo bakery_ordering_icon( 'print' ); ?> Print delivery sheets</a>
 	</div>
 </header>
@@ -108,6 +120,6 @@ if ( $waiting ) : ?>
 	<section class="bo-plan-customer-list">
 		<h3>Deliveries by customer</h3>
 		<?php if ( ! $groups ) : ?><p>No deliveries on this date.</p><?php endif; ?>
-		<?php require __DIR__ . '/delivery-groups.php'; ?>
+		<?php $collapse_delivery_groups = true; require __DIR__ . '/delivery-groups.php'; ?>
 	</section>
 </div>

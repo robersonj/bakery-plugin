@@ -21,6 +21,8 @@ $closures[] = array( 'start' => '', 'end' => '', 'label' => '' );
 		<div class="notice <?php echo 'saved' === $result ? 'notice-success' : 'notice-error'; ?>"><p><?php echo esc_html( $notices[ $result ] ); ?></p></div>
 	<?php endif; ?>
 
+	<?php require __DIR__ . '/weekly-order-settings.php'; ?>
+
 	<h2>Delivery schedule</h2>
 	<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 		<?php wp_nonce_field( 'bakery_ordering_save_standing_order_settings' ); ?>

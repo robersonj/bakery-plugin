@@ -26,6 +26,16 @@ $tiles = array(
 <?php if ( ! bakery_ordering_can_access_wholesale( $user->ID ) ) : ?>
 	<p class="bo-card">Customer preview. Delivery schedules and updates appear here for approved wholesale accounts.</p>
 <?php else : ?>
+<?php if ( bakery_ordering_weekly_settings()['enabled'] ) :
+	$weekly_cycle = bakery_ordering_weekly_cycles();
+	$weekly_order = bakery_ordering_weekly_for_cycle( $user->ID, $weekly_cycle['week_key'] );
+	$weekly_next = ! $weekly_order && bakery_ordering_weekly_for_cycle( $user->ID, $weekly_cycle['d2']->modify( 'monday this week' )->format( 'Y-m-d' ) );
+	$weekly_day = wp_date( 'l', $weekly_cycle['d1']->getTimestamp(), wp_timezone() );
+	?>
+	<div class="bo-weekly-dashboard-action">
+		<a class="bo-button bo-primary" href="<?php echo esc_url( bakery_ordering_standing_url( 'weekly-order', $weekly_next ? array( 'cycle' => 'next' ) : array() ) ); ?>"><?php echo esc_html( sprintf( $weekly_order || $weekly_next ? "View %s's weekly order" : "Start %s's weekly order", $weekly_day ) ); ?></a>
+	</div>
+<?php endif; ?>
 <section aria-labelledby="bo-customer-attention">
 	<h2 id="bo-customer-attention">Needs your attention</h2>
 	<div class="bo-customer-tiles">

@@ -31,7 +31,7 @@ $filter = bakery_ordering_customer_input( $_GET, 'filter' );
 $filter = isset( $filters[ $filter ] ) ? $filter : 'all';
 $context = array( 'return_view' => $view, 'return_filter' => $filter );
 $headings = array(
-	'standing-orders'     => array( 'Standing Orders', 'Review recurring deliveries, request schedule changes, or adjust a single delivery.' ),
+	'standing-orders'     => array( 'Standing Orders', 'Automatic recurring orders — set once and repeat every week' ),
 	'upcoming-deliveries' => array( 'Upcoming Deliveries', 'Review the deliveries generated from your standing orders and make one-off changes.' ),
 	'delivery-calendar'   => array( 'Delivery Calendar', 'See deliveries, adjustment deadlines, and shop closures in one place.' ),
 );

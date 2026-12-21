@@ -454,11 +454,18 @@ function bakery_ordering_project_standing_deliveries( $customer_id, $from, $to, 
 			if ( ! empty( $deliveries[ $target ][ $index ]['woocommerce_id'] ) ) {
 				continue;
 			}
-			$deliveries[ $target ][ $index ]['moved_delivery'] = true;
+			$row = &$deliveries[ $target ][ $index ];
+			$row['moved_delivery'] = true;
+			$weekday = strtolower( ( new DateTimeImmutable( $target, wp_timezone() ) )->format( 'l' ) );
 			foreach ( $items as $product_id => $quantity ) {
-				$deliveries[ $target ][ $index ]['items'][ $product_id ] = ( $deliveries[ $target ][ $index ]['items'][ $product_id ] ?? 0 ) + (int) $quantity;
+				$row['items'][ $product_id ] = ( $row['items'][ $product_id ] ?? 0 ) + (int) $quantity;
+				if ( false === bakery_ordering_validate_standing_quantity( $product_id, $weekday, $quantity )
+					&& ! in_array( $product_id, $row['invalid_products'], true ) ) {
+					$row['invalid_products'][] = $product_id;
+				}
 			}
-			$deliveries[ $target ][ $index ]['estimated_subtotal'] = bakery_ordering_estimate_standing_delivery( $deliveries[ $target ][ $index ]['items'], $customer_id );
+			$row['estimated_subtotal'] = $row['invalid_products'] ? null : bakery_ordering_estimate_standing_delivery( $row['items'], $customer_id );
+			unset( $row );
 		}
 	}
 	$deliveries = array_filter( $deliveries, static function ( $rows, $date ) use ( $from, $to ) {

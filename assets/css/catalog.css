@@ -118,7 +118,7 @@
 .bo-product-schedule-heading{color:#536159;font-size:14px;font-weight:600}
 .bo-product-schedule-recurring{display:flex;flex-direction:row!important;align-items:center;gap:5px;font-size:12px!important;font-weight:600!important;color:#536159!important}
 .bo-product-schedule-recurring input{width:14px!important;height:14px!important;padding:0!important}
-.bo-product-schedule-actions{display:flex;align-items:center;gap:6px}.bo-schedule-clear{height:20px;min-height:0;padding:1px 7px;border:1px solid var(--bakery_ordering_border_control);border-radius:999px;background:#f5f7f5;color:#4d6256;white-space:nowrap;cursor:pointer}.bo-dashboard button.bo-schedule-clear{font:600 9px/1 Arial,Helvetica,sans-serif}.bo-schedule-clear:hover{border-color:#4d7f68;background:#eaf1ec;color:#285c46}.bo-schedule-clear:focus-visible{outline:2px solid #75a68e;outline-offset:2px}
+.bo-product-schedule-actions{display:flex;align-items:center;flex-wrap:wrap;gap:6px}.bo-schedule-clear{height:20px;min-height:0;padding:1px 7px;border:1px solid var(--bakery_ordering_border_control);border-radius:999px;background:#f5f7f5;color:#4d6256;white-space:nowrap;cursor:pointer}.bo-dashboard button.bo-schedule-clear{font:600 9px/1 Arial,Helvetica,sans-serif}.bo-schedule-clear:hover{border-color:#4d7f68;background:#eaf1ec;color:#285c46}.bo-schedule-clear:focus-visible{outline:2px solid #75a68e;outline-offset:2px}
 .bo-attached-pricing-groups{display:grid;gap:5px;margin-top:12px;padding-top:10px;border-top:1px solid #eee9e4;color:#68716c;font-size:12px;font-weight:400}
 .bo-attached-pricing-groups>strong{font-size:12px;color:#536159}
 .bo-attached-pricing-group{display:flex;justify-content:space-between;gap:8px}

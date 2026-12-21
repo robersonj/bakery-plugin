@@ -1,0 +1,425 @@
+.bo-weekly-app [hidden] {
+	display: none !important;
+}
+
+.bo-weekly-dashboard-action {
+	display: flex;
+	margin: 0 0 1.25rem;
+}
+
+.bo-weekly-main.bo-main {
+	overflow: visible;
+	padding-block: 1.5rem;
+}
+
+.bo-weekly-heading,
+.bo-weekly-sheet-header,
+.bo-weekly-inline,
+.bo-weekly-summary,
+.bo-weekly-actions {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 0.75rem;
+}
+
+.bo-weekly-heading h1 {
+	font-size: clamp(1.7rem, 4vw, 2.5rem);
+	line-height: 1.15;
+}
+
+.bo-weekly-info,
+.bo-weekly-status,
+.bo-weekly-choices label {
+	padding: 0.75rem 1rem;
+	background: #edf5ef;
+	border: 1px solid var(--bakery_ordering_border_control);
+	border-radius: 12px;
+	color: #203d30;
+}
+
+.bo-weekly-app .is-amber {
+	color: #4d310b;
+	background: #fff1ce;
+	--bakery_ordering_border_control: #886324;
+}
+
+.bo-weekly-main :is(.bo-weekly-info, .bo-weekly-other, .bo-weekly-new, .bo-weekly-sheet, .bo-weekly-choices) {
+	margin-block: 1rem;
+}
+
+.bo-weekly-main :is(.bo-button, select, input[type="number"]),
+.bo-weekly-dashboard-action .bo-button {
+	min-width: 44px;
+	min-height: 44px;
+	font-size: 17px !important;
+	white-space: normal;
+	border: 1px solid var(--bakery_ordering_border_control);
+}
+
+.bo-weekly-main :is(select, input[type="number"]) {
+	border-radius: 8px;
+	padding: 0.35rem;
+	background: white;
+	color: #13271f;
+	font-family: inherit;
+}
+
+.bo-weekly-main :is(button, input, select, a):focus-visible {
+	outline: 3px solid #1b5949;
+	outline-offset: 3px;
+}
+
+.bo-weekly-main .bo-card h2 {
+	white-space: normal;
+}
+
+.bo-weekly-panel,
+.bo-weekly-choices {
+	border: 0;
+	margin: 0;
+	padding: 0;
+	min-inline-size: 0;
+}
+
+.bo-weekly-new-grid {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 1rem;
+	margin-top: 0.5rem;
+}
+
+.bo-weekly-main .bo-weekly-product.bo-card {
+	display: flex;
+	flex: 1 1 min(100%, 17rem);
+	flex-direction: column;
+	max-width: 21rem;
+	min-width: 0;
+	padding: 0;
+	overflow: hidden;
+	background: #fff;
+}
+
+.bo-weekly-photo {
+	position: relative;
+	display: grid;
+	place-items: center;
+	aspect-ratio: 16 / 9;
+	background: #f4eee5;
+	color: #6d5641;
+}
+
+.bo-weekly-photo img {
+	position: absolute;
+	inset: 0;
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.bo-weekly-photo > .bo-icon {
+	width: 52px;
+	height: 52px;
+}
+
+.bo-weekly-photo .bo-weekly-availability-chip {
+	position: absolute;
+	top: 10px;
+	right: 10px;
+}
+
+.bo-weekly-product-details {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 0.45rem;
+	padding: 1rem;
+}
+
+.bo-weekly-product-details h3 {
+	font-size: 1.25rem;
+	font-weight: 700;
+	overflow-wrap: anywhere;
+}
+
+.bo-weekly-product-description,
+.bo-weekly-product-rule {
+	color: #455c51;
+	font-size: 0.875rem;
+}
+
+.bo-weekly-product-order {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.65rem;
+	margin-top: auto;
+	padding-top: 0.75rem;
+}
+
+.bo-weekly-product-order > button {
+	flex-basis: 100%;
+}
+
+.bo-weekly-stepper {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+}
+
+.bo-weekly-stepper button {
+	width: 44px;
+	height: 44px;
+	border: 1px solid var(--bakery_ordering_border_control);
+	border-radius: 8px;
+	background: white;
+	font-size: 18px;
+}
+
+.bo-weekly-stepper input {
+	width: 68px;
+	text-align: center;
+	appearance: textfield;
+}
+
+.bo-weekly-stepper input::-webkit-inner-spin-button {
+	appearance: none;
+}
+
+.bo-weekly-columns,
+.bo-weekly-row {
+	display: grid;
+	grid-template-columns: minmax(110px, 1fr) minmax(75px, 0.4fr) minmax(164px, 0.8fr) minmax(78px, 0.4fr);
+	align-items: center;
+	gap: 0.5rem;
+	padding: 0.75rem;
+}
+
+.bo-weekly-columns {
+	font-weight: 700;
+	margin-top: 0.75rem;
+}
+
+.bo-weekly-row {
+	border-top: 1px solid var(--bakery_ordering_border_subtle);
+}
+
+.bo-weekly-columns > :last-child {
+	text-align: right;
+}
+
+.bo-weekly-row div > span {
+	display: block;
+}
+
+.bo-weekly-row.is-zero {
+	background: #f5f7f5;
+	color: #515c55;
+}
+
+.bo-weekly-row.is-added {
+	box-shadow: inset 4px 0 #4e816b;
+	background: #edf5ef;
+}
+
+.bo-weekly-line {
+	text-align: right;
+	font-variant-numeric: tabular-nums;
+}
+
+.bo-weekly-choices legend {
+	font-weight: bold;
+	margin-bottom: 0.5rem;
+}
+
+.bo-weekly-choices label {
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+	min-height: 56px;
+	cursor: pointer;
+	margin-bottom: 0.5rem;
+}
+
+.bo-weekly-choices label:has(input:checked) {
+	box-shadow: inset 0 0 0 2px currentColor;
+}
+
+.bo-weekly-choices input {
+	width: 1.25rem;
+	height: 1.25rem;
+	accent-color: #214d3f;
+	flex: none;
+}
+
+.bo-weekly-choices small {
+	display: block;
+	font-size: 16px;
+}
+
+.bo-weekly-summary {
+	position: sticky;
+	bottom: 0;
+	z-index: 2;
+	padding: 0.85rem;
+	padding-bottom: max(0.85rem, env(safe-area-inset-bottom));
+	background: #fff;
+	border: 1px solid var(--bakery_ordering_border_control);
+	border-radius: 12px;
+	box-shadow: 0 -4px 16px #203d301a;
+}
+
+body:has(.bo-messenger:not([hidden])) .bo-weekly-summary {
+	margin-inline-end: 68px;
+}
+
+.bo-weekly-summary button:disabled,
+.bo-weekly-product button:disabled {
+	cursor: default;
+	background: #edf2ee;
+	color: #34443a !important;
+}
+
+.bo-weekly-saved {
+	padding: 0;
+	list-style: none;
+}
+
+.bo-weekly-saved li {
+	display: flex;
+	justify-content: space-between;
+	gap: 0.75rem;
+	padding-block: 0.5rem;
+	border-top: 1px solid var(--bakery_ordering_border_subtle);
+}
+
+@media (max-width: 850px) {
+	.bo-weekly-columns {
+		display: none;
+	}
+
+	.bo-weekly-row {
+		grid-template-columns: minmax(164px, 1fr) auto;
+	}
+}
+
+@media (max-width: 600px) {
+	.bo-weekly-main .bo-card {
+		padding: 0.8rem;
+	}
+
+	.bo-weekly-summary > button {
+		flex: 1 1 100%;
+	}
+}
+
+.bo-weekly-row-end {
+	display: grid;
+	justify-items: end;
+	gap: 0.25rem;
+}
+
+.bo-weekly-row-end .bo-button {
+	padding: 0.35rem 0.6rem;
+}
+
+.bo-weekly-sheet [data-weekly-removed-note]:not(:empty) {
+	margin-top: 0.75rem;
+}
+
+.bo-weekly-sheet :is(.bo-weekly-category-title, .bo-weekly-seasonal-divider) {
+	font-family: inherit;
+	font-size: 13px;
+	font-weight: 700;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+}
+
+.bo-weekly-sheet .bo-weekly-category-title {
+	margin: 0.75rem 0 0;
+	padding: 0.5rem 0.75rem;
+	background: #1e3e33;
+	color: #d1e5da;
+	border-radius: 8px 8px 0 0;
+}
+
+.bo-weekly-sheet .bo-weekly-seasonal-divider {
+	display: flex;
+	align-items: center;
+	gap: 0.65rem;
+	margin: 0.5rem 0.75rem 0;
+	padding: 0.35rem 0;
+	color: #5a4224;
+}
+
+.bo-weekly-sheet .bo-weekly-seasonal-divider::after {
+	content: "";
+	flex: 1;
+	border-top: 1px solid #b6a588;
+}
+
+.bo-weekly-product-name {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 0.25rem 0.5rem;
+}
+
+.bo-weekly-availability-chip {
+	display: inline-block;
+	padding: 0.15rem 0.45rem;
+	border-radius: 999px;
+	background: #fff1ce;
+	color: #4d310b;
+	font-size: 0.8rem;
+	font-weight: 700;
+}
+
+.bo-weekly-row-quantity {
+	display: grid;
+	gap: 0.3rem;
+	min-width: 0;
+}
+.bo-weekly-row-quantity .bo-weekly-product-rule {
+	line-height: 1.35;
+}
+
+.bo-weekly-icing {
+	grid-column: 1 / -1;
+	padding: 0.65rem 0.85rem;
+	border-left: 3px solid #507d67;
+	border-radius: 8px;
+	background: #edf4ee;
+	color: #19382d;
+}
+.bo-weekly-icing label {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.4rem 0.65rem;
+	cursor: pointer;
+}
+.bo-weekly-icing input { width: 18px; height: 18px; accent-color: #275846; }
+.bo-weekly-icing strong { margin-left: auto; font-size: 0.85rem; }
+@media (prefers-reduced-motion: no-preference) {
+	.bo-weekly-icing:not([hidden]) { animation: bo-weekly-icing-reveal 150ms ease-out; }
+	@keyframes bo-weekly-icing-reveal {
+		from { opacity: 0; transform: translateY(-5px); }
+		to { opacity: 1; transform: translateY(0); }
+	}
+}
+
+.bo-weekly-icing:not([hidden]) {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.45rem 0.75rem;
+}
+.bo-weekly-icing .bo-weekly-stepper input {
+	width: 68px;
+	height: 44px;
+}
+.bo-weekly-icing small { flex-basis: 100%; }

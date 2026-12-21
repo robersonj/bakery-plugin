@@ -646,6 +646,15 @@
       const scheduleHeading = document.createElement('strong');
       scheduleHeading.className = 'bo-product-schedule-heading';
       scheduleHeading.textContent = 'Schedule Product (Optional)';
+      const seasonalLabel = document.createElement('label');
+      seasonalLabel.className = 'bo-product-schedule-recurring';
+      const seasonalInput = document.createElement('input');
+      seasonalInput.type = 'checkbox';
+      seasonalInput.name = 'product_seasonal';
+      seasonalInput.value = '1';
+      seasonalInput.checked = !!schedule.seasonal;
+      seasonalInput.setAttribute('aria-describedby', 'bo-product-seasonal-help');
+      seasonalLabel.append(seasonalInput, document.createTextNode('Seasonal product'));
       const recurringLabel = document.createElement('label');
       recurringLabel.className = 'bo-product-schedule-recurring';
       const recurringInput = document.createElement('input');
@@ -666,7 +675,7 @@
           input.dispatchEvent(new Event('input', { bubbles: true }));
         });
       });
-      scheduleActions.append(recurringLabel, clearDatesButton);
+      scheduleActions.append(seasonalLabel, recurringLabel, clearDatesButton);
       scheduleHeadingRow.append(scheduleHeading, scheduleActions);
       scheduleRow.appendChild(scheduleHeadingRow);
       [['product_start_date', 'Start date', schedule.start || ''], ['product_end_date', 'End date', schedule.end || '']].forEach(([name, labelText, value]) => {
@@ -683,7 +692,20 @@
       });
       const scheduleHint = document.createElement('p');
       scheduleHint.className = 'bo-product-schedule-hint';
-      scheduleHint.textContent = 'Leave both dates blank for year-round availability.';
+      scheduleHint.id = 'bo-product-seasonal-help';
+      const start = scheduleRow.querySelector('[name="product_start_date"]');
+      const end = scheduleRow.querySelector('[name="product_end_date"]');
+      const updateSeasonalDates = () => {
+        start.required = seasonalInput.checked;
+        end.required = seasonalInput.checked;
+        end.min = seasonalInput.checked ? start.value : '';
+        scheduleHint.textContent = seasonalInput.checked
+          ? 'Choose a start date and an end date before saving this seasonal product.'
+          : 'Leave both dates blank for year-round availability.';
+      };
+      seasonalInput.addEventListener('change', updateSeasonalDates);
+      start.addEventListener('input', updateSeasonalDates);
+      updateSeasonalDates();
       scheduleRow.appendChild(scheduleHint);
       availabilityField.appendChild(scheduleRow);
     }

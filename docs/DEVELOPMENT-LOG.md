@@ -1,5 +1,21 @@
 # Development log
 
+## Manager calendar date tiles
+
+- Removed cutoff reminders from the month grid and selected-day details. Extended date links, selection highlights, and keyboard focus outlines to the full height of each grid cell.
+- Set the date tile minimum height to 156px to match the approximate row height in the reference screenshot after removing the cutoff content.
+- PHP syntax and whitespace checks passed. The Local site was unreachable, so browser verification remains pending.
+
+## Manager calendar layout
+
+- Moved the selected date, closures, and deliveries above the full-width month grid. The details use three columns when space allows and wrap in narrower layouts.
+- PHP syntax and whitespace checks passed. The Local site was unreachable, so browser verification remains pending.
+
+## Manager calendar pending weekly orders
+
+- Added an awaiting-confirmation count to the manager's month view on each pending weekly order's saved delivery date. Pending orders stay visible in the day details and excluded from production totals.
+- PHP syntax and whitespace checks passed. Next verify the order expected on the 22nd in Local. The database connection was unavailable during this check.
+
 ## 2026-12-17 — Direct messaging tap actions, delete/hide labels, and sound mute toggle
 
 - Added a compact hover-revealed `···` ("More actions") trigger inside `.bakery_ordering_message_controls` on both own (left side) and received (right side) message bubbles—tightening icon sizes/spacing and clamping horizontal overflow so no bottom scrollbar appears—to open `openMessageActions()` on click alongside existing reaction, right-click, and keyboard shortcuts.
@@ -1655,3 +1671,71 @@ Next step: provide `ProductsServicesList_HOS_Bakery_LLC_12_11_2026.csv` if the r
 - Made Delete available for received messages as a per-account hide. Sent messages retain deletion for everyone. Reply now clearly labels its quote above the composer and keeps focus in place. Verified both menu items and the incoming-message quote in the Local popup. Confirmed deletion and sending a reply remain untested.
 
 - Added sender avatars beside incoming message groups in Messages and the popup. Customer logos use the existing avatar source with initials as a fallback. Bakery messages use the bakery mark. PHP lint, JavaScript syntax, and whitespace checks passed. Local visual verification remains pending.
+
+## 2026-12-18 — Weekly Order Sheet backend and manager confirmation
+
+- Added private weekly sheets, site-local cutoff and holiday shifting, catalog validation and preload, and dedicated Weekly Order Sheet settings. A customer-cycle lock protects submissions and moves.
+- Added the manager confirmation queue to Today and Incoming Orders. Confirmation writes and links a WooCommerce order in one transaction. Move and decline send Bakery Updates. Production and Calendar include confirmed quantities, and pending sheets stay outside production totals. Moved standing deliveries retain their quantities and flag weekday conflicts for review.
+- Verified in Local with temporary records. Checks covered cutoff and deadline boundaries, calendar year rollover, closure shifts, scheduled product eligibility, zero rows, selling increments, duplicate protection, manager confirmation and retry, WooCommerce pricing and fees, planning inclusion, manager queue rendering, move, decline, and Bakery Updates. PHP lint and whitespace checks passed.
+- Next step is to connect the customer-facing Weekly Order Sheet form and verify the layout and actions in a browser.
+
+## 2026-12-18 — Customer Weekly Order Sheet
+
+- Added the customer dashboard link and a separate Weekly Order route. The sheet shows prior quantities, eligible additions, removals, undo, and a running total. Late choices use the actual delivery date and keep separate quantities when switching dates. The next cycle is selected by default when available.
+- Connected the sheet to the existing submission endpoint. Added server checks for an empty sheet and changes to the displayed date or fee. Submission returns to the saved sheet and displays its status.
+- Verified Local route rendering, dashboard links, cutoff choices, empty submission rejection, on-time edits, and the manager confirmation gate with temporary records. WebKit checks at 390px and 1200px covered quantity steps, zero and undo, product additions, choice switching, submitted fields, 44px controls, and horizontal overflow. PHP lint, JavaScript syntax, and whitespace checks passed.
+- Next step is a walkthrough with a wholesale test account during the bakery's actual ordering window.
+
+- Added per-row removal to the customer Weekly Order Sheet. A submitted sheet carries removals forward to later preloads, and Add another product restores a removed row. Local checks covered saved removal, next-week preload, and restoration. WebKit checked the controls at 390px and 1200px. PHP lint, JavaScript syntax, and whitespace checks passed.
+
+- Alphabetized the customer Weekly Order Sheet, new products, and product picker by product name. Local WebKit checks at 390px and 1200px verified that adding or restoring a product keeps its alphabetical position. PHP lint, JavaScript syntax, and whitespace checks passed.
+
+- Kept the neighboring row in view when removing a product from a long Weekly Order Sheet. WebKit verified scroll position and keyboard focus at 390px and 1200px. JavaScript syntax and whitespace checks passed.
+
+- Excluded the Donuts category and its legacy Wholesale Donuts category from Weekly Order Sheet eligibility. The rule covers preload, product discovery, the picker, and submission. Standing-order eligibility continues to use its own rules.
+
+- Grouped editable and saved weekly sheets and the product picker by catalog category. Products remain alphabetical within each category. Products with multiple categories appear once under their first alphabetical category, and uncategorized products appear under Other products. Local and WebKit checks at 390px and 1200px verified category headings, adding to an empty category, and removal and restoration. PHP lint, JavaScript syntax, and whitespace checks passed.
+
+- Added a Seasonal product checkbox to the catalog schedule. Seasonal products require a valid start and end date before saving. Existing products with both dates are treated as seasonal until a manager explicitly saves the checkbox unchecked. The Weekly Order Sheet separates seasonal options within each category and keeps the existing delivery-date eligibility rules. Local checks verified invalid and valid saves and quick schedule edits. WebKit verified the divider at 390px and 1200px. PHP lint, JavaScript syntax, and whitespace checks passed.
+
+- Saving a changed start and end date in the catalog quick date editor automatically marks the product seasonal. Unchanged dates preserve the checkbox setting. Fixed an undefined variable in that editor’s activity logging. Verified the save behavior in Local, and ran PHP lint and whitespace checks.
+
+- Expanded New from the Bakery to surface recently reactivated products and products whose availability starts around the selected delivery cycle, using the configured new-product window and the existing delivery-date checks. Verified in Local with older catalog products, and verified card quantities and category placement in WebKit at 390px and 1200px. PHP lint and whitespace checks passed.
+
+- Routed newly available products to New from the Bakery before applying the prior-sheet preload. Returning cards suggest the previous quantity when it still matches the pack increment. Once ordered again, the product preloads normally. Local fixtures and WebKit checks at 390px and 1200px verified the prior-order case, card quantities, and category placement. PHP lint and whitespace checks passed.
+
+- Replaced the capped three-column New from the Bakery card layout with wrapping flex cards that fill the sheet width, with ordering controls aligned along each row. Verified one-card and five-card layouts in Local WebKit at 390px, 1200px, and 1680px. PHP lint and whitespace checks passed.
+
+- Limited New from the Bakery cards to the site-local week of addition or manual reactivation. Opening a seasonal availability window keeps the product in its usual category without surfacing a card. Featured products remain in their category and share one quantity with the card, including when zeroing the sheet or undoing that action. Local fixtures and WebKit checks at 390px and 1680px verified the weekly reset and both directions of quantity syncing. PHP lint, JavaScript syntax, and whitespace checks passed.
+
+- Changed New from the Bakery to use recorded catalog creation, manual Make Active, and recurring scheduled activation events. Renaming a product or editing its WordPress post date no longer makes it new. Local checks verified all three qualifying events, ordinary edits, nonrecurring scheduled openings, and next-week expiration. PHP lint and whitespace checks passed.
+
+- Capped the Weekly Order Sheet’s New from the Bakery cards at 21rem while keeping the flex row wrapping. Matched the customer catalog’s photo, availability badge, product details, and price layout. PHP lint and whitespace checks passed. Local visual verification remains pending.
+
+## 2026-12-18 — Weekly order icing
+
+- Added an optional no-charge icing panel beneath cinnamon roll lines with a positive quantity. The choice is saved for the current order and shown in customer summaries, manager review, and WooCommerce fulfillment.
+- PHP lint, JavaScript syntax, and whitespace checks passed. Local submission and fulfillment verification remain pending.
+
+- Replaced the icing checkbox with a whole-number selector. Production sheets total known icing quantities, and packing sheets show how much to include on each cinnamon roll line. Older requests without a quantity remain marked unspecified.
+- PHP lint, JavaScript syntax, whitespace checks, and an isolated production totals check passed. Local order submission and printed sheet verification remain pending.
+
+- Added Edit order to the submitted weekly sheet. Changes update the same order while it is unconfirmed and before delivery day. Existing date and fee terms are preserved, and stale edits are rejected under the customer lock. PHP lint, JavaScript syntax, whitespace checks, and isolated edit eligibility checks passed. The Local submit-and-edit flow remains unverified.
+
+- Weekly orders awaiting confirmation now count toward the Incoming Orders badge and Today’s New orders to confirm tile. Review new orders opens the filtered Incoming Orders screen, where weekly requests expand individually. Verified the badge, tile, navigation, and expanded confirmation control using the existing test order in Local. PHP lint and whitespace checks passed.
+
+- Polished the expanded weekly order review with category groups, aligned quantity badges, and a product count on the collapsed row. PHP lint and whitespace checks passed. Local visual verification stopped at the WordPress sign-in screen.
+
+- Limited weekly review to three responsive columns and kept Deli below Cookies & Bars when both are present. PHP lint and whitespace checks passed. Visual verification in Local remains pending.
+
+- Added an estimated total to the weekly order review header using customer prices, line rounding, and any saved late fee. PHP lint and whitespace checks passed. Local verification remains pending.
+
+- Collapsed delivery groups by default and added separate printable packing lists. Lists include checkboxes, actual packed quantities, icing lines, and shortage notes. Documented the manager handoff and payment decisions. PHP lint and whitespace checks passed. Print rendering in Local remains pending.
+
+- Added a compact grayscale print layout for packing lists. It preserves per-item notes, printable checkboxes, repeated table headings, and customer page breaks. Whitespace checks passed. Local print preview remains unverified.
+
+- Styled packing-list printouts with a compact customer header and separate, repeatable category tables. Category tables prefer to stay together. Horizontal rules give complete rows clean page edges. Inspected the original PDF and ran PHP lint and whitespace checks. The revised browser PDF remains unverified.
+
+- Connected Print packing lists to a manager-only PDF export generated from the selected day’s included deliveries. Kept the editable HTML checklist as Fill in packing lists. Verified PHP syntax, whitespace, one-page output, and multi-page output with repeated headers and no missing rows using standalone fixtures. Local authenticated download remains unverified.
+
+- Replaced the remaining webpage print button on the editable packing list with a PDF download. Both packing actions now return a PDF file. The editable form includes checkmarks, actual quantities, and shortage notes in the export. PHP lint, whitespace checks, and an isolated PDF endpoint fixture passed. Authenticated browser download remains unverified.

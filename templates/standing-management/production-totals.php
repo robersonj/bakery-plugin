@@ -7,7 +7,7 @@ $breakdown = array();
 if ( ! $sheet ) {
 	foreach ( $rows as $row ) {
 		if ( $row['included'] ) {
-			foreach ( $row['items'] as $item ) {
+			foreach ( bakery_ordering_plan_production_items( $row['items'] ) as $item ) {
 				$key = $item['key'];
 				$customer = $row['customer'];
 				$breakdown[ $key ][ $customer ] = ( $breakdown[ $key ][ $customer ] ?? 0 ) + $item['qty'];

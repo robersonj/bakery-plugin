@@ -14,6 +14,7 @@ require_once __DIR__ . '/includes/customers.php';
 require_once __DIR__ . '/includes/qbo-import.php';
 require_once __DIR__ . '/includes/standing-order-settings.php';
 require_once __DIR__ . '/includes/standing-orders.php';
+require_once __DIR__ . '/includes/weekly-orders.php';
 require_once __DIR__ . '/includes/standing-order-actions.php';
 require_once __DIR__ . '/includes/standing-order-billing.php';
 require_once __DIR__ . '/includes/standing-order-views.php';
@@ -28,6 +29,7 @@ require_once __DIR__ . '/includes/problem-reports.php';
 require_once __DIR__ . '/includes/problem-photos.php';
 require_once __DIR__ . '/includes/problem-resolutions.php';
 require_once __DIR__ . '/includes/manager-planning.php';
+require_once __DIR__ . '/includes/packing-pdf.php';
 require_once __DIR__ . '/includes/manager-calendar.php';
 require_once __DIR__ . '/includes/standing-order-fulfillment.php';
 require_once __DIR__ . '/includes/customer-view.php';
@@ -344,6 +346,20 @@ function bakery_ordering_clean_product_date( $value ) {
 	return $value;
 }
 
+function bakery_ordering_is_seasonal_product( $product_id ) {
+	$flag = get_post_meta( $product_id, '_bo_product_seasonal', true );
+	if ( '' !== $flag ) {
+		return '1' === $flag;
+	}
+	$start = bakery_ordering_clean_product_date( get_post_meta( $product_id, '_bo_product_start_date', true ) );
+	$end = bakery_ordering_clean_product_date( get_post_meta( $product_id, '_bo_product_end_date', true ) );
+	return bakery_ordering_valid_seasonal_dates( $start, $end );
+}
+
+function bakery_ordering_valid_seasonal_dates( $start, $end ) {
+	return '' !== $start && '' !== $end && $start <= $end;
+}
+
 function bakery_ordering_sync_woocommerce_categories( $catalog_product_id, $woocommerce_product_id ) {
 	if ( ! taxonomy_exists( 'product_cat' ) || ! function_exists( 'wc_get_product' ) ) {
 		return new WP_Error( 'bakery_ordering_woocommerce_categories_missing', 'WooCommerce product categories are unavailable.' );
@@ -656,6 +672,10 @@ function bakery_ordering_update_product_schedule( $product ) {
 			return $result;
 		}
 		$product = get_post( $product->ID );
+		if ( 'publish' === $new_status && 'scheduled' === $inactive_reason
+			&& '1' === get_post_meta( $product->ID, '_bo_product_schedule_recurring', true ) ) {
+			bakery_ordering_record_weekly_product_reactivation( $product->ID );
+		}
 	}
 	if ( $new_reason !== $inactive_reason ) {
 		if ( $new_reason ) {
@@ -1010,10 +1030,15 @@ function bakery_ordering_handle_catalog_actions() {
 		if ( ! $product || 'bo_product' !== $product->post_type ) {
 			wp_die( esc_html__( 'Invalid product.', 'bakery-ordering' ), '', array( 'response' => 400 ) );
 		}
+		$previous_status = $product->post_status;
 		$start_date = bakery_ordering_clean_product_date( isset( $_POST['product_start_date'] ) ? wp_unslash( $_POST['product_start_date'] ) : '' );
 		$end_date = bakery_ordering_clean_product_date( isset( $_POST['product_end_date'] ) ? wp_unslash( $_POST['product_end_date'] ) : '' );
-		if ( $start_date && $end_date && $end_date < $start_date ) {
-			$end_date = $start_date;
+		$dated_season = $start_date && $end_date
+			&& ( $start_date !== get_post_meta( $product_id, '_bo_product_start_date', true )
+				|| $end_date !== get_post_meta( $product_id, '_bo_product_end_date', true ) );
+		if ( ( $dated_season || '1' === get_post_meta( $product_id, '_bo_product_seasonal', true ) )
+			&& ! bakery_ordering_valid_seasonal_dates( $start_date, $end_date ) ) {
+			wp_die( esc_html__( 'Seasonal products need a start date and an end date on or after the start date.', 'bakery-ordering' ), '', array( 'response' => 400, 'back_link' => true ) );
 		}
 		if ( $start_date ) {
 			update_post_meta( $product_id, '_bo_product_start_date', $start_date );
@@ -1024,6 +1049,9 @@ function bakery_ordering_handle_catalog_actions() {
 			update_post_meta( $product_id, '_bo_product_end_date', $end_date );
 		} else {
 			delete_post_meta( $product_id, '_bo_product_end_date' );
+		}
+		if ( $dated_season ) {
+			update_post_meta( $product_id, '_bo_product_seasonal', '1' );
 		}
 		$status_action = isset( $_POST['product_status_action'] ) ? sanitize_key( wp_unslash( $_POST['product_status_action'] ) ) : '';
 		$today = current_time( 'Y-m-d' );
@@ -1052,11 +1080,12 @@ function bakery_ordering_handle_catalog_actions() {
 		if ( is_wp_error( $product ) ) {
 			wp_die( esc_html( $product->get_error_message() ) );
 		}
+		if ( 'active' === $status_action && 'draft' === $previous_status && 'publish' === $product->post_status ) {
+			bakery_ordering_record_weekly_product_reactivation( $product_id );
+		}
 		bakery_ordering_sync_woocommerce_product_status( $product );
-		if ( $existing && $existing->post_status === $product->post_status ) {
+		if ( $previous_status === $product->post_status ) {
 			bakery_ordering_record_manager_event( 'Product updated', $product->post_title, bakery_ordering_dashboard_redirect_url( array( 'view' => 'products', 'edit_product' => $product_id ) ) );
-		} elseif ( ! $existing && 'draft' === $product->post_status ) {
-			bakery_ordering_record_manager_event( 'Product created', $product->post_title, bakery_ordering_dashboard_redirect_url( array( 'view' => 'products', 'edit_product' => $product_id ) ) );
 		}
 		wp_safe_redirect( bakery_ordering_dashboard_redirect_url( array( 'view' => 'products', 'updated' => '1' ) ) );
 		exit;
@@ -1280,6 +1309,12 @@ function bakery_ordering_handle_catalog_actions() {
 			wp_safe_redirect( bakery_ordering_dashboard_redirect_url( array( 'view' => 'products', 'edit_product' => $product_id, 'error' => 'name' ) ) );
 			exit;
 		}
+		$start_date = bakery_ordering_clean_product_date( isset( $_POST['product_start_date'] ) ? wp_unslash( $_POST['product_start_date'] ) : '' );
+		$end_date = bakery_ordering_clean_product_date( isset( $_POST['product_end_date'] ) ? wp_unslash( $_POST['product_end_date'] ) : '' );
+		$seasonal = '1' === bakery_ordering_customer_input( $_POST, 'product_seasonal' );
+		if ( $seasonal && ! bakery_ordering_valid_seasonal_dates( $start_date, $end_date ) ) {
+			wp_die( esc_html__( 'Seasonal products need a start date and an end date on or after the start date.', 'bakery-ordering' ), '', array( 'response' => 400, 'back_link' => true ) );
+		}
 		$product_status = $existing && 'draft' === $existing->post_status ? 'draft' : 'publish';
 		$product_id = wp_insert_post( array( 'ID' => $product_id, 'post_type' => 'bo_product', 'post_status' => $product_status, 'post_title' => $name, 'post_content' => isset( $_POST['description'] ) ? sanitize_textarea_field( wp_unslash( $_POST['description'] ) ) : '' ), true );
 		if ( is_wp_error( $product_id ) ) {
@@ -1390,13 +1425,12 @@ function bakery_ordering_handle_catalog_actions() {
 		if ( $packaged_by ) { update_post_meta( $product_id, '_bo_packaged_by', $packaged_by ); } else { delete_post_meta( $product_id, '_bo_packaged_by' ); }
 		$available_weekdays = isset( $_POST['available_weekdays'] ) && is_array( $_POST['available_weekdays'] ) ? wp_unslash( $_POST['available_weekdays'] ) : array();
 		update_post_meta( $product_id, '_bo_available_weekdays', bakery_ordering_clean_weekdays( $available_weekdays ) );
-		$start_date = bakery_ordering_clean_product_date( isset( $_POST['product_start_date'] ) ? wp_unslash( $_POST['product_start_date'] ) : '' );
-		$end_date = bakery_ordering_clean_product_date( isset( $_POST['product_end_date'] ) ? wp_unslash( $_POST['product_end_date'] ) : '' );
 		if ( $start_date && $end_date && $end_date < $start_date ) {
 			$end_date = $start_date;
 		}
 		if ( $start_date ) { update_post_meta( $product_id, '_bo_product_start_date', $start_date ); } else { delete_post_meta( $product_id, '_bo_product_start_date' ); }
 		if ( $end_date ) { update_post_meta( $product_id, '_bo_product_end_date', $end_date ); } else { delete_post_meta( $product_id, '_bo_product_end_date' ); }
+		update_post_meta( $product_id, '_bo_product_seasonal', $seasonal ? '1' : '0' );
 		update_post_meta( $product_id, '_bo_product_schedule_recurring', isset( $_POST['product_schedule_recurring'] ) ? '1' : '0' );
 		$clean_base = '' === $base_price ? '' : sanitize_text_field( $base_price );
 		$clean_base = '' === $clean_base ? '' : preg_replace( '/[^0-9.]/', '', $clean_base );
@@ -1455,6 +1489,12 @@ function bakery_ordering_assets() {
 	if ( in_array( $view, array( 'order-history', 'report-problem' ), true ) || ( bakery_ordering_can_manage_orders() && 'customer' !== sanitize_key( bakery_ordering_customer_input( $_GET, 'mode' ) ) ) ) {
 		wp_enqueue_style( 'bakery-ordering-manager', plugins_url( 'assets/css/manager.css', __FILE__ ), array( 'bakery-ordering-dashboard' ), filemtime( __DIR__ . '/assets/css/manager.css' ) );
 	}
+	if ( in_array( $view, array( '', 'dashboard', 'weekly-order' ), true ) ) {
+		wp_enqueue_style( 'bakery-ordering-weekly-order', plugins_url( 'assets/css/weekly-order.css', __FILE__ ), array( 'bakery-ordering-dashboard' ), filemtime( __DIR__ . '/assets/css/weekly-order.css' ) );
+	}
+	if ( 'weekly-order' === $view ) {
+		wp_enqueue_script( 'bakery-ordering-weekly-order', plugins_url( 'assets/js/weekly-order.js', __FILE__ ), array(), filemtime( __DIR__ . '/assets/js/weekly-order.js' ), true );
+	}
 	if ( in_array( $view, bakery_ordering_standing_views(), true ) ) {
 		wp_enqueue_style( 'bakery-ordering-standing-orders', plugins_url( 'assets/css/standing-orders.css', __FILE__ ), array( 'bakery-ordering-cart' ), filemtime( __DIR__ . '/assets/css/standing-orders.css' ) );
 		wp_enqueue_script( 'bakery-ordering-standing-orders', plugins_url( 'assets/js/standing-orders.js', __FILE__ ), array(), filemtime( __DIR__ . '/assets/js/standing-orders.js' ), true );
@@ -1493,7 +1533,7 @@ function bakery_ordering_dashboard() {
 
 	$customer_mode = ! $admin || 'customer' === sanitize_key( bakery_ordering_customer_input( $_GET, 'mode' ) );
 	$view = sanitize_key( bakery_ordering_customer_input( $_GET, 'view' ) ) ?: 'dashboard';
-	if ( $customer_mode && ! in_array( $view, array_merge( array( 'dashboard', 'products', 'order-history', 'report-problem', 'messages' ), bakery_ordering_standing_views() ), true ) ) {
+	if ( $customer_mode && ! in_array( $view, array_merge( array( 'dashboard', 'products', 'order-history', 'report-problem', 'messages', 'weekly-order' ), bakery_ordering_standing_views() ), true ) ) {
 		$view = 'dashboard';
 	}
 
@@ -1508,6 +1548,8 @@ function bakery_ordering_dashboard() {
 		require __DIR__ . '/templates/catalog.php';
 	} elseif ( 'standing-management' === $view && ! $customer_mode ) {
 		bakery_ordering_standing_management_page();
+	} elseif ( $customer_mode && 'weekly-order' === $view ) {
+		require __DIR__ . '/templates/weekly-order.php';
 	} elseif ( $customer_mode && 'messages' === $view ) {
 		require __DIR__ . '/templates/customer-messages.php';
 	} elseif ( $customer_mode && in_array( $view, array( 'order-history', 'report-problem' ), true ) ) {
@@ -1517,7 +1559,7 @@ function bakery_ordering_dashboard() {
 	} else {
 		require __DIR__ . '/templates/dashboard.php';
 	}
-	if ( '1' !== bakery_ordering_customer_input( $_GET, 'print' ) && ! in_array( sanitize_key( bakery_ordering_customer_input( $_GET, 'sheet' ) ), array( 'production', 'deliveries' ), true )
+	if ( '1' !== bakery_ordering_customer_input( $_GET, 'print' ) && ! bakery_ordering_production_sheet( $_GET )
 		&& ( ! $customer_mode || bakery_ordering_can_access_wholesale( get_current_user_id() ) ) ) {
 		require __DIR__ . '/templates/messenger.php';
 	}
@@ -1537,7 +1579,7 @@ function bakery_ordering_enqueue_catalog_assets() {
 	if ( 'bo_product' !== get_post_type( $product_id ) ) {
 		$product_id = 0;
 	}
-	wp_add_inline_script( 'bakery-ordering-catalog', 'window.bakeryOrderingProductSchedule = ' . wp_json_encode( array( 'start' => $product_id ? get_post_meta( $product_id, '_bo_product_start_date', true ) : '', 'end' => $product_id ? get_post_meta( $product_id, '_bo_product_end_date', true ) : '', 'recurring' => $product_id && '1' === get_post_meta( $product_id, '_bo_product_schedule_recurring', true ) ) ) . ';', 'before' );
+	wp_add_inline_script( 'bakery-ordering-catalog', 'window.bakeryOrderingProductSchedule = ' . wp_json_encode( array( 'start' => $product_id ? get_post_meta( $product_id, '_bo_product_start_date', true ) : '', 'end' => $product_id ? get_post_meta( $product_id, '_bo_product_end_date', true ) : '', 'recurring' => $product_id && '1' === get_post_meta( $product_id, '_bo_product_schedule_recurring', true ), 'seasonal' => $product_id && bakery_ordering_is_seasonal_product( $product_id ) ) ) . ';', 'before' );
 }
 add_shortcode( 'bakery_ordering_dashboard', 'bakery_ordering_dashboard' );
 
@@ -1572,7 +1614,12 @@ function bakery_ordering_preview() {
 		&& 'standing-management' === sanitize_key( bakery_ordering_customer_input( $_GET, 'view' ) )
 		&& 'deliveries' === bakery_ordering_customer_input( $_GET, 'tab' ) ) {
 		show_admin_bar( false );
-		$title = 'production' === $sheet ? __( 'Hos Bakery — Production sheet', 'bakery-ordering' ) : __( 'Hos Bakery — Delivery sheets', 'bakery-ordering' );
+		$sheet_titles = array(
+			'production' => __( 'Hos Bakery — Production sheet', 'bakery-ordering' ),
+			'deliveries' => __( 'Hos Bakery — Delivery sheets', 'bakery-ordering' ),
+			'packing' => __( 'Hos Bakery — Packing lists', 'bakery-ordering' ),
+		);
+		$title = $sheet_titles[ $sheet ];
 	}
 	$dashboard = bakery_ordering_dashboard();
 	?><!doctype html>

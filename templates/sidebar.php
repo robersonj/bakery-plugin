@@ -11,6 +11,7 @@ $customer_switch_view = 'manager-messages' === $bo_view ? 'messages' : ( in_arra
 $menu = $bo_customer_mode ? array(
 	array( 'Dashboard', 'home', 'dashboard' ),
 	array( 'My Orders', 'history', 'order-history' ),
+	array( 'Weekly Order', 'edit', 'weekly-order' ),
 	array( 'Standing Orders', 'layers', 'standing-orders' ),
 	array( 'Calendar', 'calendar', 'delivery-calendar' ),
 	array( 'Messages', 'mail', 'messages' ),

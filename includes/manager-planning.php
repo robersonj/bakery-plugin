@@ -46,7 +46,9 @@ function bakery_ordering_plan_wc_items( $order, $standing = false ) {
 		$stored_id  = $standing ? absint( $item->get_meta( '_bo_catalog_product_id' ) ) : 0;
 		$catalog_id = $stored_id ?: bakery_ordering_manager_item_catalog_id( $item );
 		if ( $catalog_id && $item->get_quantity() > 0 ) {
-			$items[] = bakery_ordering_plan_product( $catalog_id, $item->get_quantity(), $item->get_name() );
+			$icing = $item->get_meta( '_bo_weekly_icing_quantity' );
+			$icing_quantity = '' === $icing ? ( '1' === (string) $item->get_meta( '_bo_weekly_include_icing' ) ? -1 : 0 ) : (int) $icing;
+			$items[] = bakery_ordering_plan_product( $catalog_id, $item->get_quantity(), $item->get_name() ) + array( 'icing_quantity' => $icing_quantity );
 		}
 	}
 	return $items;
@@ -252,6 +254,37 @@ function bakery_ordering_manager_plan_rows( $from, $to, $include_pending = true 
 			}
 		}
 	}
+	$statuses = $include_pending ? array( 'confirmed', 'submitted', 'pending_late_approval' ) : array( 'confirmed' );
+	$weekly = bakery_ordering_weekly_query( array(
+		array( 'key' => '_bo_status', 'value' => $statuses, 'compare' => 'IN' ),
+		array( 'key' => '_bo_delivery_date', 'value' => array( $from, $to ), 'compare' => 'BETWEEN', 'type' => 'DATE' ),
+	) );
+	foreach ( $weekly as $id ) {
+		$customer = (int) get_post_meta( $id, '_bo_customer_id', true );
+		$status = get_post_meta( $id, '_bo_status', true );
+		$confirmed = 'confirmed' === $status;
+		$order_id = (int) get_post_meta( $id, '_bo_woocommerce_order_id', true );
+		$order = $confirmed && $order_id && function_exists( 'wc_get_order' ) ? wc_get_order( $order_id ) : false;
+		$key = 'weekly:' . $id;
+		$items = $order ? bakery_ordering_plan_wc_items( $order, true ) : bakery_ordering_plan_standing_items( (array) get_post_meta( $id, '_bo_items', true ) );
+		if ( ! $order ) {
+			$icing = bakery_ordering_weekly_icing_quantities( $id );
+			foreach ( $items as &$item ) {
+				$item['icing_quantity'] = (int) ( $icing[ $item['catalog_id'] ] ?? 0 );
+			}
+			unset( $item );
+		}
+		$rows[ $key ] = array(
+			'key' => $key, 'customer_key' => 'customer:' . $customer,
+			'customer' => bakery_ordering_standing_customer_label( $customer ),
+			'label' => 'Weekly Order', 'date' => get_post_meta( $id, '_bo_delivery_date', true ),
+			'items' => $items,
+			'flags' => array( $confirmed ? 'Confirmed' : ( 'pending_late_approval' === $status ? 'Late Request' : 'Awaiting confirmation' ) ),
+			'url' => $order ? $order->get_edit_order_url() : bakery_ordering_manager_url( 'manager-incoming' ) . '#weekly-' . $id,
+			'included' => $confirmed, 'affected' => false, 'closure_request' => false, 'cutoff' => null,
+			'awaiting_confirmation' => ! $confirmed,
+		);
+	}
 	foreach ( bakery_ordering_issue_reports() as $report ) {
 		if ( ! in_array( $report['status'], array( 'handled', 'in_review' ), true ) ) {
 			continue;
@@ -290,13 +323,25 @@ function bakery_ordering_manager_plan_groups( $rows ) {
 	return $groups;
 }
 
+/** Add icing to production counts without changing pastry or delivery totals. */
+function bakery_ordering_plan_production_items( $items ) {
+	$icing = 0;
+	foreach ( $items as $item ) {
+		$icing += max( 0, (int) ( $item['icing_quantity'] ?? 0 ) );
+	}
+	if ( $icing > 0 ) {
+		$items[] = array( 'key' => 'bakery:weekly-icing', 'catalog_id' => 0, 'name' => 'Icing', 'unit' => '', 'qty' => $icing );
+	}
+	return $items;
+}
+
 function bakery_ordering_manager_plan_totals( $rows ) {
 	$totals = array();
 	foreach ( $rows as $row ) {
 		if ( ! $row['included'] ) {
 			continue;
 		}
-		foreach ( $row['items'] as $item ) {
+		foreach ( bakery_ordering_plan_production_items( $row['items'] ) as $item ) {
 			$key = $item['key'];
 			if ( ! isset( $totals[ $key ] ) ) {
 				$totals[ $key ] = $item;
@@ -313,7 +358,7 @@ function bakery_ordering_manager_plan_totals( $rows ) {
 
 function bakery_ordering_production_sheet( $input ) {
 	$sheet = bakery_ordering_customer_input( $input, 'sheet' );
-	return in_array( $sheet, array( 'production', 'deliveries' ), true ) ? $sheet : '';
+	return in_array( $sheet, array( 'production', 'deliveries', 'packing' ), true ) ? $sheet : '';
 }
 
 function bakery_ordering_plan_summary( $rows ) {

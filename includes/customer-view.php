@@ -167,7 +167,7 @@ function bakery_ordering_enter_customer_action() {
 }
 
 $bakery_ordering_customer_view_actions = array(
-	'notification_read', 'notification_delete', 'customer_closure_request', 'create_issue', 'issue_photo', 'message_send', 'message_read', 'message_attachment', 'tax_exempt_form',
+	'weekly_submit', 'notification_read', 'notification_delete', 'customer_closure_request', 'create_issue', 'issue_photo', 'message_send', 'message_read', 'message_attachment', 'tax_exempt_form',
 );
 foreach ( bakery_ordering_standing_order_customer_actions() as $bakery_ordering_customer_view_task ) {
 	$bakery_ordering_customer_view_actions[] = 'standing_order_' . $bakery_ordering_customer_view_task;

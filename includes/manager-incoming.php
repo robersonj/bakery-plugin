@@ -43,7 +43,7 @@ function bakery_ordering_manager_item_catalog_id( $item ) {
 }
 
 function bakery_ordering_manager_order_contains_wholesale( $order ) {
-	if ( ! $order instanceof WC_Order || 'shop_order' !== $order->get_type() || ! isset( wc_get_order_statuses()[ 'wc-' . $order->get_status() ] ) || $order->get_meta( '_bo_standing_order_id' ) ) {
+	if ( ! $order instanceof WC_Order || 'shop_order' !== $order->get_type() || ! isset( wc_get_order_statuses()[ 'wc-' . $order->get_status() ] ) || $order->get_meta( '_bo_standing_order_id' ) || $order->get_meta( '_bo_weekly_order_id' ) ) {
 		return false;
 	}
 	foreach ( $order->get_items() as $item ) {
@@ -121,7 +121,7 @@ function bakery_ordering_manager_standing_row( $delivery, $owner ) {
 		'closure'     => bakery_ordering_get_closure( $date ),
 		'created'     => 0,
 		'fulfillment' => bakery_ordering_manager_fulfillment_status( $status[ $date ] ?? '', 'confirmed' ),
-		'status'      => $delivery['closure'] ? 'Bakery closed · ' . $delivery['closure']['label'] : '',
+		'status'      => $delivery['closure'] ? 'Bakery closed · ' . $delivery['closure']['label'] : ( ! empty( $delivery['moved_delivery'] ) && ! empty( $delivery['invalid_products'] ) ? 'Moved delivery · Needs product review' : '' ),
 		'url'         => bakery_ordering_manager_url( 'manager-incoming', $target ),
 	);
 }

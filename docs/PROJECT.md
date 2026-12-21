@@ -23,7 +23,7 @@ Visual limitation: the wordmark uses system script fonts rather than an approved
 - The importer skips an incoming item code used by an unrelated SKU in Bakery Ordering, WooCommerce, or an earlier row in the same file. A matching product may update its own SKU. Existing products match by QuickBooks item code, then exact title for products with no QuickBooks code. New products are Wholesale; updates preserve the existing product type.
 - Quantity on hand, Cost, Preferred Vendor, Reorder Point, Expense Account, and Inventory asset account are intentionally ignored. Category, SKU, and Taxable are managed by the bakery catalog rules rather than copied from the export.
 - Administrators can preview or apply category corrections to existing imported products. The action uses `_bo_qbo_item_code`, or a numeric `_bo_sku` when no QuickBooks code exists. It only fills a missing product type with Wholesale. Unused legacy Bakery Ordering category terms are removed; matching WooCommerce terms are removed only when empty and marked as created by this plugin. Existing WooCommerce terms without an ownership marker are kept.
-- Icing is free with cinnamon rolls. A free icing option on cinnamon rolls is a possible future feature.
+- Icing is an optional, no-charge add-on on the Weekly Order Sheet for products whose names include “cinnamon roll” or “cinnamon rolls.” Customers enter a whole-number icing quantity for each eligible line. It is saved for that order, totaled on production sheets, and shown by order on packing sheets. Older checkbox requests are marked quantity unspecified. Confirm the icing portion size and any quantity limits, plus which catalog products should offer icing if eligibility needs to be configured separately from product names.
 
 ## Launch blockers
 
@@ -221,3 +221,19 @@ Senders can delete their own messages from both sides of a conversation. Deleted
 Deleting a message sent by someone else hides it only for the account that chose Delete. The confirmation distinguishes this from deleting a message for everyone.
 
 Senders can right-click their own sent text and choose **Edit** in either Messages view. Editing uses the reply box and restores any unsent draft, queued attachments, and quoted reply when the sender saves or cancels. The edited message and its quoted excerpts update for both sides. The conversation shows an Edited label, and the original send time, receipts, and attachments stay with the message.
+
+### Weekly Order Sheet
+
+Weekly sheets use a separate private record keyed to the Monday of the configured delivery week. The actual delivery date shifts forward across bakery closures. The late fee deadline, when configured, is the first occurrence of the configured weekday and time after the cutoff. The manager confirmation action creates the WooCommerce production order. Pending weekly sheets remain visible in planning and excluded from bake totals. Move and decline decisions appear in Bakery Updates.
+
+The customer dashboard links to the Weekly Order Sheet. Customers can review the preloaded quantities, add eligible products, clear and restore quantities, and see the total before submitting. After the cutoff, the next delivery cycle is selected by default when available. Each choice uses the products eligible on its actual delivery date.
+
+Decide how to repair a submitted sheet whose products become unavailable between submission and confirmation. The manager currently sees those lines for review and can move or decline the sheet.
+
+Customers can edit a submitted Weekly Order Sheet or a pending late request until bakery confirmation or the start of its scheduled delivery day. Edits keep the saved delivery date and fee terms and update the original order.
+
+### Packing and shortages
+
+Production & Deliveries provides separate packing lists with checkboxes, ordered quantities, actual packed quantities, and notes for the bakery manager. The packer can fill the fields before printing or write on the printed sheet. Packing entries are a handoff to the manager and do not update the order. Confirm how managers should record the final billable amounts after packing, whether customers should pay on Tuesday or Wednesday of the delivery week, and how to handle shortages when payment has already been collected.
+
+The Print packing lists action opens a manager-only, print-ready PDF generated for the selected delivery date. The separate Fill in packing lists view remains available for typing quantities and notes before printing.

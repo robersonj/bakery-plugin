@@ -40,6 +40,21 @@ foreach ( bakery_ordering_standing_management_orders() as $standing_order ) {
 		$customers[ $owner ] = bakery_ordering_standing_customer_label( $owner );
 	}
 }
+$weekly_pending = array();
+foreach ( $snapshot['weekly_pending'] as $weekly_id ) {
+	$owner = (int) get_post_meta( $weekly_id, '_bo_customer_id', true );
+	$customer_name = $customers[ $owner ] ?? bakery_ordering_standing_customer_label( $owner );
+	$customers[ $owner ] = $customer_name;
+	$delivery_date = get_post_meta( $weekly_id, '_bo_delivery_date', true );
+	if ( ( $filters['fulfillment'] && 'new' !== $filters['fulfillment'] )
+		|| ( $filters['customer'] && $filters['customer'] !== $owner )
+		|| ( $filters['from'] && $delivery_date < $filters['from'] )
+		|| ( $filters['to'] && $delivery_date > $filters['to'] )
+		|| ( $filters['q'] && false === stripos( $customer_name . ' #' . $weekly_id, $filters['q'] ) ) ) {
+		continue;
+	}
+	$weekly_pending[] = $weekly_id;
+}
 asort( $customers, SORT_NATURAL | SORT_FLAG_CASE );
 $results = bakery_ordering_manager_incoming_rows( $filters, $snapshot );
 $pages   = (int) ceil( count( $results ) / 25 );
@@ -74,6 +89,7 @@ $rows    = array_slice( $results, ( $page - 1 ) * 25, 25 );
 	<?php if ( ! $filters['from'] && ! $filters['to'] && 'new' !== $filters['fulfillment'] ) : ?>
 		<p>Standing deliveries are shown from today through <?php echo esc_html( bakery_ordering_standing_date_label( $snapshot['last'], 'F j, Y' ) ); ?>. Select delivery dates to see another period.</p>
 	<?php endif; ?>
+	<?php if ( ! $print ) { require __DIR__ . '/manager-weekly-orders.php'; } ?>
 	<h2><?php echo esc_html( sprintf( 'Orders found (%s)', number_format_i18n( count( $results ) ) ) ); ?></h2>
 	<?php require __DIR__ . '/manager-rows.php'; ?>
 	<?php if ( $pages > 1 ) : ?>

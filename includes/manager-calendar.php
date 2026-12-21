@@ -1,5 +1,5 @@
 <?php
-/** Calendar cutoff markers and confirmed closure changes. */
+/** Manager calendar and confirmed closure changes. */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -15,43 +15,6 @@ function bakery_ordering_calendar_dozen_quantity( $item ) {
 		return $item['qty'];
 	}
 	return in_array( $unit, array( 'each', 'ea', 'individually' ), true ) ? $item['qty'] / 12 : 0;
-}
-
-function bakery_ordering_calendar_cutoffs( $first, $last, $month_rows ) {
-	$settings = bakery_ordering_get_standing_order_settings();
-	$lead     = absint( $settings['cutoff_days'] );
-	$first_delivery = $first->modify( '+' . $lead . ' days' );
-	$last_cutoff_day = $last;
-	if ( $settings['shift_cutoff'] ) {
-		// A closure immediately after the month can move a cutoff back into the month.
-		while ( $closure = bakery_ordering_get_closure( $last_cutoff_day->modify( '+1 day' )->format( 'Y-m-d' ) ) ) {
-			$last_cutoff_day = new DateTimeImmutable( $closure['end'], wp_timezone() );
-		}
-	}
-	$last_delivery = $last_cutoff_day->modify( '+' . $lead . ' days' );
-	$rows = $month_rows;
-	if ( $last_delivery > $last ) {
-		$outside = $last->modify( '+1 day' );
-		$from = max( $first_delivery, $outside )->format( 'Y-m-d' );
-		$rows += bakery_ordering_plan_standing_rows( bakery_ordering_standing_management_orders(), $from, $last_delivery->format( 'Y-m-d' ), false );
-	}
-	$cutoffs = array();
-	$from = $first->format( 'Y-m-d' );
-	$to = $last->format( 'Y-m-d' );
-	foreach ( $rows as $row ) {
-		if ( ! $row['cutoff'] ) {
-			continue;
-		}
-		$date = $row['cutoff']->format( 'Y-m-d' );
-		if ( $date >= $from && $date <= $to ) {
-			$cutoffs[ $date ][ $row['date'] ] = $row['cutoff'];
-		}
-	}
-	foreach ( $cutoffs as &$deliveries ) {
-		ksort( $deliveries );
-	}
-	unset( $deliveries );
-	return $cutoffs;
 }
 
 function bakery_ordering_closure_revision( $closures ) {
