@@ -120,6 +120,231 @@ function bakery_ordering_messages_customer_avatar( $customer ) {
 	);
 }
 
+/** Validate a reference against the customer who owns the conversation. */
+function bakery_ordering_messages_order_ref( $source, $id, $date, $customer ) {
+	$source = sanitize_key( $source );
+	$id = absint( $id );
+	$raw_date = $date;
+	$date = bakery_ordering_clean_product_date( $date );
+	$customer = absint( $customer );
+	$valid = false;
+	if ( $id && $customer && ( '' === $raw_date || $date ) && in_array( $source, array( 'weekly', 'standing', 'woocommerce' ), true ) ) {
+		if ( 'woocommerce' === $source ) {
+			$order = function_exists( 'wc_get_order' ) ? wc_get_order( $id ) : false;
+			$valid = $order && is_callable( array( $order, 'get_customer_id' ) ) &&
+				( $customer === (int) $order->get_customer_id() || $customer === (int) $order->get_meta( '_bo_customer_id' ) );
+		} else {
+			$post = get_post( $id );
+			$valid = $post && ( 'weekly' === $source ? 'bo_weekly_order' === $post->post_type && 'private' === $post->post_status : 'bo_standing_order' === $post->post_type && $date ) &&
+				$customer === (int) get_post_meta( $id, '_bo_customer_id', true );
+		}
+	}
+	return $valid ? array( 'source' => $source, 'id' => $id, 'date' => $date ) : new WP_Error( 'invalid_order_ref', 'Invalid order reference.' );
+}
+
+function bakery_ordering_messages_requested_order_ref( $customer ) {
+	$source = bakery_ordering_customer_input( $_POST, 'order_ref_source' );
+	$id = bakery_ordering_customer_input( $_POST, 'order_ref_id' );
+	$date = bakery_ordering_customer_input( $_POST, 'order_ref_date' );
+	return '' === $source && '' === $id && '' === $date ? null : bakery_ordering_messages_order_ref( $source, $id, $date, $customer );
+}
+
+/** Resolve current order information for the conversation's viewer. */
+function bakery_ordering_messages_order_card( $message_id, $viewer_role ) {
+	$ref = get_post_meta( $message_id, '_bo_order_ref', true );
+	if ( ! is_array( $ref ) || ! $ref ) {
+		return null;
+	}
+	$unavailable = array( 'unavailable' => true, 'label' => 'Order no longer available' );
+	$message = get_post( $message_id );
+	$customer = $message ? bakery_ordering_messages_customer_for_thread( $message->post_parent ) : 0;
+	$checked = bakery_ordering_messages_order_ref( $ref['source'] ?? '', $ref['id'] ?? 0, $ref['date'] ?? '', $customer );
+	if ( is_wp_error( $checked ) ) {
+		return $unavailable;
+	}
+	$source = $checked['source'];
+	$id = $checked['id'];
+	$date = $checked['date'];
+	$manager = 'manager' === $viewer_role;
+	$customer_name = $customer ? bakery_ordering_standing_customer_label( $customer ) : 'Customer';
+	$order_number = (string) $id;
+	$linked_ids = array();
+	if ( 'weekly' === $source ) {
+		$linked_ids = array( get_post_meta( $id, '_bo_woocommerce_order_id', true ), get_post_meta( $id, '_bo_wc_order_id', true ) );
+	} elseif ( 'standing' === $source ) {
+		$links = (array) get_post_meta( $id, '_bo_fulfilled_orders', true );
+		$linked_ids[] = $links[ $date ] ?? 0;
+	}
+	if ( function_exists( 'wc_get_order' ) ) {
+		foreach ( $linked_ids as $linked_id ) {
+			$linked_order = $linked_id ? wc_get_order( absint( $linked_id ) ) : false;
+			if ( $linked_order && is_a( $linked_order, 'WC_Order' ) ) {
+				$order_number = (string) $linked_order->get_order_number();
+				break;
+			}
+		}
+	}
+	$plan_row = null;
+	if ( $date && function_exists( 'bakery_ordering_manager_plan_rows' ) ) {
+		static $days = array();
+		if ( ! isset( $days[ $date ] ) ) {
+			$days[ $date ] = bakery_ordering_manager_plan_rows( $date, $date );
+		}
+		foreach ( $days[ $date ] as $row ) {
+			$key = explode( ':', (string) ( $row['key'] ?? '' ) );
+			$target = $row['calendar_move_target'] ?? array();
+			$row_source = $target['source'] ?? $row['calendar_source'] ?? '';
+			$row_id = (int) ( $target['order_id'] ?? $key[1] ?? 0 );
+			if ( $row_id === $id && ( $row_source === $source || ( 'woocommerce' === $source && 'order' === $row_source ) ) ) {
+				$plan_row = $row;
+				break;
+			}
+		}
+	}
+	$items = array();
+	$status = '';
+	$url = '';
+	if ( 'woocommerce' === $source ) {
+		$order = wc_get_order( $id );
+		$order_number = (string) $order->get_order_number();
+		$label = 'Order #' . $order->get_order_number();
+		$type = 'Order';
+		$status = $order->get_status();
+		$date = $date ?: bakery_ordering_clean_product_date( $order->get_meta( '_bo_delivery_date' ) );
+		foreach ( $order->get_items() as $item ) {
+			$items[] = array( 'name' => $item->get_name(), 'qty' => $item->get_quantity() );
+		}
+		$url = $manager ? $order->get_edit_order_url() : $order->get_view_order_url();
+	} else {
+		$status = (string) get_post_meta( $id, '_bo_status', true );
+		if ( '' === $status ) {
+			$status = (string) get_post_meta( $id, '_bo_order_status', true );
+		}
+		$date = $date ?: bakery_ordering_clean_product_date( get_post_meta( $id, '_bo_delivery_date', true ) );
+		$items = (array) get_post_meta( $id, '_bo_items', true );
+		if ( 'weekly' === $source ) {
+			$label = 'Weekly Order';
+			$type = 'Weekly';
+			$linked = (int) ( get_post_meta( $id, '_bo_woocommerce_order_id', true ) ?: get_post_meta( $id, '_bo_wc_order_id', true ) );
+			$linked_order = $linked && function_exists( 'wc_get_order' ) ? wc_get_order( $linked ) : false;
+			if ( $manager ) {
+				if ( $linked_order ) {
+					$url = $linked_order->get_edit_order_url();
+				} elseif ( in_array( $status, array( 'pending', 'pending_approval', 'awaiting_approval', 'pending_late_approval' ), true ) ) {
+					$url = bakery_ordering_manager_url( 'manager-incoming' ) . '#weekly-' . $id;
+				} elseif ( $date && function_exists( 'bakery_ordering_manager_calendar_url' ) ) {
+					$url = bakery_ordering_manager_calendar_url( $date );
+				} else {
+					$url = bakery_ordering_manager_url( 'manager-incoming' );
+				}
+			} else {
+				$url = bakery_ordering_standing_url( 'weekly-order' );
+			}
+		} else {
+			$label = get_the_title( $id ) ?: 'Standing Order #' . $id;
+			$type = 'Standing';
+			$url = $manager
+				? ( ( ! empty( $plan_row['awaiting_confirmation'] ) || in_array( $status, array( 'pending', 'pending_approval', 'awaiting_approval' ), true ) )
+					? bakery_ordering_standing_management_url( 'approvals', array( 'standing_id' => $id ) ) . '#review-' . $id
+					: bakery_ordering_manager_url( 'manager-incoming', array( 'source' => 'standing', 'order_id' => $id, 'delivery_date' => $date ) ) )
+				: bakery_ordering_customer_delivery_url( $id, $date );
+		}
+	}
+	if ( $manager && $date && bakery_ordering_clean_product_date( $date ) ) {
+		$pending_review = ! $plan_row && in_array( $source, array( 'weekly', 'standing' ), true )
+			&& in_array( $status, array( 'pending', 'submitted', 'pending_approval', 'awaiting_approval', 'pending_late_approval' ), true );
+		if ( $pending_review ) {
+			$url = 'weekly' === $source
+				? bakery_ordering_manager_url( 'manager-incoming' ) . '#weekly-' . $id
+				: bakery_ordering_standing_management_url( 'approvals', array( 'standing_id' => $id ) ) . '#review-' . $id;
+		} elseif ( function_exists( 'bakery_ordering_manager_calendar_url' ) ) {
+			$url = bakery_ordering_manager_calendar_url( $date );
+		}
+	}
+	if ( $plan_row ) {
+		$items = $plan_row['items'] ?? $items;
+		$plan_status = $plan_row['calendar_status'] ?? '';
+		$flags = implode( ' ', $plan_row['flags'] ?? array() );
+		if ( 'closure_conflict' === $plan_status && bakery_ordering_get_closure( $date ) ) {
+			$status = 'closure_conflict';
+		} elseif ( false !== stripos( $flags, 'late' ) ) {
+			$status = 'late_request';
+		} elseif ( 'needs_attention' === $plan_status ) {
+			$status = ! empty( $plan_row['awaiting_confirmation'] ) ? 'pending' : 'flagged';
+		} elseif ( 'confirmed' === $plan_status && ! in_array( $status, array( 'closure_conflict', 'cancelled', 'canceled', 'failed', 'problem' ), true ) ) {
+			$status = 'confirmed';
+		}
+	}
+	$conflict = $date && 'closure_conflict' === ( $plan_row['calendar_status'] ?? '' )
+		&& bakery_ordering_get_closure( $date ) && empty( $plan_row['closure_resolved'] );
+	if ( ! $plan_row && 'standing' === $source && $date && bakery_ordering_get_closure( $date )
+		&& $date >= bakery_ordering_now()->setTimezone( wp_timezone() )->format( 'Y-m-d' ) ) {
+		foreach ( bakery_ordering_get_deliveries( $customer, $date, $date ) as $delivery ) {
+			if ( $id === (int) $delivery['standing_order']->ID && $date === $delivery['date'] && ! empty( $delivery['conflict'] ) ) {
+				$conflict = true;
+				break;
+			}
+		}
+	}
+	$status_key = sanitize_key( str_replace( ' ', '_', strtolower( $status ) ) );
+	if ( 'closure_conflict' === $status_key && ! $conflict ) {
+		$status_key = 'standing' === $source ? 'active' : 'confirmed';
+	}
+	$labels = array( 'confirmed' => 'Confirmed', 'completed' => 'Confirmed', 'processing' => 'Confirmed', 'flagged' => 'Flagged', 'pending' => 'Pending', 'submitted' => 'Pending', 'pending_approval' => 'Pending', 'awaiting_approval' => 'Pending', 'pending_late_approval' => 'Late Request', 'late' => 'Late Request', 'late_request' => 'Late Request', 'closure_conflict' => 'Closure Conflict', 'cancelled' => 'Cancelled', 'canceled' => 'Cancelled', 'failed' => 'Failed', 'on-hold' => 'Flagged' );
+	$status_label = $conflict ? 'Closure Conflict' : ( $labels[ $status_key ] ?? ( $status_key ? ucwords( str_replace( array( '_', '-' ), ' ', $status_key ) ) : 'Confirmed' ) );
+	$tone = $conflict || in_array( $status_key, array( 'closure_conflict', 'failed', 'cancelled', 'canceled', 'problem' ), true ) ? 'danger'
+		: ( in_array( $status_label, array( 'Flagged', 'Pending', 'Late Request' ), true ) ? 'warning' : 'ok' );
+	$edited_by_customer = ! empty( $plan_row['edited_by_customer'] ) ||
+		( 'woocommerce' === $source ? (bool) $order->get_meta( '_bo_edited_by_customer' ) : (bool) get_post_meta( $id, '_bo_edited_by_customer', true ) );
+	if ( ! $edited_by_customer && 'standing' === $source && $date ) {
+		$overrides = (array) get_post_meta( $id, '_bo_overrides', true );
+		$edited_by_customer = ! empty( $overrides[ $date ]['edited_by_customer'] );
+		if ( ! $edited_by_customer ) {
+			foreach ( $overrides as $override ) {
+				if ( 'moved' === ( $override['closure_action'] ?? '' ) && $date === ( $override['moved_to'] ?? '' ) && ! empty( $override['edited_by_customer'] ) ) {
+					$edited_by_customer = true;
+					break;
+				}
+			}
+		}
+	}
+	if ( $edited_by_customer && 'danger' !== $tone ) {
+		$tone = 'warning';
+		$status_label = 'Customer Edited';
+	}
+	$parts = array();
+	$total = 0;
+	$unit = '';
+	foreach ( $items as $item ) {
+		if ( ! is_array( $item ) ) {
+			continue;
+		}
+		$name = sanitize_text_field( $item['name'] ?? '' );
+		$qty = (float) ( $item['qty'] ?? $item['quantity'] ?? 0 );
+		if ( ! $unit && ! empty( $item['unit'] ) ) {
+			$unit = sanitize_text_field( $item['unit'] );
+		}
+		if ( $name ) {
+			$parts[] = $name . ' ×' . $qty;
+			$total += $qty;
+		}
+	}
+	$count = count( $parts );
+	$quantity_decimal = rtrim( rtrim( number_format( $total, 8, '.', '' ), '0' ), '.' );
+	$decimal_point = strpos( $quantity_decimal, '.' );
+	$quantity_label = number_format_i18n( $total, false === $decimal_point ? 0 : strlen( $quantity_decimal ) - $decimal_point - 1 );
+	return array(
+		'label' => $label, 'type_label' => $type,
+		'customer_name' => $customer_name, 'order_number' => $order_number, 'order_number_display' => '#' . $order_number,
+		'date_label' => $date ? bakery_ordering_standing_date_label( $date, 'D, M j' ) : '',
+		'status_label' => $status_label, 'status_tone' => $tone, 'tone' => $tone, 'edited_by_customer' => $edited_by_customer,
+		'item_count' => $count, 'quantity_total' => $total,
+		'summary' => sprintf( _n( '%d item', '%d items', $count, 'bakery-ordering' ), $count ) . ' - ' . $quantity_label . ' qty',
+		'items_preview' => implode( ', ', array_slice( $parts, 0, 2 ) ) . ( $count > 2 ? ' +' . ( $count - 2 ) . ' more' : '' ),
+		'url' => $url,
+	);
+}
+
 /** Resolve a quote from the same conversation without retaining deleted content. */
 /** Use plain Unicode whenever both the connection and the destination can store it. */
 function bakery_ordering_messages_encode_legacy_text( $text, $table, $column ) {
@@ -169,7 +394,7 @@ function bakery_ordering_messages_quote( $id, $thread ) {
 	return array(
 		'id' => (int) $id,
 		'name' => get_post_meta( $id, '_bo_sender_name', true ),
-		'excerpt' => $deleted ? 'Message deleted' : ( $edit['excerpt'] ?? ( wp_html_excerpt( bakery_ordering_messages_body( $post ), 120, '…' ) ?: 'Attachment' ) ),
+		'excerpt' => $deleted ? 'Message deleted' : ( $edit['excerpt'] ?? ( wp_html_excerpt( bakery_ordering_messages_body( $post ), 120, '…' ) ?: ( get_post_meta( $id, '_bo_order_ref', true ) ? 'Order reference' : 'Attachment' ) ) ),
 		'edit_version' => $edit['version'] ?? 0,
 	);
 }
@@ -199,7 +424,10 @@ function bakery_ordering_messages_valid_reaction( $emoji ) {
 	);
 }
 
-function bakery_ordering_messages_payload( $id ) {
+function bakery_ordering_messages_payload( $id, $viewer_role = '' ) {
+	if ( ! $viewer_role ) {
+		$viewer_role = bakery_ordering_can_manage_orders() ? 'manager' : 'customer';
+	}
 	$post = get_post( $id );
 	$deleted = (bool) get_post_meta( $id, '_bo_message_deleted', true );
 	$edit = $deleted ? null : bakery_ordering_messages_edit_payload( $id );
@@ -218,6 +446,7 @@ function bakery_ordering_messages_payload( $id ) {
 		'receipt' => bakery_ordering_messages_receipt_label( $id ),
 		'reactions' => $deleted ? array() : bakery_ordering_messages_reactions( $id ),
 		'attachments' => $deleted ? array() : bakery_ordering_message_attachment_payload( $id ),
+		'order_card' => $deleted ? null : bakery_ordering_messages_order_card( $id, $viewer_role ),
 		'id' => (int) $id, 'role' => $sender_role,
 		'name' => $name, 'body' => $deleted ? '' : ( $edit['body'] ?? bakery_ordering_messages_body( $post ) ),
 		'edit_version' => $edit['version'] ?? 0,
@@ -249,17 +478,23 @@ function bakery_ordering_messages_header( $thread ) {
 }
 
 /** Serialize creation and mutations for each customer. */
-function bakery_ordering_messages_save( $customer, $role, $body, $client, $uploads = array(), $reply_to = 0 ) {
+function bakery_ordering_messages_save( $customer, $role, $body, $client, $uploads = array(), $reply_to = 0, $order_ref = null ) {
+	if ( $order_ref ) {
+		$order_ref = bakery_ordering_messages_order_ref( $order_ref['source'] ?? '', $order_ref['id'] ?? 0, $order_ref['date'] ?? '', $customer );
+		if ( is_wp_error( $order_ref ) ) {
+			return $order_ref;
+		}
+	}
 	if ( false === preg_match_all( '/./us', $body ) || preg_match_all( '/./us', $body ) > 2000 || ! wp_is_uuid( $client, 4 ) ) {
 		return new WP_Error( 'invalid', 'Enter a message of up to 2,000 characters.' );
 	}
 	$body = sanitize_textarea_field( $body );
-	if ( '' === trim( $body ) && empty( $uploads['name'] ) ) {
+	if ( '' === trim( $body ) && empty( $uploads['name'] ) && ! $order_ref ) {
 		return new WP_Error( 'invalid', 'Enter a message.' );
 	}
 	// Serialize ID allocation as well as publication so polling cannot miss a late commit.
-	$result = bakery_ordering_with_standing_customer_lock( 'message-write-global', static function () use ( $customer, $role, $body, $client, $uploads, $reply_to ) {
-		return bakery_ordering_with_standing_customer_lock( 'message-thread-' . $customer, static function () use ( $customer, $role, $body, $client, $uploads, $reply_to ) {
+	$result = bakery_ordering_with_standing_customer_lock( 'message-write-global', static function () use ( $customer, $role, $body, $client, $uploads, $reply_to, $order_ref ) {
+		return bakery_ordering_with_standing_customer_lock( 'message-thread-' . $customer, static function () use ( $customer, $role, $body, $client, $uploads, $reply_to, $order_ref ) {
 			$thread = bakery_ordering_messages_thread_id( $customer );
 			if ( $thread ) {
 				$existing = get_posts( array(
@@ -267,7 +502,7 @@ function bakery_ordering_messages_save( $customer, $role, $body, $client, $uploa
 					'posts_per_page' => 1, 'fields' => 'ids', 'meta_key' => '_bo_client_id', 'meta_value' => $client,
 				) );
 				if ( $existing ) {
-					return array( 'thread' => (int) $thread, 'message' => bakery_ordering_messages_payload( $existing[0] ) );
+					return array( 'thread' => (int) $thread, 'message' => bakery_ordering_messages_payload( $existing[0], $role ) );
 				}
 			}
 			if ( $reply_to && ! bakery_ordering_messages_quote( $reply_to, $thread ) ) {
@@ -277,7 +512,7 @@ function bakery_ordering_messages_save( $customer, $role, $body, $client, $uploa
 			if ( is_wp_error( $attachments ) ) {
 				return $attachments;
 			}
-			if ( '' === trim( $body ) && ! $attachments ) {
+			if ( '' === trim( $body ) && ! $attachments && ! $order_ref ) {
 				return new WP_Error( 'invalid', 'Enter a message or attach a file.' );
 			}
 			if ( ! $thread ) {
@@ -299,6 +534,9 @@ function bakery_ordering_messages_save( $customer, $role, $body, $client, $uploa
 				'_bo_sender_role' => $role, '_bo_sender_id' => $sender,
 				'_bo_sender_name' => $name, '_bo_client_id' => $client, '_bo_message_at' => $now, '_bo_message_attachments' => $attachments, '_bo_reply_to' => $reply_to,
 			);
+			if ( $order_ref ) {
+				$meta['_bo_order_ref'] = $order_ref;
+			}
 			if ( null !== $encoded_body ) {
 				$meta['_bo_message_body_json'] = true;
 			}
@@ -313,14 +551,14 @@ function bakery_ordering_messages_save( $customer, $role, $body, $client, $uploa
 			}
 			update_post_meta( $thread, '_bo_last_message_at', $now );
 			update_post_meta( $thread, '_bo_last_message_id', $id );
-			$preview = '' === trim( $body ) ? 'Attachment' : wp_html_excerpt( $body, 100, '…' );
+			$preview = '' === trim( $body ) ? ( $order_ref ? 'Order reference' : 'Attachment' ) : wp_html_excerpt( $body, 100, '…' );
 			$encoded_preview = bakery_ordering_messages_encode_legacy_text( $preview, $wpdb->postmeta, 'meta_value' );
 			update_post_meta( $thread, '_bo_last_message_preview', wp_slash( null === $encoded_preview ? $preview : array( 'json' => $encoded_preview ) ) );
 			$key = 'customer' === $role ? '_bo_unread_manager' : '_bo_unread_customer';
 			update_post_meta( $thread, $key, (int) get_post_meta( $thread, $key, true ) + 1 );
 			delete_transient( bakery_ordering_message_typing_key( $thread, $sender ) );
 			bakery_ordering_messages_set_last_id( $id );
-			return array( 'thread' => (int) $thread, 'message' => bakery_ordering_messages_payload( $id ) );
+			return array( 'thread' => (int) $thread, 'message' => bakery_ordering_messages_payload( $id, $role ) );
 		} );
 	} );
 	return 'busy' === $result ? new WP_Error( 'busy', 'Conversation is busy. Try again.' ) : $result;
@@ -405,7 +643,7 @@ function bakery_ordering_messages_mark_read( $customer, $role, $last ) {
 	return 'busy' !== $result;
 }
 
-function bakery_ordering_messages_history( $thread, $before = 0 ) {
+function bakery_ordering_messages_history( $thread, $before = 0, $viewer_role = '' ) {
 	global $wpdb;
 	if ( ! $thread ) {
 		return array( 'messages' => array(), 'has_more' => false, 'before_id' => 0 );
@@ -416,7 +654,7 @@ function bakery_ordering_messages_history( $thread, $before = 0 ) {
 	) );
 	$more = count( $ids ) > 50;
 	$ids = array_reverse( array_slice( $ids, 0, 50 ) );
-	return array( 'messages' => array_map( 'bakery_ordering_messages_payload', $ids ), 'has_more' => $more, 'before_id' => $ids ? (int) $ids[0] : 0 );
+	return array( 'messages' => array_map( static function ( $id ) use ( $viewer_role ) { return bakery_ordering_messages_payload( $id, $viewer_role ); }, $ids ), 'has_more' => $more, 'before_id' => $ids ? (int) $ids[0] : 0 );
 }
 
 function bakery_ordering_messages_ajax_guard() {
@@ -442,7 +680,7 @@ function bakery_ordering_messages_request_access() {
 function bakery_ordering_messages_ajax_thread() {
 	bakery_ordering_messages_ajax_guard();
 	list( $customer, $role, $thread ) = bakery_ordering_messages_request_access();
-	$data = bakery_ordering_messages_history( $thread, absint( bakery_ordering_customer_input( $_POST, 'before_id' ) ) );
+	$data = bakery_ordering_messages_history( $thread, absint( bakery_ordering_customer_input( $_POST, 'before_id' ) ), $role );
 	$data['thread'] = $thread;
 	$data['customer_id'] = $customer;
 	$data['name'] = bakery_ordering_messages_name( $customer );
@@ -453,7 +691,8 @@ function bakery_ordering_messages_ajax_thread() {
 function bakery_ordering_messages_ajax_send() {
 	bakery_ordering_messages_ajax_guard();
 	list( $customer, $role ) = bakery_ordering_messages_request_access();
-	$result = bakery_ordering_messages_save( $customer, $role, bakery_ordering_customer_input( $_POST, 'body' ), bakery_ordering_customer_input( $_POST, 'client_id' ), $_FILES['attachments'] ?? array(), absint( bakery_ordering_customer_input( $_POST, 'reply_to' ) ) );
+	$order_ref = bakery_ordering_messages_requested_order_ref( $customer );
+	$result = is_wp_error( $order_ref ) ? $order_ref : bakery_ordering_messages_save( $customer, $role, bakery_ordering_customer_input( $_POST, 'body' ), bakery_ordering_customer_input( $_POST, 'client_id' ), $_FILES['attachments'] ?? array(), absint( bakery_ordering_customer_input( $_POST, 'reply_to' ) ), $order_ref );
 	if ( is_wp_error( $result ) ) {
 		wp_send_json_error( array( 'message' => $result->get_error_message() ), 400 );
 	}
@@ -831,7 +1070,7 @@ function bakery_ordering_messages_ajax_poll() {
 	$incoming = null;
 	foreach ( $rows as $row ) {
 		if ( ! $manager || bakery_ordering_can_access_wholesale( bakery_ordering_messages_customer_for_thread( $row->post_parent ) ) ) {
-			$incoming = array( 'thread' => (int) $row->post_parent, 'message' => bakery_ordering_messages_payload( $row->ID ) );
+			$incoming = array( 'thread' => (int) $row->post_parent, 'message' => bakery_ordering_messages_payload( $row->ID, $manager ? 'manager' : 'customer' ) );
 			break;
 		}
 	}
@@ -849,7 +1088,7 @@ function bakery_ordering_messages_ajax_poll() {
 	}
 	$message_sql .= ' ORDER BY ID DESC LIMIT 100';
 	$message_ids = $wpdb->get_col( $wpdb->prepare( $message_sql, $message_args ) );
-	$messages = array_map( 'bakery_ordering_messages_payload', array_reverse( $message_ids ) );
+	$messages = array_map( static function ( $id ) use ( $manager ) { return bakery_ordering_messages_payload( $id, $manager ? 'manager' : 'customer' ); }, array_reverse( $message_ids ) );
 	wp_send_json_success( array( 'changed' => true, 'last_id' => $last, 'revision' => $revision, 'unread' => $unread, 'incoming' => $incoming, 'receipts' => $receipts, 'deleted' => $deleted, 'hidden' => $hidden, 'edits' => $edits, 'messages' => $messages, 'threads' => $threads, 'typing' => $typing ) );
 }
 
@@ -863,7 +1102,8 @@ function bakery_ordering_message_send_post() {
 	}
 	check_admin_referer( 'bakery_ordering_message_send' );
 	list( $customer, $role ) = bakery_ordering_messages_request_access();
-	$result = bakery_ordering_messages_save( $customer, $role, bakery_ordering_customer_input( $_POST, 'body' ), bakery_ordering_customer_input( $_POST, 'client_id' ), $_FILES['attachments'] ?? array(), absint( bakery_ordering_customer_input( $_POST, 'reply_to' ) ) );
+	$order_ref = bakery_ordering_messages_requested_order_ref( $customer );
+	$result = is_wp_error( $order_ref ) ? $order_ref : bakery_ordering_messages_save( $customer, $role, bakery_ordering_customer_input( $_POST, 'body' ), bakery_ordering_customer_input( $_POST, 'client_id' ), $_FILES['attachments'] ?? array(), absint( bakery_ordering_customer_input( $_POST, 'reply_to' ) ), $order_ref );
 	$url = 'manager' === $role ? bakery_ordering_manager_url( 'manager-messages', array( 'customer' => $customer ) ) : bakery_ordering_dashboard_redirect_url( array( 'mode' => 'customer', 'view' => 'messages' ) );
 	$notice = is_wp_error( $result ) ? $result->get_error_code() : 'sent';
 	wp_safe_redirect( add_query_arg( 'message_notice', $notice, $url ), 303 );

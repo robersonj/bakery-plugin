@@ -2,7 +2,7 @@
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
-$results = array(
+$weekly_results = array(
 	'confirmed' => 'Weekly order confirmed.',
 	'updated' => 'Weekly order updated.',
 	'stale' => 'This weekly order changed. Review the current request.',
@@ -12,10 +12,10 @@ $results = array(
 	'delivery_closed' => 'The bakery is closed on the saved delivery date. Move or decline this request.',
 	'save_failed' => 'The weekly order could not be saved. Check the products, selling increments, and WooCommerce links before retrying.',
 );
-$result = bakery_ordering_customer_input( $_GET, 'weekly_result' );
+$weekly_result = bakery_ordering_customer_input( $_GET, 'weekly_result' );
 ?>
-<?php if ( isset( $results[ $result ] ) ) : ?>
-	<p role="status" class="bo-standing-notice"><?php echo esc_html( $results[ $result ] ); ?></p>
+<?php if ( isset( $weekly_results[ $weekly_result ] ) ) : ?>
+	<p role="status" class="bo-standing-notice"><?php echo esc_html( $weekly_results[ $weekly_result ] ); ?></p>
 <?php endif; ?>
 <?php if ( $weekly_pending ) : ?>
 	<section class="bo-weekly-queue" aria-labelledby="bo-weekly-pending">

@@ -149,18 +149,28 @@ function bakery_ordering_weekly_product_exclusion( $id, $date ) {
 	return '';
 }
 
+/** Published weekly records are accepted only when created by calendar duplication. */
+function bakery_ordering_weekly_record_status_valid( $id ) {
+	if ( 'bo_weekly_order' !== get_post_type( $id ) ) {
+		return false;
+	}
+	$status = get_post_status( $id );
+	return 'private' === $status || ( 'publish' === $status && '' !== get_post_meta( $id, '_bo_duplicated_from', true ) );
+}
+
 function bakery_ordering_weekly_query( $meta, $args = array() ) {
-	return get_posts( $args + array(
-		'post_type' => 'bo_weekly_order', 'post_status' => 'private', 'fields' => 'ids',
+	$ids = get_posts( $args + array(
+		'post_type' => 'bo_weekly_order', 'post_status' => array( 'private', 'publish' ), 'fields' => 'ids',
 		'numberposts' => -1, 'meta_query' => $meta,
 	) );
+	return array_values( array_filter( $ids, 'bakery_ordering_weekly_record_status_valid' ) );
 }
 
 function bakery_ordering_weekly_for_cycle( $customer, $week ) {
 	return (int) ( bakery_ordering_weekly_query( array(
 		array( 'key' => '_bo_customer_id', 'value' => $customer ),
 		array( 'key' => '_bo_week_key', 'value' => $week ),
-	), array( 'numberposts' => 1 ) )[0] ?? 0 );
+	), array( 'numberposts' => 1, 'post_status' => 'private' ) )[0] ?? 0 );
 }
 
 function bakery_ordering_weekly_preload( $customer, $date, $week = '' ) {
@@ -246,7 +256,7 @@ function bakery_ordering_weekly_save( $id, $data ) {
 
 /** Keep an unconfirmed weekly order editable while its delivery is still upcoming. */
 function bakery_ordering_weekly_customer_can_edit( $id, $customer, $now ) {
-	return $id && 'bo_weekly_order' === get_post_type( $id ) && 'private' === get_post_status( $id )
+	return $id && 'bo_weekly_order' === get_post_type( $id ) && bakery_ordering_weekly_record_status_valid( $id )
 		&& $customer === (int) get_post_meta( $id, '_bo_customer_id', true )
 		&& in_array( get_post_meta( $id, '_bo_status', true ), array( 'submitted', 'pending_late_approval' ), true )
 		&& ! get_post_meta( $id, '_bo_woocommerce_order_id', true )
@@ -360,6 +370,8 @@ function bakery_ordering_weekly_submit() {
 				'icing_quantities' => $icing,
 				'hidden_products' => $hidden,
 				'removed_items' => $preload['removed_items'] + (array) get_post_meta( $id, '_bo_removed_items', true ),
+				'edited_by_customer' => '1',
+				'customer_edited_at' => $now->format( DATE_ATOM ),
 				'history' => bakery_ordering_standing_order_history( get_post_meta( $id, '_bo_history', true ), 'customer_edited', $customer, $now, array( 'delivery_date' => $date ) ),
 			);
 			return bakery_ordering_weekly_transaction( $id, static function () use ( $id, $data ) {
@@ -411,20 +423,28 @@ foreach ( array( 'confirm', 'move_next_monday', 'decline' ) as $bakery_ordering_
 unset( $bakery_ordering_weekly_task );
 
 function bakery_ordering_weekly_manager_action() {
+	$background = '1' === bakery_ordering_customer_input( $_POST, 'background' );
 	if ( 'POST' !== $_SERVER['REQUEST_METHOD'] || ! bakery_ordering_can_manage_orders() ) {
+		if ( $background ) {
+			wp_send_json_error( array( 'message' => 'Manager access is required.' ), 403 );
+		}
 		wp_die( 'Permission denied.', '', array( 'response' => 403 ) );
 	}
 	$action = substr( current_action(), strlen( 'admin_post_bakery_ordering_weekly_manager_' ) );
 	$id = absint( bakery_ordering_customer_input( $_POST, 'weekly_id' ) );
 	$expected = bakery_ordering_customer_input( $_POST, 'expected_status' );
 	$revision = bakery_ordering_customer_input( $_POST, 'revision' );
-	check_admin_referer( 'bakery_ordering_weekly_manager_' . $action . '_' . $id . '_' . $expected . '_' . $revision );
+	$nonce_action = 'bakery_ordering_weekly_manager_' . $action . '_' . $id . '_' . $expected . '_' . $revision;
+	if ( $background && ! wp_verify_nonce( bakery_ordering_customer_input( $_POST, '_wpnonce' ), $nonce_action ) ) {
+		wp_send_json_error( array( 'message' => 'The approval session expired.' ), 403 );
+	}
+	check_admin_referer( $nonce_action );
 	$customer = (int) get_post_meta( $id, '_bo_customer_id', true );
 	$result = 'stale';
 	if ( $customer && 'bo_weekly_order' === get_post_type( $id ) ) {
 		$result = bakery_ordering_with_standing_customer_lock( $customer, static function () use ( $id, $action, $customer, $expected, $revision ) {
 			$status = get_post_meta( $id, '_bo_status', true );
-			if ( 'private' !== get_post_status( $id ) || $expected !== $status || ! in_array( $status, array( 'submitted', 'pending_late_approval' ), true )
+			if ( ! bakery_ordering_weekly_record_status_valid( $id ) || $expected !== $status || ! in_array( $status, array( 'submitted', 'pending_late_approval' ), true )
 				|| ! hash_equals( bakery_ordering_weekly_revision( $id ), $revision )
 				|| get_post_meta( $id, '_bo_woocommerce_order_id', true ) > 0 ) {
 				return 'stale';
@@ -486,6 +506,12 @@ function bakery_ordering_weekly_manager_action() {
 			bakery_ordering_notify_customer( $customer, 'weekly_order', $title, $message, bakery_ordering_dashboard_redirect_url( array( 'mode' => 'customer' ) ), 'weekly:' . $id . ':' . $action . ':' . $week, null, $actor );
 			return 'updated';
 		} );
+	}
+	if ( $background ) {
+		if ( 'updated' === $result || 'confirmed' === $result ) {
+			wp_send_json_success( array( 'result' => $result ) );
+		}
+		wp_send_json_error( array( 'result' => $result ), 409 );
 	}
 	$view = 'manager-today' === bakery_ordering_customer_input( $_POST, 'return_view' ) ? 'manager-today' : 'manager-incoming';
 	wp_safe_redirect( bakery_ordering_manager_url( $view, array( 'weekly_result' => $result ) ) );

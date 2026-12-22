@@ -1483,6 +1483,7 @@ function bakery_ordering_assets() {
 	wp_enqueue_style( 'bakery-ordering-cart', plugins_url( 'assets/css/cart.css', __FILE__ ), array( 'bakery-ordering-dashboard' ), filemtime( __DIR__ . '/assets/css/cart.css' ) );
 	wp_enqueue_script( 'bakery-ordering-cart', plugins_url( 'assets/js/cart.js', __FILE__ ), array(), filemtime( __DIR__ . '/assets/js/cart.js' ), true );
 	wp_enqueue_script( 'bakery-ordering-dashboard', plugins_url( 'assets/js/dashboard.js', __FILE__ ), array(), filemtime( __DIR__ . '/assets/js/dashboard.js' ), true );
+	wp_enqueue_script( 'bakery-ordering-sidebar', plugins_url( 'assets/js/sidebar.js', __FILE__ ), array(), filemtime( __DIR__ . '/assets/js/sidebar.js' ), true );
 	$view = sanitize_key( bakery_ordering_customer_input( $_GET, 'view' ) );
 	if ( 'manager-calendar' === $view && bakery_ordering_can_manage_orders() && 'customer' !== sanitize_key( bakery_ordering_customer_input( $_GET, 'mode' ) ) ) {
 		wp_enqueue_style( 'bakery-ordering-order-actions', plugins_url( 'assets/css/order-actions.css', __FILE__ ), array( 'bakery-ordering-dashboard' ), filemtime( __DIR__ . '/assets/css/order-actions.css' ) );
@@ -1651,6 +1652,14 @@ function bakery_ordering_admin_page() {
 function bakery_ordering_icon( $name ) {
 	$paths = array(
 		'home' => '<path d="m3 10 9-7 9 7v11h-6v-7H9v7H3z"/>',
+		'settings' => '<path d="m10 3-.6 2.6-1.8.8-2.3-1.4-2.2 3.8 2 1.8v2.1l-2 1.8 2.2 3.8 2.3-1.4 1.8.8.6 2.6h4l.6-2.6 1.8-.8 2.3 1.4 2.2-3.8-2-1.8v-2.1l2-1.8-2.2-3.8-2.3 1.4-1.8-.8L14 3z"/><circle cx="12" cy="11.7" r="3"/>',
+		'clipboard' => '<path d="M8 5H5a2 2 0 0 0-2 2v14h18V7a2 2 0 0 0-2-2h-3"/><rect x="8" y="3" width="8" height="4" rx="1.5"/><path d="M8 12h8m-8 4h8"/>',
+		'inbox' => '<path d="M3 13 6 5h12l3 8v8H3zM3 13h5l2 3h4l2-3h5"/>',
+		'repeat' => '<path d="m17 3 4 4-4 4M3 11V9a2 2 0 0 1 2-2h16M7 21l-4-4 4-4m14 0v2a2 2 0 0 1-2 2H3"/>',
+		'alert-circle' => '<circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 4h.01"/>',
+		'alert-triangle' => '<path d="M10.3 4.5a2 2 0 0 1 3.4 0l8 14A2 2 0 0 1 20 21H4a2 2 0 0 1-1.7-2.5zM12 9v5m0 3h.01"/>',
+		'clock' => '<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 3"/>',
+		'dollar' => '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5c-.7-1-2-1.5-3.5-1.5-2 0-3.5 1.2-3.5 2.7 0 4 7 1.8 7 5.5 0 1.5-1.5 2.8-3.5 2.8-1.6 0-3-.6-3.8-1.8M12 5v14"/>',
 		'calendar' => '<rect x="4" y="5" width="16" height="16" rx="3"/><path d="M8 3v4m8-4v4M4 10h16"/><circle cx="8" cy="14" r=".8"/><circle cx="12" cy="14" r=".8"/><circle cx="16" cy="14" r=".8"/><circle cx="8" cy="18" r=".8"/><circle cx="12" cy="18" r=".8"/>',
 		'layers' => '<path d="m2 8 10-6 10 6-10 6zM2 13l10 6 10-6M2 18l10 6 10-6"/>',
 		'tag' => '<path d="M3 4h8l10 10-7 7L4 11z"/><circle cx="8" cy="9" r="1.5"/>',

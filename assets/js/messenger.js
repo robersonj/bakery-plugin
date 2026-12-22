@@ -42,6 +42,7 @@
   const pendingIds = new WeakMap();
   const attachmentDrafts = new Map();
   const replyDrafts = new Map();
+  const orderRefDrafts = new Map();
   const bakery_ordering_message_edits = new WeakMap();
   const attachmentPickers = new WeakMap();
   let last = config.last;
@@ -413,6 +414,84 @@
     return quote;
   }
 
+  function bindOrderCard(node) {
+    if (node.dataset.orderCardBound) return;
+    node.dataset.orderCardBound = '1';
+    node.addEventListener('click', (event) => event.stopPropagation());
+    node.addEventListener('pointerdown', (event) => event.stopPropagation());
+  }
+
+  function orderQuantitySummary(card) {
+    if (Number.isFinite(card.item_count) && Number.isFinite(card.quantity_total)) {
+      const count = card.item_count;
+      const quantity = new Intl.NumberFormat(undefined, { maximumFractionDigits: 8 }).format(card.quantity_total);
+      return count + (count === 1 ? ' item' : ' items') + ' - ' + quantity + ' qty';
+    }
+    return (card.summary || '').replace(/^(\d[\d.,]* items?) \(([\d.,]+)(?:\s+[^)]*)?\)$/, '$1 - $2 qty');
+  }
+
+  function orderTypeClass(type) {
+    const value = String(type || '').toLowerCase();
+    return value === 'weekly' ? 'is-type-weekly' : value === 'standing' ? 'is-type-standing' : 'is-type-one-off';
+  }
+
+  function orderCardNode(card) {
+    if (!card) return null;
+    const tone = ['ok', 'warning', 'danger'].includes(card.status_tone || card.tone) ? (card.status_tone || card.tone) : 'ok';
+    let url;
+    try {
+      const candidate = new URL(card.url || '', window.location.href);
+      if (card.url && ['http:', 'https:'].includes(candidate.protocol)) url = candidate.href;
+    } catch (_) {}
+    const node = document.createElement(!card.unavailable && url ? 'a' : 'div');
+    const typeClass = orderTypeClass(card.type_label || card.source);
+    node.className = 'bo-message-order-card bo-order-card ' + (card.unavailable ? 'is-unavailable' : typeClass);
+    node.classList.toggle('is-urgent', !card.unavailable && /conflict|urgent/i.test(card.status_label || ''));
+    node.dataset.tone = tone;
+    if (card.unavailable) {
+      node.textContent = card.label || 'Order no longer available';
+      return node;
+    }
+    if (url) node.href = url;
+    bindOrderCard(node);
+    const heading = document.createElement('span');
+    heading.className = 'bo-message-order-card-heading';
+    const customer = document.createElement('div');
+    customer.className = 'bo-order-card-customer';
+    customer.textContent = card.customer_name || 'Customer';
+    const label = document.createElement('span');
+    label.className = 'bo-order-card-number';
+    label.textContent = card.order_number_display || (card.order_number ? '#' + card.order_number : card.label || 'Order');
+    const type = document.createElement('span');
+    type.className = 'bo-message-order-card-type bo-order-card-type ' + typeClass;
+    type.textContent = typeClass === 'is-type-one-off' ? 'One-off' : card.type_label;
+    const status = document.createElement('span');
+    status.className = 'bo-message-order-status bo-order-card-status';
+    status.textContent = (tone === 'warning' ? '● ' : tone === 'danger' ? '⚠ ' : '') + (card.status_label || '');
+    heading.append(label, type, status);
+    node.append(customer, heading);
+    const meta = document.createElement('span');
+    meta.className = 'bo-message-order-card-meta';
+    meta.textContent = orderQuantitySummary(card);
+    node.append(meta);
+    if (url || card.date_label) {
+      const footer = document.createElement('span');
+      footer.className = 'bo-message-order-card-footer';
+      const date = document.createElement('span');
+      date.className = 'bo-order-card-date';
+      date.textContent = card.date_label || '';
+      footer.append(date);
+      if (url) {
+        const open = document.createElement('span');
+        open.className = 'bo-message-order-card-open';
+        open.textContent = 'Open Order';
+        footer.append(open);
+      }
+      node.append(footer);
+    }
+    return node;
+  }
+
   function deletedMessage(article) {
     const label = document.createElement('div');
     label.className = 'bo-message-deleted';
@@ -541,10 +620,17 @@
       }
     }
     if (message.reply) article.append(quoteBlock(message.reply));
+    if (message.order_card) {
+      if (avatar && !message.body && !message.attachments?.length) article.append(avatar);
+      const card = orderCardNode(message.order_card);
+      if (message.body) card.classList.add('has-message-text');
+      article.append(card);
+    }
     const time = document.createElement('time');
     time.className = 'bo-message-time';
     time.dateTime = message.at;
     time.textContent = siteTime(message.at).toUpperCase();
+    if (message.order_card && !message.body && !message.attachments?.length) article.append(time);
     if (message.body) {
       const bubble = document.createElement('div');
       bubble.className = 'bo-inbox-bubble-text';
@@ -611,6 +697,7 @@
 
   function groupMessages(container = stream) {
     if (!container) return;
+    container.querySelectorAll('.bo-message-order-card').forEach(bindOrderCard);
     container.querySelectorAll('.bo-inbox-date').forEach((node) => node.remove());
     const today = siteDay();
     const yesterday = new Date(today + 'T00:00:00Z');
@@ -621,6 +708,7 @@
       const day = item.dataset.messageDay;
       const sameGroup = day === previousDay && item.dataset.sender === previous?.dataset.sender &&
         !item.hasAttribute('data-message-deleted') && !previous?.hasAttribute('data-message-deleted') &&
+        !item.querySelector(':scope > .bo-message-order-card') && !previous?.querySelector(':scope > .bo-message-order-card') &&
         !item.querySelector(':scope > .bo-message-quote, :scope > .bo-message-attachments') &&
         !previous?.querySelector(':scope > .bo-message-attachments');
       item.classList.toggle('bo-inbox-continuation', sameGroup);
@@ -789,6 +877,7 @@
     body.value = drafts.get(customer) || '';
     attachmentPickers.get(compose)?.render();
     renderReply(compose);
+    renderOrderRef(compose);
     pendingIds.delete(compose);
     interacted = true;
     popupPicker.hidden = true;
@@ -798,7 +887,7 @@
     setPopupHeader(item.name, 'Approved wholesale customer', item);
     renderRail();
     rail.querySelector('[data-popup-customer="' + customer + '"]')?.focus({ preventScroll: true });
-    loadPopup(true).catch(showPopupError);
+    return loadPopup(true).catch(showPopupError);
   }
 
   function showPopupError() {
@@ -1033,6 +1122,7 @@
       body.value = drafts.get(customer) || '';
       attachmentPickers.get(compose)?.render();
       renderReply(compose);
+      renderOrderRef(compose);
       pendingIds.delete(compose);
     }
     open = true;
@@ -1043,7 +1133,7 @@
     launch.setAttribute('aria-expanded', 'true');
     status.textContent = '';
     const loading = config.manager ? Promise.all([loadThreads(), loadPopupDirectory().catch(() => {})]) : Promise.resolve();
-    loading.then(() => {
+    return loading.then(() => {
       if (config.manager && open) renderRail();
       if (config.manager && thread && !threads.some((item) => Number(item.id) === thread) && !id) {
         bakery_ordering_restore_message_draft(compose);
@@ -1053,6 +1143,7 @@
         body.value = '';
         attachmentPickers.get(compose)?.render();
         renderReply(compose);
+        renderOrderRef(compose);
       }
       return loadPopup(manual);
     }).catch(showPopupError);
@@ -1069,6 +1160,29 @@
     launch.setAttribute('aria-expanded', 'false');
     bakery_ordering_render_typing();
     bakery_ordering_schedule_poll();
+  }
+
+  if (config.manager) {
+    window.addEventListener('bo:open-messenger', async (event) => {
+      const customerId = Number(event.detail?.customerId);
+      if (!customerId) return;
+      event.preventDefault();
+      if (!open) await showPopup();
+      let item = threads.find((entry) => Number(entry.customer_id) === customerId);
+      if (!item) {
+        try {
+          await loadPopupDirectory();
+          item = popupCustomers.find((entry) => Number(entry.customer_id) === customerId);
+        } catch (_) {}
+      }
+      await selectPopupCustomer(item || { id: 0, customer_id: customerId, name: event.detail.customerName || 'Customer' });
+      if (event.detail.orderRef) {
+        const ref = event.detail.orderRef;
+        orderRefDrafts.set(customerId, { ...ref, customer_name: ref.customer_name || event.detail.customerName || 'Customer' });
+        if (customer === customerId) renderOrderRef(compose);
+      }
+      if (!compose.hidden) body.focus({ preventScroll: true });
+    });
   }
 
   launch.setAttribute('aria-expanded', 'false');
@@ -1234,6 +1348,54 @@
     return form === compose ? customer : form;
   }
 
+  function renderOrderRef(form) {
+    const preview = form?.querySelector('[data-bo-order-ref-preview]');
+    if (!preview) return;
+    const field = form.querySelector('textarea');
+    if (!field.dataset.defaultPlaceholder) field.dataset.defaultPlaceholder = field.placeholder;
+    const ref = orderRefDrafts.get(replyKey(form));
+    preview.hidden = !ref;
+    field.placeholder = field.dataset.defaultPlaceholder;
+    if (!ref) return;
+    const card = ref.card || ref.order_card || ref;
+    const number = card.order_number_display || '#' + (card.order_number || ref.id || ref.order_id);
+    const label = card.label || 'Order ' + number;
+    const tone = ['ok', 'warning', 'danger'].includes(card.status_tone || card.tone) ? (card.status_tone || card.tone) : 'ok';
+    preview.dataset.tone = tone;
+    const typeClass = orderTypeClass(card.type_label || ref.source);
+    preview.classList.remove('is-type-weekly', 'is-type-standing', 'is-type-one-off', 'is-urgent');
+    preview.classList.add(typeClass);
+    preview.classList.toggle('is-urgent', /conflict|urgent/i.test(card.status_label || ''));
+    preview.querySelector('[data-bo-order-ref-type]').classList.remove('is-type-weekly', 'is-type-standing', 'is-type-one-off');
+    preview.querySelector('[data-bo-order-ref-type]').classList.add(typeClass);
+    preview.querySelector('[data-bo-order-ref-customer]').textContent = card.customer_name || ref.customer_name || 'Customer';
+    preview.querySelector('[data-bo-order-ref-label]').textContent = number;
+    preview.querySelector('[data-bo-order-ref-type]').textContent = typeClass === 'is-type-one-off' ? 'One-off' : (card.type_label || ({ weekly: 'Weekly', standing: 'Standing' }[ref.source]));
+    preview.querySelector('[data-bo-order-ref-status]').textContent = card.status_label || '';
+    preview.querySelector('[data-bo-order-ref-date]').textContent = card.date_label || ref.date || '';
+    preview.querySelector('[data-bo-order-ref-meta]').textContent = orderQuantitySummary(card);
+    const open = preview.querySelector('[data-bo-order-ref-open]');
+    open.hidden = true;
+    open.removeAttribute('href');
+    try {
+      const url = new URL(card.url || ref.url || '', window.location.href);
+      if ((card.url || ref.url) && ['http:', 'https:'].includes(url.protocol)) {
+        open.href = url.href;
+        open.hidden = false;
+      }
+    } catch (_) {}
+    field.placeholder = 'Add a note about ' + label + '…';
+  }
+
+  document.addEventListener('click', (event) => {
+    const remove = event.target.closest('[data-bo-order-ref-remove]');
+    if (!remove) return;
+    const form = remove.closest('form');
+    orderRefDrafts.delete(replyKey(form));
+    renderOrderRef(form);
+    form.querySelector('textarea')?.focus();
+  });
+
   function renderReply(form) {
     const preview = form.querySelector('[data-bo-reply-preview]');
     const reply = replyDrafts.get(replyKey(form));
@@ -1289,7 +1451,17 @@
 
   function bakery_ordering_apply_message_edit(container, form, id, edit) {
     if (!container || !edit) return;
-    const body = container.querySelector('[data-message-id="' + Number(id) + '"] .bo-message-body');
+    const article = container.querySelector('[data-message-id="' + Number(id) + '"]');
+    let body = article?.querySelector('.bo-message-body');
+    if (!body && edit.body && article?.querySelector(':scope > .bo-message-order-card')) {
+      const bubble = document.createElement('div');
+      bubble.className = 'bo-inbox-bubble-text';
+      body = document.createElement('span');
+      body.className = 'bo-message-body';
+      body.dataset.bakeryOrderingEditVersion = '0';
+      bubble.append(body);
+      article.querySelector(':scope > .bo-message-order-card').after(bubble);
+    }
     if (body && Number(body.dataset.bakeryOrderingEditVersion || 0) < edit.version) {
       body.textContent = edit.body;
       body.dataset.bakeryOrderingEditVersion = edit.version;
@@ -1592,6 +1764,12 @@
     const quoteKey = replyKey(form);
     const reply = replyDrafts.get(quoteKey);
     if (reply) data.append('reply_to', reply.id);
+    const orderRef = orderRefDrafts.get(quoteKey);
+    if (orderRef) {
+      data.append('order_ref_source', orderRef.source || '');
+      data.append('order_ref_id', orderRef.id || orderRef.order_id || '');
+      data.append('order_ref_date', orderRef.date || '');
+    }
     Object.entries({ ...values, client_id: clientId(form) }).forEach(([name, value]) => data.append(name, value));
     picker.files().forEach((file) => data.append('attachments[]', file));
     const textarea = form.querySelector('textarea');
@@ -1603,6 +1781,8 @@
       const result = await request('send', data);
       attachmentDrafts.delete(draftKey);
       replyDrafts.delete(quoteKey);
+      if (orderRefDrafts.get(quoteKey) === orderRef) orderRefDrafts.delete(quoteKey);
+      if (replyKey(form) === quoteKey) renderOrderRef(form);
       renderReply(form);
       picker.render();
       pendingIds.delete(form);
@@ -2113,7 +2293,7 @@
     }
     const text = body.value.trim();
     if (config.manager && !customer) return;
-    if (!text && !attachmentPickers.get(compose).files().length) {
+    if (!text && !attachmentPickers.get(compose).files().length && !orderRefDrafts.has(replyKey(compose))) {
       status.textContent = 'Enter a message or attach a file.';
       return;
     }
@@ -2157,7 +2337,7 @@
         return;
       }
       const text = fullForm.elements.body.value.trim();
-      if (!text && !attachmentPickers.get(fullForm).files().length) {
+      if (!text && !attachmentPickers.get(fullForm).files().length && !orderRefDrafts.has(replyKey(fullForm))) {
         fullStatus.textContent = 'Enter a message or attach a file.';
         return;
       }

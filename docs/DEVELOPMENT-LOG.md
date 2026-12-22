@@ -1773,3 +1773,51 @@ Next step: provide `ProductsServicesList_HOS_Bakery_LLC_12_11_2026.csv` if the r
 - Added side-by-side View and Delete controls to calendar previews. Previews remain open while hovered or focused. View uses the existing order URL and Delete is disabled until its action is defined. Syntax and whitespace checks passed.
 
 - Calendar month navigation, Today, and date selection now update the calendar in place and support browser history. JavaScript syntax and whitespace checks passed.
+
+- Added Month and Week calendar navigation, with Sunday–Saturday weekly cards, cross-month delivery and closure ranges, and responsive stacking. Reused the day dialog, previews, and drag targets. PHP and JavaScript syntax and whitespace checks passed. Next, verify navigation and dragging in the authenticated Local workspace.
+
+- Standardized sidebar submenu spacing and cleared flyout positioning when closing or switching sidebar modes. Checked the inline JavaScript and whitespace. Next, visually verify Orders, Calendar, and Catalog after toggling the sidebar in Local.
+
+- Moved the sidebar collapse handle onto the sidebar edge and styled it as a circular button with a rotating chevron. PHP syntax and whitespace checks passed. Next, verify the handle in Local at desktop and mobile widths.
+
+- Replaced the sidebar circle with a curved SVG handle and rotating chevron. Set a shared solid dark green for the sidebar and handle to keep their seam consistent. PHP syntax and whitespace checks passed. Next, verify the handle visually in Local.
+
+- Added automatic sidebar rails at narrow desktop widths while retaining the desktop preference. Week calendars now stack by viewport or container width and allow cards to grow naturally. Inline sidebar JavaScript and whitespace checks passed. Next, verify split-screen and tablet layouts in Local.
+
+- Added phone bottom navigation and a dismissible More sheet for managers and customers. Reserved space for the bar and raised floating messaging controls. PHP lint, inline JavaScript syntax, and whitespace checks passed. Next, verify phone navigation and safe-area spacing in Local.
+
+- Changed the Manager Calendar default to Week. Explicit Month links still open Month view.
+
+- Added hover and touch sidebar flyouts with group headings and anchored phone submenus for Orders and Calendar. Moved sidebar handlers into a dedicated script. PHP and JavaScript syntax and whitespace checks passed. Next, verify pointer transitions and touch dismissal in Local.
+
+- Organized the manager sidebar into expanded section headings and icon-only flyouts, with a pinned footer. PHP and JavaScript syntax and whitespace checks passed. Next, verify desktop and tablet sidebar interactions in Local.
+
+- Combined manager section headings and toggles. Expanded sections remember their open state, and the icon rail keeps its flyouts. PHP and JavaScript syntax and whitespace checks passed. Next, verify section persistence and flyouts in Local.
+
+- Restored the Manager sidebar’s icon-and-title dropdowns and standalone navigation rows. Kept the active group open and retained rail flyouts and phone navigation. PHP and JavaScript syntax and whitespace checks passed. Next, verify sidebar behavior in Local.
+
+- Restyled Week calendar cards with message-card typography and status accents. Moved closure chips below each day's orders. PHP lint and whitespace checks passed. Next, verify the desktop grid and stacked layout in Local.
+
+- Added a saved Week calendar Sunday visibility toggle with a hidden-Sunday order count. PHP and JavaScript syntax and whitespace checks passed. Next, verify the toggle across grid and stacked layouts in Local.
+
+- Added manager calendar order duplication and sorted customer choices. Published duplicates are recognized by weekly-order management while existing weekly sheets remain private. Next, verify duplication from each source in Local.
+
+- Added the calendar duplicate button and dialog with customer selection and a shared date picker. Successful duplication refreshes the target calendar window. PHP and JavaScript syntax and whitespace checks passed. Next, verify the flow in Local.
+
+- Removed calendar confirmation count text and added direct weekly approval to delivery previews. Calendar approval uses the weekly queue's revision-bound nonce. Standardized preview action heights. Syntax and whitespace checks passed. Next, verify approval in Local.
+
+- Reordered delivery preview actions into View and Skip / Cancel, Message Customer, and Approve rows. PHP and JavaScript syntax and whitespace checks passed.
+
+- Added standing, weekly, and one-off destinations to calendar duplication. Standing schedules use validated weekday quantities and one-off orders use customer catalog pricing. Syntax and whitespace checks passed. Next, verify each destination in Local.
+
+- Restricted closure conflicts to unresolved deliveries on the exact closed date. Message cards no longer use the parent conflict flag. PHP lint, whitespace checks, and classification cases passed. Next, verify closure resolution in Local.
+
+- Added matching weekly, standing, and one-off accents and type chips to calendar and message cards. Conflict accents stay red. PHP and JavaScript syntax and whitespace checks passed. Next, verify the colors in Local.
+
+- Color-coded calendar and message cards by weekly, standing, and one-off order type. Conflict accents remain red and status pills retain their existing colors. PHP and JavaScript syntax and whitespace checks passed. Next, verify the colors in Local.
+
+- Removed canceled and skipped calendar occurrences and handled empty deliveries from calendar totals. Strengthened order-type accents and chips. PHP syntax and whitespace checks passed. Next, verify closure resolution and colors in Local.
+
+- Removed the calendar's bottom selected-day panel and moved closure management into the day dialog. Month and Week order clicks open the dialog. PHP and JavaScript syntax and whitespace checks passed. Next, verify closure editing and deep links in Local.
+
+- Extended the saved Sunday visibility preference to Month view, including a count of Sunday orders in the month. PHP and JavaScript syntax and whitespace checks passed. Next, verify the six-column layout in Local.

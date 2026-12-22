@@ -4,7 +4,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 $before = absint( bakery_ordering_customer_input( $_GET, 'before_id' ) );
-$history = bakery_ordering_messages_history( $message_thread, $before );
+$history = bakery_ordering_messages_history( $message_thread, $before, $message_role );
 ?>
 <div class="bo-message-conversation" data-bo-full-conversation data-thread="<?php echo esc_attr( $message_thread ); ?>" data-customer="<?php echo esc_attr( $message_customer ); ?>">
 	<div class="bo-inbox-stream" data-bo-inbox-stream>
@@ -31,6 +31,23 @@ $history = bakery_ordering_messages_history( $message_thread, $before );
 					<?php else : ?>
 					<?php if ( $message['reply'] ) : ?>
 						<blockquote class="bo-message-quote" data-bo-quote-id="<?php echo esc_attr( $message['reply']['id'] ); ?>" data-bakery-ordering-edit-version="<?php echo esc_attr( $message['reply']['edit_version'] ); ?>"><strong><?php echo esc_html( 'Reply to ' . $message['reply']['name'] ); ?></strong><span><?php echo esc_html( $message['reply']['excerpt'] ); ?></span></blockquote>
+					<?php endif; ?>
+					<?php if ( ! empty( $message['order_card'] ) ) : $card = $message['order_card']; ?>
+						<?php if ( ! empty( $card['unavailable'] ) ) : ?>
+							<div class="bo-message-order-card is-unavailable"><?php echo esc_html( $card['label'] ); ?></div>
+						<?php else : ?>
+							<?php
+							$type_label = $card['type_label'] ?? 'Order';
+							$type_class = 'Weekly' === $type_label ? 'is-type-weekly' : ( 'Standing' === $type_label ? 'is-type-standing' : 'is-type-one-off' );
+							$urgent = (bool) preg_match( '/conflict|urgent/i', $card['status_label'] ?? '' );
+							?>
+							<a class="bo-message-order-card bo-order-card bo-message-order-card--<?php echo esc_attr( $card['tone'] ); ?> <?php echo esc_attr( $type_class ); ?> <?php echo $urgent ? 'is-urgent' : ''; ?>" data-tone="<?php echo esc_attr( $card['tone'] ); ?>" href="<?php echo esc_url( $card['url'] ); ?>">
+								<div class="bo-order-card-customer"><?php echo esc_html( $card['customer_name'] ?? 'Customer' ); ?></div>
+								<div class="bo-message-order-card-heading"><span class="bo-order-card-number"><?php echo esc_html( $card['order_number_display'] ?? '' ); ?></span><span class="bo-message-order-card-type bo-order-card-type <?php echo esc_attr( $type_class ); ?>"><?php echo esc_html( 'is-type-one-off' === $type_class ? 'One-off' : $type_label ); ?></span><span class="bo-message-order-status bo-order-card-status"><?php echo esc_html( ( 'warning' === $card['tone'] ? '● ' : ( 'danger' === $card['tone'] ? '⚠ ' : '' ) ) . $card['status_label'] ); ?></span></div>
+								<span class="bo-message-order-card-meta"><?php echo esc_html( $card['summary'] ); ?></span>
+								<span class="bo-message-order-card-footer"><span class="bo-order-card-date"><?php echo esc_html( $card['date_label'] ); ?></span><span class="bo-message-order-card-open">Open Order</span></span>
+							</a>
+						<?php endif; ?>
 					<?php endif; ?>
 					<?php if ( '' !== $message['body'] ) : ?>
 						<div class="bo-inbox-bubble-text">
@@ -75,6 +92,10 @@ $history = bakery_ordering_messages_history( $message_thread, $before );
 				<button type="button" data-bo-reply-cancel aria-label="Cancel reply" title="Cancel reply">×</button>
 			</div>
 			<?php require __DIR__ . '/message-attachment-input.php'; ?>
+			<div class="bo-message-order-ref-preview" data-bo-order-ref-preview hidden>
+				<div><div class="bo-order-card-customer" data-bo-order-ref-customer></div><div class="bo-message-order-card-heading"><span class="bo-order-card-number" data-bo-order-ref-label></span><span class="bo-message-order-card-type bo-order-card-type" data-bo-order-ref-type></span><span class="bo-message-order-status bo-order-card-status" data-bo-order-ref-status></span></div><span data-bo-order-ref-meta></span><div class="bo-message-order-card-footer"><span class="bo-order-card-date" data-bo-order-ref-date></span><a class="bo-message-order-card-open" data-bo-order-ref-open target="_blank" rel="noopener" hidden>Open Order</a></div></div>
+				<button type="button" data-bo-order-ref-remove aria-label="Remove order attachment">×</button>
+			</div>
 			<textarea aria-label="Message" name="body" rows="1" maxlength="2000" placeholder="Reply..."></textarea>
 			<button class="bo-button bo-primary" type="submit">Send</button>
 			<?php $notice = sanitize_key( bakery_ordering_customer_input( $_GET, 'message_notice' ) ); ?>

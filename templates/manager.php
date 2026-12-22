@@ -59,7 +59,10 @@ $heading_description = array(
 				<?php endif; ?>
 			</section>
 		<?php elseif ( 'manager-calendar' === $view ) : ?>
-			<?php require __DIR__ . '/manager-calendar.php'; ?>
+			<?php
+			$calendar_customers = bakery_ordering_manager_calendar_customers();
+			require __DIR__ . '/manager-calendar.php';
+			?>
 		<?php elseif ( 'manager-messages' === $view ) : ?>
 			<?php require __DIR__ . '/manager-messages.php'; ?>
 		<?php else : ?>

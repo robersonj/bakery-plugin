@@ -307,6 +307,10 @@ function bakery_ordering_apply_standing_delivery_action( $task, $order_id, $cust
 		if ( is_array( $current ) && array_diff_key( $current, $audit ) === array_diff_key( $entry, $audit ) ) {
 			return $notice;
 		}
+		if ( isset( $entry['items'] ) ) {
+			$entry['edited_by_customer'] = true;
+			$entry['customer_edited_at'] = $now->format( DATE_ATOM );
+		}
 		$overrides[ $date ] = $entry;
 	}
 
@@ -417,7 +421,10 @@ function bakery_ordering_apply_standing_week_edit( $order, $customer_id, $now, $
 			$missed_cutoff = true;
 			continue;
 		}
-		$overrides[ $date ] = array( 'items' => array_filter( $effective ), 'updated_at' => $now->format( DATE_ATOM ), 'updated_by' => $customer_id );
+		$overrides[ $date ] = array(
+			'items' => array_filter( $effective ), 'updated_at' => $now->format( DATE_ATOM ), 'updated_by' => $customer_id,
+			'edited_by_customer' => true, 'customer_edited_at' => $now->format( DATE_ATOM ),
+		);
 		$dates[] = $date;
 	}
 	if ( $missed_cutoff ) {

@@ -57,10 +57,17 @@ function bakery_ordering_plan_wc_items( $order, $standing = false ) {
 function bakery_ordering_plan_standing_row( $delivery, $owner, $linked ) {
 	$id      = (int) $delivery['standing_order']->ID;
 	$date    = $delivery['date'];
+	$overrides = (array) get_post_meta( $id, '_bo_overrides', true );
+	$override = $overrides[ $date ] ?? array();
 	$row     = bakery_ordering_manager_standing_row( $delivery, $owner );
 	$items   = $linked ? bakery_ordering_plan_wc_items( $linked, true ) : bakery_ordering_plan_standing_items( $delivery['items'] );
 	$pending = $delivery['pending'];
 	$skipped = $delivery['skipped'];
+	// Linked snapshots can reset the projected skipped flag. Respect the date override too.
+	$canceled = $skipped || ! empty( $delivery['manager_canceled'] ) || ! empty( $override['manager_canceled'] )
+		|| ! empty( $override['skip'] ) || ! empty( $override['skipped'] )
+		|| in_array( $override['closure_action'] ?? '', array( 'cancel', 'canceled', 'skip', 'skipped', 'moved' ), true )
+		|| ( $linked && in_array( $linked->get_status(), array( 'cancelled', 'canceled', 'trash' ), true ) );
 	$invalid = ! $linked && (bool) $delivery['invalid_products'];
 	$closed  = (bool) $delivery['closure'];
 	$status  = $row['fulfillment'];
@@ -95,13 +102,19 @@ function bakery_ordering_plan_standing_row( $delivery, $owner, $linked ) {
 		'label'           => $row['name'],
 		'date'            => $date,
 		'items'           => $items,
+		'delivery_canceled' => $canceled,
 		'flags'           => $flags,
 		'url'             => $pending ? bakery_ordering_standing_management_url( 'approvals', array( 'standing_id' => $id ) ) . '#review-' . $id : $row['url'],
 		'included'        => $expected && ! $closed && ! $invalid && $items,
 		'affected'        => $expected && 'delivered' !== $status && ( $items || $invalid ) && ! $delivery['closure_handled'],
+		'closure_resolved' => $skipped || ! empty( $override['skip'] ) || ! empty( $override['manager_canceled'] )
+			|| ! empty( $override['handled_at'] ) || ! empty( $override['closure_handled'] )
+			|| ! empty( $delivery['manager_canceled'] ) || ! empty( $delivery['closure_handled'] )
+			|| 'skip' === ( $override['closure_action'] ?? '' ) || 'moved' === ( $override['closure_action'] ?? '' )
+			|| 'moved' === ( $delivery['closure_action'] ?? '' ) || 'delivered' === $status,
 		'closure_request' => $request,
 		'closure_target' => $row['target'],
-		'calendar_move_target' => ! $pending && ! $skipped && ( $linked ? ( 'bo-fulfillment' === $linked->get_status() && 'ready' === $linked->get_meta( '_bo_fulfillment_state' ) ) : ( empty( $delivery['locked'] ) && empty( $delivery['moved_delivery'] ) ) ) && in_array( $status, array( 'new', 'confirmed', 'flagged' ), true ) ? $row['target'] : array(),
+		'calendar_move_target' => ! $pending && ! $skipped && ( $linked ? ( 'bo-fulfillment' === $linked->get_status() && 'ready' === $linked->get_meta( '_bo_fulfillment_state' ) ) : empty( $delivery['locked'] ) ) && in_array( $status, array( 'new', 'confirmed', 'flagged' ), true ) ? $row['target'] : array(),
 		'customer_closure_request' => $closed ? bakery_ordering_customer_closure_request( $row['target'], $date ) : array(),
 		'cutoff'          => $expected && ! $closed && ( $items || $invalid ) ? $delivery['cutoff'] : null,
 	);
@@ -110,7 +123,7 @@ function bakery_ordering_plan_standing_row( $delivery, $owner, $linked ) {
 function bakery_ordering_plan_woocommerce_row( $row, $order ) {
 	$date = $row['date'];
 	$closed = bakery_ordering_is_closed( $date );
-	$void = in_array( $order->get_status(), array( 'cancelled', 'failed', 'refunded' ), true );
+	$void = in_array( $order->get_status(), array( 'cancelled', 'canceled', 'trash', 'failed', 'refunded' ), true );
 	$items = bakery_ordering_plan_wc_items( $order );
 	$flags = array( bakery_ordering_fulfillment_statuses()[ $row['fulfillment'] ][0] );
 	if ( $void ) {
@@ -126,16 +139,25 @@ function bakery_ordering_plan_woocommerce_row( $row, $order ) {
 		'label'           => $row['name'],
 		'date'            => $date,
 		'items'           => $items,
+		'delivery_canceled' => $void,
 		'flags'           => $flags,
 		'url'             => $row['url'],
 		'included'        => ! $closed && ! $void && $items,
 		'affected'        => ! $void && 'delivered' !== $row['fulfillment'] && $items,
+		'closure_resolved' => $void || 'delivered' === $row['fulfillment'],
 		'closure_request' => false,
 		'closure_target' => $row['target'],
 		'calendar_move_target' => ! $void && in_array( $row['fulfillment'], array( 'new', 'confirmed', 'flagged' ), true ) ? $row['target'] : array(),
 		'customer_closure_request' => $closed ? bakery_ordering_customer_closure_request( $row['target'], $date, $order ) : array(),
 		'cutoff'          => null,
 	);
+}
+
+/** A conflict belongs to this occurrence only while its delivery date is closed. */
+function bakery_ordering_plan_closure_conflict( $row, $day_closure ) {
+	return (bool) $day_closure
+		&& empty( $row['closure_resolved'] )
+		&& ( ! empty( $row['affected'] ) || ! empty( $row['customer_closure_request'] ) );
 }
 
 function bakery_ordering_plan_redelivery_row( $report, $date, $scheduled ) {
@@ -198,9 +220,12 @@ function bakery_ordering_plan_standing_rows( $orders, $from, $to, $show_pending 
 				$override = (array) get_post_meta( $id, '_bo_overrides', true );
 				$delivery = array(
 					'standing_order' => $order, 'date' => $date, 'closure' => bakery_ordering_get_closure( $date ),
-					'pending' => false, 'skipped' => false, 'invalid_products' => array(), 'adjusted' => isset( $override[ $date ]['items'] ),
+					'pending' => false, 'skipped' => ! empty( $override[ $date ]['skip'] ),
+					'manager_canceled' => ! empty( $override[ $date ]['manager_canceled'] ),
+					'invalid_products' => array(), 'adjusted' => isset( $override[ $date ]['items'] ),
 					'pending_adjustment' => false, 'closure_action' => $override[ $date ]['closure_action'] ?? '',
-					'closure_handled' => ! empty( $override[ $date ]['handled_at'] ), 'cutoff' => bakery_ordering_get_cutoff( $date ),
+					'closure_handled' => ! empty( $override[ $date ]['handled_at'] ) || ! empty( $override[ $date ]['closure_handled'] ),
+					'cutoff' => bakery_ordering_get_cutoff( $date ),
 				);
 				$rows[ $key ] = bakery_ordering_plan_standing_row( $delivery, $owner, $linked );
 			}
@@ -284,6 +309,7 @@ function bakery_ordering_manager_plan_rows( $from, $to, $include_pending = true 
 			'customer' => bakery_ordering_standing_customer_label( $customer ),
 			'label' => 'Weekly Order', 'date' => get_post_meta( $id, '_bo_delivery_date', true ),
 			'items' => $items,
+			'delivery_canceled' => $order && in_array( $order->get_status(), array( 'cancelled', 'canceled', 'trash', 'failed', 'refunded' ), true ),
 			'flags' => array( $confirmed ? 'Confirmed' : ( 'pending_late_approval' === $status ? 'Late Request' : 'Awaiting confirmation' ) ),
 			'url' => $order ? $order->get_edit_order_url() : bakery_ordering_manager_url( 'manager-incoming' ) . '#weekly-' . $id,
 			'calendar_move_target' => $can_move ? array( 'source' => 'weekly', 'order_id' => $id, 'delivery_date' => get_post_meta( $id, '_bo_delivery_date', true ) ) : array(),
@@ -311,6 +337,82 @@ function bakery_ordering_manager_plan_rows( $from, $to, $include_pending = true 
 			}
 		}
 	}
+	$today = bakery_ordering_now()->setTimezone( wp_timezone() )->format( 'Y-m-d' );
+	$day_closures = array();
+	foreach ( $rows as &$row ) {
+		$parts = explode( ':', (string) $row['key'] );
+		$record_id = absint( $parts[1] ?? 0 );
+		$order_label = '';
+		if ( $record_id && in_array( $parts[0], array( 'standing', 'weekly', 'woocommerce' ), true ) ) {
+			$linked_ids = array();
+			if ( 'standing' === $parts[0] ) {
+				$links = (array) get_post_meta( $record_id, '_bo_fulfilled_orders', true );
+				$linked_ids[] = $links[ $row['date'] ] ?? 0;
+			} elseif ( 'weekly' === $parts[0] ) {
+				$linked_ids[] = get_post_meta( $record_id, '_bo_woocommerce_order_id', true );
+				$linked_ids[] = get_post_meta( $record_id, '_bo_wc_order_id', true );
+			} else {
+				$linked_ids[] = $record_id;
+			}
+			if ( function_exists( 'wc_get_order' ) ) {
+				foreach ( array_unique( array_map( 'absint', $linked_ids ) ) as $linked_id ) {
+					$linked_order = $linked_id ? wc_get_order( $linked_id ) : false;
+					if ( $linked_order && is_a( $linked_order, 'WC_Order' ) ) {
+						$order_label = 'WooCommerce #' . $linked_order->get_order_number();
+						break;
+					}
+				}
+			}
+			$order_label = $order_label ?: 'Order #' . $record_id;
+		}
+		$row['calendar_order_label'] = $order_label;
+		$edited = false;
+		if ( $record_id && 'standing' === $parts[0] ) {
+			$overrides = (array) get_post_meta( $record_id, '_bo_overrides', true );
+			$edited = ! empty( $overrides[ $row['date'] ]['edited_by_customer'] );
+			if ( ! $edited ) {
+				foreach ( $overrides as $override ) {
+					if ( 'moved' === ( $override['closure_action'] ?? '' ) && $row['date'] === ( $override['moved_to'] ?? '' ) ) {
+						$edited = ! empty( $override['edited_by_customer'] );
+						break;
+					}
+				}
+			}
+		} elseif ( $record_id && 'weekly' === $parts[0] ) {
+			$edited = (bool) get_post_meta( $record_id, '_bo_edited_by_customer', true );
+		} elseif ( $record_id && 'woocommerce' === $parts[0] && function_exists( 'wc_get_order' ) ) {
+			$wc_order = wc_get_order( $record_id );
+			$edited = $wc_order && (bool) $wc_order->get_meta( '_bo_edited_by_customer' );
+		}
+		$row['edited_by_customer'] = $edited;
+		if ( $edited && ! in_array( 'Customer edited', $row['flags'], true ) ) {
+			$row['flags'][] = 'Customer edited';
+		}
+		$key = $row['customer_key'] ?? '';
+		$row['customer_id'] = preg_match( '/^customer:(\d+)$/', $key, $match ) ? (int) $match[1] : 0;
+		$row['message_url'] = $row['customer_id'] ? bakery_ordering_manager_url( 'manager-messages', array( 'customer' => $row['customer_id'] ) ) : '';
+		$row['calendar_source'] = 0 === strpos( $row['key'], 'weekly:' ) ? 'weekly' : ( 0 === strpos( $row['key'], 'standing:' ) ? 'standing' : 'order' );
+		$pending = ! empty( $row['awaiting_confirmation'] ) || ! empty( $row['closure_request'] ) || ! empty( $row['pending_adjustment'] );
+		foreach ( $row['flags'] as $flag ) {
+			$pending = $pending || false !== stripos( $flag, 'pending' ) || false !== stripos( $flag, 'awaiting' ) || false !== stripos( $flag, 'late request' );
+		}
+		$date = $row['date'];
+		if ( ! array_key_exists( $date, $day_closures ) ) {
+			$day_closures[ $date ] = bakery_ordering_get_closure( $date );
+		}
+		$conflict = bakery_ordering_plan_closure_conflict( $row, $day_closures[ $date ] );
+		$row['calendar_status'] = $date < $today ? 'past' : ( $conflict ? 'closure_conflict' : ( $pending ? 'needs_attention' : 'confirmed' ) );
+		$quantity = 0;
+		$unit = null;
+		foreach ( $row['items'] as $item ) {
+			$quantity += $item['qty'];
+			$item_unit = strtolower( trim( $item['unit'] ) );
+			$item_unit = in_array( $item_unit, array( 'dozen', 'doz', 'dz' ), true ) ? 'dz' : 'items';
+			$unit = null === $unit ? $item_unit : ( $unit === $item_unit ? $unit : 'items' );
+		}
+		$row['qty_summary'] = number_format_i18n( $quantity, floor( $quantity ) === (float) $quantity ? 0 : 2 ) . ' ' . ( $unit ?: 'items' );
+	}
+	unset( $row );
 	return $rows;
 }
 

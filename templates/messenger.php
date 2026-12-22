@@ -44,6 +44,10 @@ $bo_message_config = array(
 				<button type="button" data-bo-reply-cancel aria-label="Cancel reply" title="Cancel reply">×</button>
 			</div>
 			<?php require __DIR__ . '/message-attachment-input.php'; ?>
+				<div class="bo-message-order-ref-preview" data-bo-order-ref-preview hidden>
+					<div><div class="bo-order-card-customer" data-bo-order-ref-customer></div><div class="bo-message-order-card-heading"><span class="bo-order-card-number" data-bo-order-ref-label></span><span class="bo-message-order-card-type bo-order-card-type" data-bo-order-ref-type></span><span class="bo-message-order-status bo-order-card-status" data-bo-order-ref-status></span></div><span data-bo-order-ref-meta></span><div class="bo-message-order-card-footer"><span class="bo-order-card-date" data-bo-order-ref-date></span><a class="bo-message-order-card-open" data-bo-order-ref-open target="_blank" rel="noopener" hidden>Open Order</a></div></div>
+					<button type="button" data-bo-order-ref-remove aria-label="Remove order attachment">×</button>
+				</div>
 				<textarea name="body" rows="1" maxlength="2000" aria-label="Message" placeholder="Reply..."></textarea>
 				<button type="submit">Send</button>
 				<span role="status" aria-live="polite" data-bo-messenger-status></span>
