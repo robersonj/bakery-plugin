@@ -437,9 +437,27 @@
 
 @media (min-width: 651px) {
 	.bo-dashboard .bo-sidebar {
+		position: sticky;
+		top: 0;
 		align-self: flex-start;
+		box-sizing: border-box;
 		height: 100vh;
 		height: 100dvh;
+		overflow: visible;
+	}
+
+	body.admin-bar .bo-dashboard .bo-sidebar {
+		top: 32px;
+		height: calc(100vh - 32px);
+		height: calc(100dvh - 32px);
+	}
+}
+
+@media (min-width: 651px) and (max-width: 782px) {
+	body.admin-bar .bo-dashboard .bo-sidebar {
+		top: 46px;
+		height: calc(100vh - 46px);
+		height: calc(100dvh - 46px);
 	}
 }
 
@@ -554,7 +572,18 @@
 		justify-content: center;
 		position: relative;
 		gap: 0;
-		padding: 8px 4px;
+		min-height: 44px;
+		padding: 10px 4px;
+		line-height: 1;
+		box-sizing: border-box;
+	}
+
+	.bo-sidebar.is-sidebar-collapsed .bo-nav .bo-nav-item:not(.bo-nav-subitem) > .bo-icon,
+	.bo-sidebar.is-sidebar-collapsed .bo-nav .bo-nav-item:not(.bo-nav-subitem) > .bo-nav-group-icon > .bo-icon,
+	.bo-sidebar.is-sidebar-collapsed .bo-sidebar-footer .bo-nav-item:not(.bo-nav-subitem) > .bo-icon {
+		width: 24px !important;
+		height: 24px !important;
+		flex-shrink: 0;
 	}
 
 	.bo-sidebar.is-sidebar-collapsed .bo-nav-item :is(.bo-manager-badge, .bo-customer-badge) {

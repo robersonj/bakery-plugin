@@ -15,7 +15,7 @@ $menu = $bo_customer_mode ? array(
 	array( 'Standing Orders', 'repeat', 'standing-orders' ),
 	array( 'Calendar', 'calendar', 'delivery-calendar' ),
 	array( 'Messages', 'mail', 'messages' ),
-	array( 'Product Catalog', 'croissant', 'products' ),
+	array( 'Product Catalog', 'grid', 'products' ),
 ) : array(
 	array( 'Today', 'home', 'manager-today' ),
 	array( 'Orders', 'clipboard', 'orders', array(
@@ -29,7 +29,7 @@ $menu = $bo_customer_mode ? array(
 		array( 'Calendar', 'calendar', 'manager-calendar' ),
 		array( 'Closure Conflicts', 'alert-triangle', 'manager-conflicts' ),
 	) ),
-	array( 'Catalog', 'croissant', 'catalog', array(
+	array( 'Catalog', 'grid', 'catalog', array(
 		array( 'Products', 'box', 'products' ),
 		array( 'Categories', 'tag', 'categories' ),
 		array( 'Pricing Groups', 'dollar', 'groups' ),
@@ -163,7 +163,7 @@ $render_sidebar_item = static function ( $item, $sub = false ) use ( $sidebar_vi
 	$mobile_tab_routes = array_column( $mobile_tabs, 2 );
 	$mobile_more_active = ! in_array( $sidebar_view, $mobile_tab_routes, true );
 	$mobile_groups = $bo_customer_mode ? array(
-		'Orders' => array( array( 'My Orders', 'history', 'order-history' ), array( 'Standing Orders', 'repeat', 'standing-orders' ), array( 'Product Catalog', 'croissant', 'products' ), array( 'Account', 'user', '' ) ),
+		'Orders' => array( array( 'My Orders', 'history', 'order-history' ), array( 'Standing Orders', 'repeat', 'standing-orders' ), array( 'Product Catalog', 'grid', 'products' ), array( 'Account', 'user', '' ) ),
 	) : array(
 		'Orders' => array( array( 'Incoming Orders', 'inbox', 'manager-incoming' ), array( 'Standing Orders', 'repeat', 'standing-management' ), array( 'Problems & Refunds', 'alert-circle', 'manager-problems' ), array( 'Order History', 'history', '' ) ),
 		'Operations' => array( array( 'Production & Deliveries', 'truck', 'deliveries' ), array( 'Closure Conflicts', 'alert-triangle', 'manager-conflicts' ), array( 'Customers', 'users', 'customers' ) ),

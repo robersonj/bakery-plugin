@@ -1666,6 +1666,7 @@ function bakery_ordering_icon( $name ) {
 		'users' => '<circle cx="9" cy="8" r="3.5"/><circle cx="17" cy="9" r="2.5"/><path d="M2 21v-2a7 7 0 0 1 14 0v2m0-8a6 6 0 0 1 6 6v2"/>',
 		'print' => '<path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM6 11h1"/>',
 		'box' => '<path d="m3 8 9-5 9 5v11l-9 5-9-5zM3 8l9 5 9-5m-9 5v11"/>',
+		'grid' => '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/>',
 		'box-add' => '<path d="m3 8 9-5 9 5v11l-9 5-9-5zM3 8l9 5 9-5m-9 5v11M17 2v6m-3-3h6"/>',
 		'croissant' => '<path d="M8 8c-3-3-6 0-5 4l-1 6 5-2m9-8c3-3 6 0 5 4l1 6-5-2M7 16 9 6q3-3 6 0l2 10q-5 4-10 0ZM10 5l1 13m3-13-1 13"/>',
 		'history' => '<path d="M3 10a9 9 0 1 1 0 6M3 3v7h7m2-4v6l4 2"/>',
@@ -1690,5 +1691,5 @@ function bakery_ordering_icon( $name ) {
 		'chevron' => '<path d="m9 4 8 8-8 8"/>',
 	);
 	$filled = in_array( $name, array( 'user-filled', 'mail-filled', 'phone-filled' ), true );
-	return '<svg class="bo-icon" viewBox="0 0 24 26" fill="' . ( $filled ? 'currentColor' : 'none' ) . '" stroke="' . ( $filled ? 'none' : 'currentColor' ) . '" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . ( isset( $paths[ $name ] ) ? $paths[ $name ] : $paths['home'] ) . '</svg>';
+	return '<svg class="bo-icon" viewBox="' . ( 'grid' === $name ? '0 0 24 24' : '0 0 24 26' ) . '" fill="' . ( $filled ? 'currentColor' : 'none' ) . '" stroke="' . ( $filled ? 'none' : 'currentColor' ) . '" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . ( isset( $paths[ $name ] ) ? $paths[ $name ] : $paths['home'] ) . '</svg>';
 }
