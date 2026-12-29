@@ -493,3 +493,35 @@
 	flex: 0 0 17px !important;
 	margin: 0 !important;
 }
+
+.bo-cart-actions form[data-bo-cart-checkout-form] {
+	display: flex;
+	flex: 1 0 132px;
+	min-width: 0;
+	margin: 0;
+}
+
+.bo-cart-actions .bo-button,
+.bo-cart-actions a.bo-button,
+.bo-cart-actions button.bo-button,
+.bo-cart-actions form[data-bo-cart-checkout-form] .bo-button {
+	height: 44px;
+	min-height: 0;
+	line-height: 1;
+	box-sizing: border-box;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 100%;
+}
+
+.bo-cart-delivery,
+.bo-cart-checkout-note {
+	width: 100%;
+	margin: 0;
+	font-size: 13px;
+	color: #53645d;
+}
+
+.bo-cart-delivery[hidden],
+.bo-cart-checkout-note[hidden] { display: none; }

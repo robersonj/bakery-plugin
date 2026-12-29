@@ -11,6 +11,7 @@ $bo_admin = true;
 $bo_customer_mode = false;
 $snapshot = bakery_ordering_manager_snapshot();
 $print = 'manager-incoming' === $view && '1' === bakery_ordering_customer_input( $_GET, 'print' );
+$is_manager_refund = 'manager-problems' === $view && '1' === bakery_ordering_customer_input( $_GET, 'create' );
 $bo_drawer_open = 'manager-problems' === $view && '1' !== bakery_ordering_customer_input( $_GET, 'create' )
 	&& bakery_ordering_issue_record( absint( bakery_ordering_customer_input( $_GET, 'report' ) ) );
 $titles = array(
@@ -32,7 +33,7 @@ $heading_description = array(
 <div class="bo-dashboard bo-manager<?php echo $print ? ' bo-manager-print' : ''; ?>">
 	<?php if ( ! $print ) { require __DIR__ . '/sidebar.php'; } ?>
 	<main class="bo-main bo-manager-main">
-		<?php if ( ! $print ) { require __DIR__ . '/manager-heading.php'; } else { ?><h1>Incoming Orders</h1><?php } ?>
+		<?php if ( ! $print && ! $is_manager_refund ) { require __DIR__ . '/manager-heading.php'; } elseif ( $print && ! isset( $_GET['source'] ) && ! isset( $_GET['order_id'] ) ) { ?><h1>Incoming Orders</h1><?php } ?>
 		<?php if ( 'manager-today' === $view ) : ?>
 			<?php require __DIR__ . '/manager-today.php'; ?>
 		<?php elseif ( 'manager-incoming' === $view ) : ?>

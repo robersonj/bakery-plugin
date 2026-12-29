@@ -43,26 +43,54 @@ if ( $order ) {
 	}
 }
 ?>
-<section class="bo-card bo-manager-order">
-	<?php if ( $print ) : ?>
+<?php if ( ! $print ) : ?>
+	<a class="bo-manager-order-back" href="<?php echo esc_url( bakery_ordering_manager_url( 'manager-incoming' ) ); ?>">← Back to orders</a>
+<?php endif; ?>
+<?php if ( $print ) : ?>
+	<div class="bo-manager-order bo-order-print-toolbar">
 		<div class="bo-manager-order-actions">
 			<a class="bo-button" href="<?php echo esc_url( $detail ); ?>">Back to order</a>
 			<button class="bo-button bo-primary" type="button" data-bo-print hidden>Print order</button>
 		</div>
 		<noscript><p class="bo-manager-print-help">Use your browser’s Print command to print this order.</p></noscript>
-	<?php else : ?>
+	</div>
+	<?php require __DIR__ . '/manager-order-print.php'; ?>
+	<?php return; ?>
+<?php endif; ?>
+<section class="bo-card bo-manager-order">
+	<div class="bo-manager-order-header">
+		<h2><?php echo esc_html( $row['name'] ); ?></h2>
 		<div class="bo-manager-order-actions">
-			<a class="bo-button" href="<?php echo esc_url( bakery_ordering_manager_url( 'manager-incoming' ) ); ?>">Back to incoming orders</a>
 			<a class="bo-button" href="<?php echo esc_url( bakery_ordering_manager_url( 'manager-incoming', $target + array( 'print' => '1' ) ) ); ?>"><?php echo bakery_ordering_icon( 'box' ); ?> Print order</a>
-			<a class="bo-button" href="<?php echo esc_url( bakery_ordering_issue_manager_url( $target + array( 'create' => '1' ) ) ); ?>"><?php echo bakery_ordering_icon( 'help' ); ?> Open refund request</a>
+			<a class="bo-button" href="<?php echo esc_url( bakery_ordering_issue_manager_url( $target + array( 'create' => '1' ) ) ); ?>">Refund</a>
+			<?php if ( ! $flag && ( ( $next && ! $closure ) || 'flagged' !== $before ) ) : ?>
+				<div class="bo-manager-order-decisions">
+					<?php if ( 'flagged' !== $before ) : ?>
+						<a class="bo-button" href="<?php echo esc_url( bakery_ordering_manager_url( 'manager-incoming', $target + array( 'flag' => '1' ) ) ); ?>">Flag order</a>
+					<?php endif; ?>
+					<?php if ( $next && ! $closure ) : ?>
+						<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+							<?php bakery_ordering_manager_fulfillment_fields( $target, $before, $next ); ?>
+							<button class="bo-button bo-primary" type="submit"><?php echo esc_html( $statuses[ $before ][2] ?: 'Confirm order' ); ?></button>
+						</form>
+					<?php endif; ?>
+				</div>
+			<?php endif; ?>
 		</div>
-	<?php endif; ?>
-	<h2><?php echo esc_html( $row['name'] ); ?></h2>
+	</div>
 	<?php if ( $closure && ! $print ) : ?>
 		<p class="bo-manager-closure-banner" role="status"><strong><?php echo esc_html( sprintf( 'Shop closed on %s (%s) — this delivery cannot go out on this date.', bakery_ordering_standing_date_label( $row['date'], 'D, M j' ), $closure['label'] ) ); ?></strong></p>
 	<?php endif; ?>
 	<?php if ( ! $print && 0 === strpos( $notice, 'closure_' ) ) : ?>
 		<p class="bo-manager-notice" role="status"><?php echo esc_html( false !== strpos( $notice, '_mail_failed' ) ? 'Change saved, but the email could not be sent. Contact the customer directly.' : 'Closure update saved.' ); ?></p>
+	<?php endif; ?>
+	<?php
+	$refund_notice = ! $print && function_exists( 'bakery_ordering_manager_refund_notice_for_order' )
+		? bakery_ordering_manager_refund_notice_for_order( $target, absint( bakery_ordering_customer_input( $_GET, 'refund_report' ) ), $notice )
+		: '';
+	?>
+	<?php if ( $refund_notice ) : ?>
+		<p class="bo-manager-notice" role="status"><?php echo esc_html( $refund_notice ); ?></p>
 	<?php endif; ?>
 	<?php if ( ! $print && isset( $success[ $notice ] ) && $notice === $before ) : ?>
 		<p class="bo-manager-notice" role="status"><?php echo esc_html( sprintf( $success[ $notice ], $row['name'] ) ); ?></p>
@@ -80,7 +108,22 @@ if ( $order ) {
 		<div><dt>Delivery date</dt><dd><?php echo esc_html( $row['date'] ? bakery_ordering_standing_date_label( $row['date'], 'l, F j, Y' ) : 'No delivery date recorded' ); ?></dd></div>
 		<div><dt>Fulfillment</dt><dd class="bo-manager-status"><?php echo bakery_ordering_icon( $statuses[ $before ][1] ); ?> <?php echo esc_html( $statuses[ $before ][0] ); ?></dd></div>
 		<?php if ( ! $print ) : ?>
-			<div><dt>Payment</dt><dd><?php echo esc_html( $order ? ( $order->is_paid() ? 'Paid · ' : '' ) . 'WooCommerce ' . wc_get_order_status_name( $order->get_status() ) : 'No linked WooCommerce order' ); ?></dd></div>
+			<div><dt>Payment</dt><dd>
+				<?php
+				if ( ! $order ) {
+					$payment_label = 'No linked WooCommerce order';
+				} elseif ( 'cod' === $order->get_payment_method() && in_array( $order->get_status(), array( 'processing', 'on-hold' ), true ) ) {
+					$payment_label = $order->get_payment_method_title() ?: 'Cash on delivery';
+				} elseif ( $order->is_paid() ) {
+					$payment_label = 'Paid';
+				} elseif ( 'pending' === $order->get_status() ) {
+					$payment_label = 'Awaiting payment';
+				} else {
+					$payment_label = wc_get_order_status_name( $order->get_status() );
+				}
+				echo esc_html( $payment_label );
+				?>
+			</dd></div>
 		<?php endif; ?>
 	</dl>
 	<?php if ( ! empty( $row['status'] ) ) : ?><p><?php echo bakery_ordering_icon( 'calendar' ); ?> <?php echo esc_html( $row['status'] ); ?></p><?php endif; ?>
@@ -95,18 +138,6 @@ if ( $order ) {
 				<a class="bo-button" href="<?php echo esc_url( $detail ); ?>">Cancel</a>
 			</div>
 		</form>
-	<?php elseif ( ! $print ) : ?>
-		<div class="bo-manager-order-actions">
-			<?php if ( $next && ! $closure ) : ?>
-				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-					<?php bakery_ordering_manager_fulfillment_fields( $target, $before, $next ); ?>
-					<button class="bo-button bo-primary" type="submit"><?php echo esc_html( $statuses[ $before ][2] ?: 'Confirm order' ); ?></button>
-				</form>
-			<?php endif; ?>
-			<?php if ( 'flagged' !== $before ) : ?>
-				<a class="bo-button" href="<?php echo esc_url( bakery_ordering_manager_url( 'manager-incoming', $target + array( 'flag' => '1' ) ) ); ?>"><?php echo bakery_ordering_icon( 'help' ); ?> Flag order</a>
-			<?php endif; ?>
-		</div>
 	<?php endif; ?>
 
 	<?php if ( ! $print && $resolve ) :

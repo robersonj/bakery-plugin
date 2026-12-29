@@ -1821,3 +1821,15 @@ Next step: provide `ProductsServicesList_HOS_Bakery_LLC_12_11_2026.csv` if the r
 - Removed the calendar's bottom selected-day panel and moved closure management into the day dialog. Month and Week order clicks open the dialog. PHP and JavaScript syntax and whitespace checks passed. Next, verify closure editing and deep links in Local.
 
 - Extended the saved Sunday visibility preference to Month view, including a count of Sunday orders in the month. PHP and JavaScript syntax and whitespace checks passed. Next, verify the six-column layout in Local.
+
+- Connected the manager refund template to its backend and added refund result notices to order details. `git diff --check` passed; PHP lint and Local runtime verification were unavailable in this environment. Next, verify the refund flow in Local.
+
+- Added the manager refund confirmation dialog, double-submit protection, and screen-specific script loading. JavaScript syntax and `git diff --check` passed; PHP lint and Local runtime verification were unavailable in this environment. Next, verify the confirmation flow in Local.
+
+- Added scoped manager refund screen styles with consistent 36px action controls. `git diff --check` passed. Next, verify the refund layout in Local at desktop and mobile widths.
+
+- Added refund table alignment, item status text, quantity steppers, and form field styling. `git diff --check` passed. Next, verify quantity controls and the form layout in Local.
+
+- Added manager refund note, summary, and confirmation dialog styling. `git diff --check` passed. Next, verify the full refund screen in Local.
+
+- Added a mobile card layout for refund lines and explicit hidden-state handling for refund controls and dialogs. `git diff --check` passed. Next, verify the refund screen at narrow widths in Local.

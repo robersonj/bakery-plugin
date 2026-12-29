@@ -225,6 +225,10 @@ function bakery_ordering_issue_problem_summary( $item ) {
 			return sprintf( '%s correct (%s wrong item)', $correct, $affected );
 		case 'damaged':
 			return sprintf( '%s damaged', $affected );
+		case 'other':
+			return sprintf( '%s affected (Other)', $affected );
+		case 'refund':
+			return sprintf( '%s refunded', $affected );
 		default:
 			return sprintf( 'Received %s · %s missing', $correct, $affected );
 	}

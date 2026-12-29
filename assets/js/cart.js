@@ -11,6 +11,10 @@
   const empty = cart.querySelector('[data-bo-cart-empty]');
   const clear = cart.querySelector('[data-bo-cart-clear]');
   const close = cart.querySelector('.bo-cart-close');
+  const checkoutForm = cart.querySelector('[data-bo-cart-checkout-form]');
+  const checkoutButton = cart.querySelector('[data-bo-cart-checkout]');
+  const checkoutItems = cart.querySelector('[data-bo-cart-checkout-items]');
+  const checkoutNote = cart.querySelector('[data-bo-cart-checkout-note]');
   const money = new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' });
   let lists = { cart: {}, standing: {} };
 
@@ -25,6 +29,11 @@
     } catch {
       status.textContent = 'This browser could not save your cart for the next page.';
     }
+  }
+
+  if (cart.hasAttribute('data-bo-cart-clear-now')) {
+    lists.cart = {};
+    persist();
   }
 
   function save() {
@@ -159,6 +168,7 @@
       lines.append(row);
     }
     total.textContent = subtotal();
+    if (checkoutButton && checkoutForm) checkoutButton.disabled = !Object.keys(lists.cart).length;
   }
 
   function subtotal() {
@@ -197,6 +207,7 @@
 
   document.querySelectorAll('.bo-shop-purchase[data-product]').forEach(picker => {
     const product = JSON.parse(picker.dataset.product);
+    if (lists.cart[product.id]) lists.cart[product.id].price = product.price;
     const image = bakery_ordering_cart_image_url(picker.dataset.boCartImage);
     const output = picker.querySelector('[data-quantity-value]');
     let quantity = product.step;
@@ -224,5 +235,27 @@
       if (destination === 'cart') render();
     }));
   });
+  let sending = false;
+  if (checkoutForm) {
+    checkoutForm.addEventListener('submit', event => {
+      const items = Object.values(lists.cart).map(item => ({ id: item.id, quantity: item.quantity }));
+      if (!items.length || sending) {
+        event.preventDefault();
+        if (!items.length && checkoutNote) {
+          checkoutNote.textContent = 'Your cart is empty.';
+          checkoutNote.hidden = false;
+        }
+        return;
+      }
+      sending = true;
+      checkoutItems.value = JSON.stringify(items);
+      if (checkoutButton) checkoutButton.disabled = true;
+    });
+  }
+  window.addEventListener('pageshow', () => {
+    sending = false;
+    if (checkoutButton && checkoutForm) checkoutButton.disabled = !Object.keys(lists.cart).length;
+  });
   render();
+  if (checkoutNote?.hasAttribute('data-bo-cart-checkout-error') && !drawer.open) drawer.showModal();
 })();

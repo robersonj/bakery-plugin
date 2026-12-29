@@ -2,7 +2,6 @@
 	padding-top: 32px;
 	font-size: 17px;
 }
-
 .bo-manager-main h2 {
 	margin: 1rem 0 .65rem;
 }
@@ -3821,4 +3820,983 @@ body:has(.bo-workspace-drawer) {
 	white-space: nowrap;
 	padding: 1px 4px;
 	font-size: 9px;
+}
+
+@media screen {
+	.bo-dashboard.bo-manager .bo-manager-main > a.bo-manager-order-back,
+	.bo-dashboard.bo-manager .bo-manager-main > a.bo-manager-order-back:visited,
+	.bo-dashboard.bo-manager .bo-manager-main > a.bo-manager-order-back:hover,
+	.bo-dashboard.bo-manager .bo-manager-main > a.bo-manager-order-back:focus {
+		display: block;
+		width: fit-content;
+		margin: 0 0 12px;
+		padding: 0;
+		border: 0;
+		background: transparent;
+		box-shadow: none;
+		color: #1f3d33 !important;
+		font-size: 16px !important;
+		line-height: 1.4;
+		text-align: left;
+		text-decoration: none;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main > a.bo-manager-order-back:hover {
+		text-decoration: underline;
+	}
+}
+
+@media print {
+	.bo-dashboard.bo-manager .bo-manager-main > a.bo-manager-order-back {
+		display: none !important;
+	}
+}
+
+@media screen {
+	.bo-dashboard.bo-manager .bo-manager-order > .bo-manager-order-header {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px 16px;
+	}
+	.bo-dashboard.bo-manager .bo-manager-order > .bo-manager-order-header > h2 {
+		margin: 0;
+	}
+	.bo-dashboard.bo-manager .bo-manager-order > .bo-manager-order-header > .bo-manager-order-actions,
+	.bo-dashboard.bo-manager .bo-manager-order .bo-manager-order-decisions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px;
+	}
+	.bo-dashboard.bo-manager .bo-manager-order > .bo-manager-order-header > .bo-manager-order-actions {
+		justify-content: flex-end;
+		margin-left: auto;
+	}
+	.bo-dashboard.bo-manager .bo-manager-order .bo-manager-order-decisions {
+		margin-left: 8px;
+	}
+	.bo-dashboard.bo-manager .bo-manager-order .bo-manager-order-decisions > form {
+		display: flex;
+		align-items: center;
+		margin: 0;
+		padding: 0;
+	}
+}
+@media screen and (max-width: 1100px) {
+	.bo-dashboard.bo-manager .bo-manager-order > .bo-manager-order-header > .bo-manager-order-actions {
+		flex-basis: 100%;
+		justify-content: flex-start;
+		margin-left: 0;
+	}
+}
+@media screen and (max-width: 480px) {
+	.bo-dashboard.bo-manager .bo-manager-order .bo-manager-order-decisions {
+		margin-left: 0;
+	}
+}
+@media print {
+	.bo-dashboard.bo-manager .bo-manager-order > .bo-manager-order-header > .bo-manager-order-actions {
+		display: none !important;
+	}
+}
+
+@media screen {
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-order a.bo-button:not([hidden]),
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-order button.bo-button:not([hidden]),
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-order summary.bo-button {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 6px;
+		height: 36px;
+		min-height: 0;
+		max-width: 100%;
+		margin: 0;
+		padding: 0 14px;
+		border-width: 1px;
+		border-style: solid;
+		border-radius: 8px;
+		font-size: 15px !important;
+		line-height: 1;
+		box-sizing: border-box;
+		white-space: nowrap;
+		text-decoration: none;
+		vertical-align: middle;
+		filter: none;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-order .bo-manager-closure-choice > summary.bo-button {
+		height: auto;
+		min-height: 36px;
+		padding: 10px 14px;
+		line-height: 1.2;
+		white-space: normal;
+		justify-content: flex-start;
+		text-align: left;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-order .bo-button .bo-icon {
+		width: 16px;
+		height: 16px;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-order a.bo-button:not(.bo-primary),
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-order button.bo-button:not(.bo-primary),
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-order summary.bo-button:not(.bo-primary),
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-order a.bo-button:visited:not(.bo-primary),
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-order button.bo-button:visited:not(.bo-primary),
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-order summary.bo-button:visited:not(.bo-primary) {
+		color: #1f3d33 !important;
+		background: #fff;
+		border-color: #9ca3af;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-order a.bo-button:hover:not(.bo-primary),
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-order button.bo-button:hover:not(.bo-primary),
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-order summary.bo-button:hover:not(.bo-primary),
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-order a.bo-button:focus-visible:not(.bo-primary),
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-order button.bo-button:focus-visible:not(.bo-primary),
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-order summary.bo-button:focus-visible:not(.bo-primary) {
+		color: #1f3d33 !important;
+		background: #e8f1ec;
+		border-color: #1f3d33;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-order a.bo-button.bo-primary,
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-order button.bo-button.bo-primary,
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-order summary.bo-button.bo-primary,
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-order a.bo-button:visited.bo-primary,
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-order button.bo-button:visited.bo-primary,
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-order summary.bo-button:visited.bo-primary {
+		color: #fff !important;
+		background: #1f3d33;
+		border-color: #1f3d33;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-order a.bo-button:hover.bo-primary,
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-order button.bo-button:hover.bo-primary,
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-order summary.bo-button:hover.bo-primary,
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-order a.bo-button:focus-visible.bo-primary,
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-order button.bo-button:focus-visible.bo-primary,
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-order summary.bo-button:focus-visible.bo-primary {
+		color: #fff !important;
+		background: #2f5749;
+		border-color: #2f5749;
+	}
+}
+
+.bo-dashboard.bo-manager .bo-manager-main .bo-manager-order > .bo-manager-order-facts {
+	margin: 20px 0 0;
+}
+.bo-dashboard.bo-manager .bo-manager-main .bo-manager-order > .bo-manager-closure-banner,
+.bo-dashboard.bo-manager .bo-manager-main .bo-manager-order > .bo-manager-notice {
+	margin: 20px 0 0;
+}
+.bo-dashboard.bo-manager .bo-manager-main .bo-manager-order .bo-manager-order-facts dd a,
+.bo-dashboard.bo-manager .bo-manager-main .bo-manager-order .bo-manager-order-facts dd a:visited,
+.bo-dashboard.bo-manager .bo-manager-main .bo-manager-order .bo-manager-order-facts dd a:hover {
+	color: #1f3d33 !important;
+	text-decoration: underline;
+}
+.bo-dashboard.bo-manager .bo-manager-main .bo-manager-order > h3 {
+	margin: 28px 0 8px;
+}
+.bo-dashboard.bo-manager .bo-manager-main .bo-manager-order .bo-manager-items thead th:last-child,
+.bo-dashboard.bo-manager .bo-manager-main .bo-manager-order .bo-manager-items tbody td {
+	text-align: right;
+}
+.bo-dashboard.bo-manager .bo-manager-main .bo-manager-order,
+.bo-dashboard.bo-manager .bo-manager-main .bo-manager-order-history {
+	font-size: 16px;
+}
+.bo-dashboard.bo-manager .bo-manager-main .bo-manager-order :is(p, dl, dt, dd, table, th, td, ul, li, time, label, textarea, .bo-manager-note):not(.bo-manager-closure-banner),
+.bo-dashboard.bo-manager .bo-manager-main .bo-manager-order-history :is(p, ul, li, time, .bo-manager-note) {
+	font-size: 16px;
+}
+
+/* Professional order document for an individual Incoming Orders order. */
+.bo-dashboard.bo-manager .bo-manager-main > .bo-manager-order.bo-order-print-toolbar {
+	width: 8.5in;
+	max-width: 100%;
+	margin: 0 auto 12px;
+	padding: 0;
+}
+.bo-dashboard.bo-manager .bo-manager-main > .bo-order-doc {
+	display: flex;
+	flex-direction: column;
+	width: 8.5in;
+	max-width: 100%;
+	min-height: 11in;
+	margin: 0 auto 24px;
+	padding: 0.6in 0.65in 0.5in;
+	box-sizing: border-box;
+	background: #fff;
+	border: 1px solid #dcdedb;
+	box-shadow: 0 4px 18px rgba(20, 30, 25, .08);
+	color: #222;
+	font-family: Arial, Helvetica, sans-serif !important;
+	font-size: 10.5pt !important;
+	line-height: 1.4;
+	text-align: left;
+	-webkit-print-color-adjust: exact;
+	print-color-adjust: exact;
+}
+.bo-dashboard.bo-manager .bo-manager-main > .bo-order-doc :is(div, header, footer, section, table, thead, tbody, tr, th, td, dl, dt, dd, p, span) {
+	box-sizing: border-box;
+	margin: 0;
+	color: #222 !important;
+	font-family: Arial, Helvetica, sans-serif !important;
+	font-size: 10.5pt !important;
+	font-weight: 400;
+	line-height: 1.4;
+	letter-spacing: normal;
+	text-transform: none;
+	text-shadow: none;
+}
+.bo-dashboard.bo-manager .bo-manager-main > .bo-order-doc .bo-order-doc-header {
+	display: flex;
+	justify-content: space-between;
+	align-items: flex-end;
+	gap: 20px;
+	padding: 0 0 14px;
+	border-bottom: 2px solid #1f3d33;
+}
+.bo-dashboard.bo-manager .bo-manager-main > .bo-order-doc .bo-order-doc-wordmark {
+	color: #1f3d33 !important;
+	font-family: Georgia, "Times New Roman", serif !important;
+	font-size: 22pt !important;
+	font-weight: 400;
+	line-height: 1.05;
+	letter-spacing: -.3px;
+}
+.bo-dashboard.bo-manager .bo-manager-main > .bo-order-doc .bo-order-doc-brand-label {
+	margin-top: 5px;
+	color: #555 !important;
+	font-size: 9pt !important;
+	letter-spacing: .08em;
+	text-transform: uppercase;
+}
+.bo-dashboard.bo-manager .bo-manager-main > .bo-order-doc .bo-order-doc-reference {
+	text-align: right;
+	flex-shrink: 0;
+}
+.bo-dashboard.bo-manager .bo-manager-main > .bo-order-doc .bo-order-doc-number {
+	color: #1f3d33 !important;
+	font-size: 20pt !important;
+	font-weight: 700;
+	line-height: 1.1;
+	margin: 2px 0 3px;
+	letter-spacing: -.3px;
+	font-variant-numeric: tabular-nums;
+}
+.bo-dashboard.bo-manager .bo-manager-main > .bo-order-doc .bo-order-doc-placed {
+	color: #555 !important;
+	font-size: 9pt !important;
+}
+.bo-dashboard.bo-manager .bo-manager-main > .bo-order-doc .bo-order-doc-label {
+	margin-bottom: 6px;
+	color: #666 !important;
+	font-size: 8pt !important;
+	font-weight: 700;
+	line-height: 1.2;
+	letter-spacing: .1em;
+	text-transform: uppercase;
+}
+.bo-dashboard.bo-manager .bo-manager-main > .bo-order-doc .bo-order-doc-info {
+	display: grid;
+	grid-template-columns: 1.35fr 1.15fr .85fr;
+	margin: 0;
+	padding: 16px 0;
+	border-bottom: 1px solid #d9dcd8;
+}
+.bo-dashboard.bo-manager .bo-manager-main > .bo-order-doc .bo-order-doc-col {
+	min-width: 0;
+	padding: 0 16px;
+	overflow-wrap: anywhere;
+}
+.bo-dashboard.bo-manager .bo-manager-main > .bo-order-doc .bo-order-doc-col:first-child {
+	padding-left: 0;
+}
+.bo-dashboard.bo-manager .bo-manager-main > .bo-order-doc .bo-order-doc-col + .bo-order-doc-col {
+	border-left: 1px solid #e3e5e1;
+}
+.bo-dashboard.bo-manager .bo-manager-main > .bo-order-doc .bo-order-doc-col:last-child {
+	padding-right: 0;
+}
+.bo-dashboard.bo-manager .bo-manager-main > .bo-order-doc .bo-order-doc-strong {
+	margin-bottom: 2px;
+	font-weight: 700;
+}
+.bo-dashboard.bo-manager .bo-manager-main > .bo-order-doc .bo-order-doc-col:first-child :is(div, div div):not(.bo-order-doc-label):not(.bo-order-doc-strong),
+.bo-dashboard.bo-manager .bo-manager-main > .bo-order-doc .bo-order-doc-address div {
+	color: #444 !important;
+	font-size: 9.5pt !important;
+}
+.bo-dashboard.bo-manager .bo-manager-main > .bo-order-doc .bo-order-doc-address {
+	margin-top: 6px;
+}
+@media screen and (max-width: 650px) {
+	.bo-dashboard.bo-manager .bo-manager-main > .bo-order-doc {
+		min-height: 0;
+		padding: 24px 20px;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main > .bo-order-doc .bo-order-doc-info {
+		grid-template-columns: 1fr;
+		gap: 14px;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main > .bo-order-doc .bo-order-doc-col {
+		padding: 0 !important;
+		border-left: 0;
+	}
+}
+
+.bo-dashboard.bo-manager .bo-manager-main > .bo-order-doc .bo-order-doc-items {
+	margin-top: 20px;
+}
+.bo-dashboard.bo-manager .bo-manager-main > .bo-order-doc .bo-order-doc-table {
+	width: 100%;
+	border: 0;
+	border-collapse: collapse;
+	border-spacing: 0;
+}
+.bo-dashboard.bo-manager .bo-manager-main > .bo-order-doc .bo-order-doc-table thead {
+	display: table-header-group;
+}
+.bo-dashboard.bo-manager .bo-manager-main > .bo-order-doc .bo-order-doc-table tr {
+	break-inside: avoid;
+	page-break-inside: avoid;
+	background: transparent;
+}
+.bo-dashboard.bo-manager .bo-manager-main > .bo-order-doc .bo-order-doc-table th {
+	padding: 8px 10px;
+	border: 0;
+	border-bottom: 1px solid #c9d2cc;
+	background: #f1f4f1 !important;
+	color: #1f3d33 !important;
+	font-size: 8pt !important;
+	font-weight: 700;
+	line-height: 1.2;
+	letter-spacing: .06em;
+	text-align: left;
+	text-transform: uppercase;
+	-webkit-print-color-adjust: exact;
+	print-color-adjust: exact;
+}
+.bo-dashboard.bo-manager .bo-manager-main > .bo-order-doc .bo-order-doc-table td {
+	padding: 9px 10px;
+	border: 0;
+	border-bottom: 1px solid #e4e6e2;
+	background: transparent;
+	vertical-align: top;
+	text-align: left;
+	overflow-wrap: anywhere;
+}
+.bo-dashboard.bo-manager .bo-manager-main > .bo-order-doc .bo-order-doc-table tbody tr:nth-child(even) td {
+	background: #fafaf8 !important;
+	-webkit-print-color-adjust: exact;
+	print-color-adjust: exact;
+}
+.bo-dashboard.bo-manager .bo-manager-main > .bo-order-doc .bo-order-doc-table :is(th, td).bo-order-doc-num {
+	width: 15%;
+	text-align: right;
+	white-space: nowrap;
+	overflow-wrap: normal;
+	font-variant-numeric: tabular-nums;
+}
+.bo-dashboard.bo-manager .bo-manager-main > .bo-order-doc .bo-order-doc-warning {
+	margin-top: 6px;
+}
+.bo-dashboard.bo-manager .bo-manager-main > .bo-order-doc .bo-order-doc-totals {
+	width: 42%;
+	align-self: flex-end;
+	margin: 12px 0 0 auto;
+	padding-top: 0;
+	padding: 0 10px 0 0;
+	break-inside: avoid;
+	page-break-inside: avoid;
+}
+.bo-dashboard.bo-manager .bo-manager-main > .bo-order-doc .bo-order-doc-totals > div {
+	display: flex;
+	justify-content: space-between;
+	gap: 16px;
+	padding: 4px 0;
+}
+.bo-dashboard.bo-manager .bo-manager-main > .bo-order-doc .bo-order-doc-totals dd {
+	white-space: nowrap;
+	text-align: right;
+	font-variant-numeric: tabular-nums;
+}
+.bo-dashboard.bo-manager .bo-manager-main > .bo-order-doc .bo-order-doc-totals > .bo-order-doc-total {
+	align-items: baseline;
+	margin-top: 5px;
+	padding: 8px 0 0;
+	border-top: 1.5px solid #1f3d33;
+}
+.bo-dashboard.bo-manager .bo-manager-main > .bo-order-doc .bo-order-doc-totals > .bo-order-doc-total :is(dt, dd) {
+	color: #1f3d33 !important;
+	font-size: 13pt !important;
+	font-weight: 700;
+}
+.bo-dashboard.bo-manager .bo-manager-main > .bo-order-doc .bo-order-doc-notes {
+	margin-top: 22px;
+	padding: 10px 12px;
+	border: 1px solid #d9dcd8;
+	border-radius: 3px;
+	break-inside: avoid;
+	page-break-inside: avoid;
+}
+.bo-dashboard.bo-manager .bo-manager-main > .bo-order-doc .bo-order-doc-notes p {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+.bo-dashboard.bo-manager .bo-manager-main > .bo-order-doc .bo-order-doc-footer {
+	display: flex;
+	justify-content: space-between;
+	gap: 12px;
+	margin-top: auto;
+	padding-top: 10px;
+	border-top: 1px solid #d9dcd8;
+	break-inside: avoid;
+	page-break-inside: avoid;
+}
+.bo-dashboard.bo-manager .bo-manager-main > .bo-order-doc .bo-order-doc-footer span {
+	color: #555 !important;
+	font-size: 8.5pt !important;
+}
+@media print {
+	html:has(.bo-dashboard.bo-manager .bo-manager-main > .bo-order-doc),
+	body:has(.bo-dashboard.bo-manager .bo-manager-main > .bo-order-doc) {
+		margin: 0;
+		padding: 0;
+		min-height: 0;
+		background: #fff;
+	}
+	.bo-dashboard.bo-manager:has(> .bo-manager-main > .bo-order-doc) {
+		display: block;
+		width: auto;
+		height: auto;
+		min-height: 0;
+		margin: 0;
+		padding: 0;
+		background: #fff;
+	}
+	.bo-dashboard.bo-manager:has(> .bo-manager-main > .bo-order-doc) > .bo-main.bo-manager-main {
+		width: auto;
+		max-width: none;
+		min-height: 0;
+		margin: 0;
+		padding: 0;
+		overflow: visible;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main > .bo-manager-order.bo-order-print-toolbar {
+		display: none !important;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main > .bo-order-doc {
+		display: block;
+		width: auto;
+		max-width: none;
+		min-height: 0;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		box-shadow: none;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main > .bo-order-doc .bo-order-doc-footer {
+		margin-top: 28px;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main > .bo-order-doc .bo-order-doc-totals {
+		margin-left: auto;
+		margin-right: 0;
+	}
+}
+/* Direct manager refund screen. */
+@media screen {
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-refund {
+		max-width: 800px;
+		display: flex;
+		flex-direction: column;
+		gap: 16px;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-refund-header h2 {
+		margin: 0;
+		font-size: 26px;
+		line-height: 1.25;
+		color: #1c2420;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-refund-sub {
+		margin: 4px 0 0;
+		font-size: 15px;
+		color: #55615b;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-refund-form {
+		display: flex;
+		flex-direction: column;
+		gap: 16px;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-refund-card {
+		background: #fff;
+		border: 1px solid #e2ddd5;
+		border-radius: 14px;
+		padding: 20px 24px;
+		box-shadow: 0 1px 2px rgba(24, 34, 29, 0.04);
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-refund-card h3 {
+		margin: 0 0 14px;
+		font-size: 17px;
+		line-height: 1.3;
+		color: #1c2420;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-refund-card-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		margin-bottom: 14px;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-refund-card-head h3 {
+		margin: 0;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-refund a:not(.bo-button),
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-refund a:not(.bo-button):visited {
+		color: #1f3d33;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-refund-toggle {
+		appearance: none;
+		border: 0;
+		background: transparent;
+		padding: 0;
+		height: 36px;
+		min-height: 0;
+		line-height: 1;
+		box-sizing: border-box;
+		font-size: 14px;
+		font-weight: 600;
+		color: #1f3d33;
+		cursor: pointer;
+		text-decoration: underline;
+		text-underline-offset: 2px;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-refund-toggle:hover {
+		color: #142a22;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-refund a.bo-button:not([hidden]),
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-refund button.bo-button:not([hidden]),
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-refund-dialog a.bo-button:not([hidden]),
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-refund-dialog button.bo-button:not([hidden]) {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 6px;
+		height: 36px;
+		min-height: 0;
+		padding: 0 14px;
+		line-height: 1;
+		box-sizing: border-box;
+		font-size: 14px;
+		font-weight: 600;
+		border-radius: 8px;
+		text-decoration: none;
+		cursor: pointer;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-refund button.bo-button:disabled,
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-refund-dialog button.bo-button:disabled {
+		opacity: 0.5;
+		cursor: not-allowed;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-refund-table {
+		width: 100%;
+		border-collapse: collapse;
+		font-size: 15px;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-refund-table th,
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-refund-table td {
+		padding: 12px 8px;
+		border-bottom: 1px solid #ebe6de;
+		vertical-align: middle;
+		text-align: left;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-refund-table thead th {
+		padding-top: 0;
+		padding-bottom: 10px;
+		font-size: 12px;
+		font-weight: 700;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+		color: #5b6761;
+		border-bottom: 1px solid #d9d3c9;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-refund-table tbody tr:last-child th,
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-refund-table tbody tr:last-child td {
+		border-bottom: 0;
+		padding-bottom: 4px;
+	}
+}
+
+@media screen {
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-refund-table .bo-num {
+		text-align: right;
+		white-space: nowrap;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-refund-item-name {
+		font-weight: 600;
+		color: #1c2420;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-refund-item-price-mobile {
+		display: none;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-refund-already {
+		display: block;
+		margin-top: 2px;
+		font-size: 12px;
+		color: #6b7670;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-refund-done {
+		font-size: 13px;
+		color: #6b7670;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-refund-col-amount {
+		font-weight: 600;
+		color: #1c2420;
+		font-variant-numeric: tabular-nums;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-refund-stepper {
+		display: inline-flex;
+		align-items: center;
+		border: 1px solid #c9c3b8;
+		border-radius: 8px;
+		overflow: hidden;
+		background: #fff;
+		height: 36px;
+		box-sizing: border-box;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-refund-step {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 34px;
+		height: 34px;
+		min-height: 0;
+		padding: 0;
+		margin: 0;
+		border: 0;
+		background: #f6f4f0;
+		color: #1f3d33;
+		font-size: 18px;
+		font-weight: 600;
+		line-height: 1;
+		box-sizing: border-box;
+		cursor: pointer;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-refund-step:hover:not(:disabled) {
+		background: #ebe6de;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-refund-step:disabled {
+		color: #9ea6a1;
+		cursor: not-allowed;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-refund-stepper input[type="number"] {
+		width: 52px;
+		height: 34px;
+		min-height: 0;
+		padding: 0 4px;
+		margin: 0;
+		border: 0;
+		border-left: 1px solid #e2ddd5;
+		border-right: 1px solid #e2ddd5;
+		border-radius: 0;
+		background: #fff;
+		color: #1c2420;
+		font-size: 16px;
+		line-height: 1;
+		text-align: center;
+		box-sizing: border-box;
+		appearance: textfield;
+		-moz-appearance: textfield;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-refund-stepper input[type="number"]::-webkit-outer-spin-button,
+	.bo-dashboard.bo-manager .bo-manager-main .bo-refund-stepper input[type="number"]::-webkit-inner-spin-button {
+		-webkit-appearance: none;
+		margin: 0;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-refund-fields {
+		display: flex;
+		flex-direction: column;
+		gap: 14px;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-refund-field {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		margin: 0;
+		font-size: 14px;
+		font-weight: 600;
+		color: #1c2420;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-refund-field small {
+		font-weight: 400;
+		color: #6b7670;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-refund-field select {
+		height: 36px;
+		min-height: 0;
+		max-width: 320px;
+		padding: 0 10px;
+		border: 1px solid #c9c3b8;
+		border-radius: 8px;
+		background: #fff;
+		color: #1c2420;
+		font-size: 16px;
+		line-height: 1.2;
+		box-sizing: border-box;
+	}
+}
+/* Direct manager refund screen. */
+@media screen {
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-refund-field textarea {
+		width: 100%;
+		min-height: 0;
+		padding: 8px 10px;
+		border: 1px solid #c9c3b8;
+		border-radius: 8px;
+		background: #fff;
+		color: #1c2420;
+		font-size: 15px;
+		line-height: 1.45;
+		box-sizing: border-box;
+		resize: vertical;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-refund-hint {
+		font-size: 13px;
+		color: #5b6761;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-refund-method {
+		margin-bottom: 16px;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-refund-label {
+		display: block;
+		font-size: 12px;
+		font-weight: 700;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+		color: #5b6761;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-refund-method-value {
+		margin: 4px 0 0;
+		font-size: 15px;
+		font-weight: 600;
+		color: #1c2420;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-refund-amber {
+		margin: 10px 0 0;
+		padding: 10px 12px;
+		border: 1px solid #e6c26e;
+		border-radius: 8px;
+		background: #fef7e0;
+		color: #6b4700;
+		font-size: 14px;
+		line-height: 1.4;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-refund-total-row {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		padding: 14px 0;
+		border-top: 1px solid #ebe6de;
+		border-bottom: 1px solid #ebe6de;
+		font-size: 16px;
+		color: #1c2420;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-refund-total-row strong {
+		font-size: 22px;
+		font-weight: 700;
+		color: #1f3d33;
+		font-variant-numeric: tabular-nums;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-refund-submit-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: flex-end;
+		gap: 12px;
+		margin-top: 16px;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-refund-submit-hint {
+		margin: 0 auto 0 0;
+		font-size: 14px;
+		color: #6b7670;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-refund-actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 10px;
+		margin-top: 16px;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-refund-status-msg {
+		margin: 0;
+		font-size: 15px;
+		color: #1c2420;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-refund-confirm-list {
+		margin: 12px 0 0;
+		padding-left: 20px;
+		font-size: 15px;
+		color: #1c2420;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-refund-dialog {
+		width: min(440px, calc(100vw - 32px));
+		padding: 22px 24px;
+		border: 1px solid #d9d3c9;
+		border-radius: 14px;
+		background: #fff;
+		color: #1c2420;
+		box-shadow: 0 18px 40px rgba(18, 28, 23, 0.2);
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-refund-dialog::backdrop {
+		background: rgba(18, 28, 23, 0.45);
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-refund-dialog h3 {
+		margin: 0 0 8px;
+		font-size: 19px;
+		color: #1c2420;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-refund-dialog-body {
+		margin: 0 0 18px;
+		font-size: 15px;
+		line-height: 1.45;
+		color: #3f4b45;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-refund-dialog-actions {
+		display: flex;
+		justify-content: flex-end;
+		gap: 10px;
+	}
+}
+@media screen and (max-width: 680px) {
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-refund-card {
+		padding: 16px;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-refund-table thead {
+		display: none;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-refund-table,
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-refund-table tbody {
+		display: block;
+		width: 100%;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-refund-table tbody tr {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		padding: 12px 14px;
+		margin-bottom: 10px;
+		border: 1px solid #e2ddd5;
+		border-radius: 10px;
+		background: #faf9f6;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-refund-table tbody tr:last-child {
+		margin-bottom: 0;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-refund-table tbody th,
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-refund-table tbody td {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		padding: 0;
+		border: 0;
+		text-align: right;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-refund-table tbody th.bo-refund-col-item {
+		padding-bottom: 6px;
+		border-bottom: 1px solid #ebe6de;
+		text-align: left;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-refund-item-price-mobile {
+		display: inline;
+		font-size: 14px;
+		font-weight: 500;
+		color: #55615b;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-refund-table tbody td.bo-refund-col-price {
+		display: none;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-refund-table tbody td::before {
+		content: attr(data-label);
+		font-size: 13px;
+		font-weight: 600;
+		color: #5b6761;
+		text-align: left;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-refund-submit-row {
+		flex-direction: column;
+		align-items: stretch;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main .bo-manager-refund-submit-hint {
+		margin: 0;
+		text-align: center;
+	}
+}
+
+.bo-dashboard.bo-manager .bo-manager-main .bo-manager-refund [hidden],
+.bo-dashboard.bo-manager .bo-manager-main .bo-manager-refund-dialog [hidden],
+.bo-dashboard.bo-manager .bo-manager-main .bo-manager-refund-dialog:not([open]) {
+	display: none !important;
+}
+
+/* Center the manager refund screen and give it room beside the sidebar. */
+@media screen {
+	.bo-dashboard.bo-manager .bo-manager-main:has(> .bo-manager-refund) {
+		padding: 40px 48px 48px;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main > .bo-manager-refund {
+		width: 100%;
+		max-width: 960px;
+		margin-left: auto;
+		margin-right: auto;
+	}
+	.bo-dashboard.bo-manager .bo-manager-main:has(> .bo-manager-refund) > a.bo-manager-order-back {
+		margin-left: max(0px, calc((100% - 960px) / 2));
+		margin-bottom: 16px;
+	}
+}
+@media screen and (max-width: 680px) {
+	.bo-dashboard.bo-manager .bo-manager-main:has(> .bo-manager-refund) {
+		padding: 24px 16px 32px;
+	}
+}
+
+/* Subtle red tint for unconfirmed calendar orders. */
+@media screen {
+	.bo-dashboard.bo-manager .bo-manager-calendar-preview[data-bo-unconfirmed] > .bo-manager-calendar-customer,
+	.bo-day-card[data-bo-unconfirmed] {
+		background: linear-gradient(rgba(220, 38, 38, 0.08), rgba(220, 38, 38, 0.08)), #fff;
+	}
+
+	.bo-dashboard.bo-manager .bo-manager-calendar-preview[data-bo-unconfirmed] > .bo-manager-calendar-customer:is(:hover, :focus-visible) {
+		background: linear-gradient(rgba(220, 38, 38, 0.13), rgba(220, 38, 38, 0.13)), #fff;
+	}
+}
+
+/* Uniform compact actions when a calendar order can be confirmed. */
+@media screen {
+	.bo-dashboard.bo-manager .bo-manager-calendar-preview .bo-latest-order-preview .bo-calendar-preview-actions:has(> [data-bo-preview-approve]) > a,
+	.bo-dashboard.bo-manager .bo-manager-calendar-preview .bo-latest-order-preview .bo-calendar-preview-actions:has(> [data-bo-preview-approve]) > button,
+	.bo-dashboard.bo-manager .bo-calendar-day-dialog .bo-day-card-actions:has([data-bo-day-confirm]) > .bo-calendar-card-actions-primary > a,
+	.bo-dashboard.bo-manager .bo-calendar-day-dialog .bo-day-card-actions:has([data-bo-day-confirm]) > .bo-calendar-card-actions-primary > button,
+	.bo-dashboard.bo-manager .bo-calendar-day-dialog .bo-day-card-actions:has([data-bo-day-confirm]) > .bo-calendar-card-actions-secondary > a,
+	.bo-dashboard.bo-manager .bo-calendar-day-dialog .bo-day-card-actions:has([data-bo-day-confirm]) > .bo-calendar-card-actions-secondary > button,
+	.bo-dashboard.bo-manager .bo-calendar-day-dialog .bo-day-card-actions:has([data-bo-day-confirm]) > .bo-calendar-card-actions-secondary > .bo-day-change-date > button[data-bo-date-picker] {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		height: 34px !important;
+		min-height: 0 !important;
+		max-height: 34px !important;
+		padding: 0 11px !important;
+		margin: 0 !important;
+		line-height: 1 !important;
+		box-sizing: border-box !important;
+		white-space: nowrap;
+	}
+
+	.bo-dashboard.bo-manager .bo-calendar-day-dialog .bo-day-card-actions:has([data-bo-day-confirm]),
+	.bo-dashboard.bo-manager .bo-calendar-day-dialog .bo-day-card-actions:has([data-bo-day-confirm]) > .bo-calendar-card-actions-primary {
+		flex-wrap: wrap;
+	}
 }

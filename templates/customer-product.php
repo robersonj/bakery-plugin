@@ -1,5 +1,6 @@
 <?php
-$base_price = get_post_meta( $product->ID, '_bo_base_price', true );
+$bo_unit_price = bakery_ordering_standing_unit_price( $product->ID, get_current_user_id() );
+$base_price = null === $bo_unit_price ? '' : $bo_unit_price;
 $cart_image = is_numeric( $base_price ) ? wp_get_attachment_image_url( get_post_thumbnail_id( $product ), 'thumbnail' ) : false;
 ?>
 <div class="bo-product-photo">

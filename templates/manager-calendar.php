@@ -94,6 +94,34 @@ $calendar_order_ref = static function ( $delivery, $date ) {
 		'tone' => $tone, 'summary' => $delivery['qty_summary'] ?? '',
 	);
 };
+// Render a WooCommerce confirmation only for today's or future unconfirmed orders.
+$calendar_wc_confirm = static function ( $delivery, $date, $preview ) use ( $today ) {
+	$target = $delivery['closure_target'] ?? array();
+	if ( ! bakery_ordering_can_manage_orders() || $date < $today || empty( $delivery['is_unconfirmed'] )
+		|| 'new' !== ( $delivery['order_fulfillment'] ?? '' ) || ! empty( $delivery['delivery_canceled'] )
+		|| 'woocommerce' !== ( $target['source'] ?? '' ) || empty( $target['order_id'] ) ) {
+		return;
+	}
+	$target = array( 'source' => 'woocommerce', 'order_id' => (int) $target['order_id'] );
+	if ( $preview ) {
+		echo '<button type="button" class="bo-calendar-preview-approve" data-bo-preview-approve>Confirm</button>';
+	} else {
+		echo '<button type="button" class="bo-day-primary" data-bo-day-confirm>Confirm</button>';
+	}
+	$fields = $target + array(
+		'action'           => 'bakery_ordering_manager_fulfillment',
+		'calendar_confirm' => '1',
+		'calendar_date'    => $date,
+		'before'           => 'new',
+		'after'            => 'confirmed',
+		'_wpnonce'         => wp_create_nonce( bakery_ordering_manager_calendar_confirmation_nonce( $target, $date ) ),
+	);
+	echo '<span data-bo-approval-fields hidden>';
+	foreach ( $fields as $name => $value ) {
+		printf( '<input type="hidden" name="%s" value="%s">', esc_attr( $name ), esc_attr( $value ) );
+	}
+	echo '</span>';
+};
 // Keep calendar approvals identical to the weekly queue's revision-bound action.
 $calendar_approval_fields = static function ( $id ) {
 	$status = get_post_meta( $id, '_bo_status', true );
@@ -227,7 +255,7 @@ $calendar_edit_payload = static function ( $delivery, $date, $ref ) {
 							$card_type_class = 'weekly' === $card_source ? 'is-type-weekly' : ( 'standing' === $card_source ? 'is-type-standing' : 'is-type-one-off' );
 							$card_type_label = 'weekly' === $card_source ? 'Weekly' : ( 'standing' === $card_source ? 'Standing' : 'One-off' );
 							?>
-							<div class="bo-manager-calendar-preview <?php echo esc_attr( $card_type_class ); ?> <?php echo 'week' === $cal_view ? 'bo-calendar-week-card' : ''; ?>" data-bo-calendar-preview data-bo-status="<?php echo esc_attr( $status ); ?>" data-bo-source="<?php echo esc_attr( $card_source ); ?>" data-bo-delivery-key="<?php echo esc_attr( $delivery['key'] ); ?>" <?php echo 'month' === $cal_view && $day_chip_count >= 3 ? 'hidden' : ''; $day_chip_count++; ?>>
+							<div class="bo-manager-calendar-preview <?php echo esc_attr( $card_type_class ); ?> <?php echo 'week' === $cal_view ? 'bo-calendar-week-card' : ''; ?>" data-bo-calendar-preview <?php echo empty( $delivery['is_unconfirmed'] ) ? '' : 'data-bo-unconfirmed'; ?> data-bo-status="<?php echo esc_attr( $status ); ?>" data-bo-source="<?php echo esc_attr( $card_source ); ?>" data-bo-delivery-key="<?php echo esc_attr( $delivery['key'] ); ?>" <?php echo 'month' === $cal_view && $day_chip_count >= 3 ? 'hidden' : ''; $day_chip_count++; ?>>
 									<a class="bo-manager-calendar-customer" href="<?php echo esc_url( bakery_ordering_manager_calendar_url( $date, array( 'cal_view' => $cal_view, 'week' => $date ) ) ); ?>" aria-describedby="<?php echo esc_attr( $preview_id ); ?>" <?php if ( $can_drag ) : ?>draggable="false" data-bo-move-target="<?php echo esc_attr( wp_json_encode( $delivery['calendar_move_target'] ) ); ?>" data-bo-move-date="<?php echo esc_attr( $date ); ?>" data-bo-move-name="<?php echo esc_attr( $delivery['customer'] ); ?>"<?php endif; ?>><?php if ( 'week' === $cal_view ) : ?>
 										<?php
 										$card_ref = $calendar_order_ref( $delivery, $date );
@@ -239,7 +267,7 @@ $calendar_edit_payload = static function ( $delivery, $date, $ref ) {
 											<span class="bo-calendar-week-card-type bo-calendar-order-type <?php echo esc_attr( $card_type_class ); ?>"><?php echo esc_html( $card_type_label ); ?></span>
 										</span>
 										<span class="bo-calendar-week-card-pills">
-											<span class="bo-calendar-week-card-status bo-day-status" data-bo-status="<?php echo esc_attr( $status ); ?>"><?php echo esc_html( array( 'confirmed' => 'Confirmed', 'needs_attention' => 'Needs attention', 'closure_conflict' => 'Closure conflict', 'past' => 'Past' )[ $status ] ?? $status ); ?></span>
+											<span class="bo-calendar-week-card-status bo-day-status" data-bo-status="<?php echo esc_attr( $status ); ?>"><?php echo esc_html( $delivery['status_label'] ?? ( array( 'confirmed' => 'Confirmed', 'needs_attention' => 'Needs attention', 'closure_conflict' => 'Closure conflict', 'past' => 'Past' )[ $status ] ?? $status ) ); ?></span>
 											<?php if ( ! empty( $delivery['edited_by_customer'] ) ) : ?><span class="bo-calendar-customer-edited-badge">Customer edited</span><?php endif; ?>
 										</span>
 										<span class="bo-calendar-week-card-meta">
@@ -298,9 +326,10 @@ $calendar_edit_payload = static function ( $delivery, $date, $ref ) {
 												<button type="button" class="bo-calendar-preview-message" data-bo-open-chat data-bo-customer-id="<?php echo esc_attr( $customer_id ); ?>" data-bo-customer-name="<?php echo esc_attr( $customer_name ); ?>" data-bo-fallback-url="<?php echo esc_url( $delivery['message_url'] ?? '' ); ?>"<?php foreach ( $order_ref as $key => $value ) { printf( ' data-bo-order-%s="%s"', esc_attr( $key ), esc_attr( $value ) ); } ?>>Message Customer</button>
 											<?php endif; ?>
 									<?php if ( ! empty( $delivery['awaiting_confirmation'] ) && 'weekly' === ( $order_ref['source'] ?? '' ) ) : ?>
-										<button type="button" class="bo-calendar-preview-approve" data-bo-preview-approve>Approve</button>
+										<button type="button" class="bo-calendar-preview-approve" data-bo-preview-approve>Confirm</button>
 										<?php $calendar_approval_fields( $order_ref['id'] ); ?>
 									<?php endif; ?>
+									<?php $calendar_wc_confirm( $delivery, $date, true ); ?>
 										</div>
 										<p data-bo-preview-approval-status role="status"></p>
 							<?php if ( $preview_order_id && $date >= $today ) : ?>
@@ -389,8 +418,8 @@ $calendar_edit_payload = static function ( $delivery, $date, $ref ) {
 											}
 										}
 									?>
-										<details class="bo-day-card" data-bo-day-order="<?php echo esc_attr( $order_id ); ?>" data-bo-day-source="<?php echo esc_attr( $target['source'] ?? $source ); ?>" data-bo-day-date="<?php echo esc_attr( $date ); ?>" data-bo-day-customer="<?php echo esc_attr( $delivery['customer'] ); ?>" data-bo-day-date-label="<?php echo esc_attr( bakery_ordering_standing_date_label( $date, 'l, M j' ) ); ?>" data-bo-weekday-items="<?php echo esc_attr( wp_json_encode( $weekday_items ) ); ?>" <?php echo count( $deliveries ) < 3 ? 'open' : ''; ?>>
-											<summary><span class="bo-day-chevron" aria-hidden="true"></span><strong><?php echo esc_html( $delivery['customer'] ); ?></strong><span class="bo-day-status" data-bo-status="<?php echo esc_attr( $status ); ?>"><?php echo esc_html( ( $status_labels[ $status ] ?? $status ) . ( ! empty( $delivery['calendar_order_label'] ) ? ' · ' . $delivery['calendar_order_label'] : '' ) ); ?></span><?php if ( ! empty( $delivery['edited_by_customer'] ) ) : ?><span class="bo-calendar-customer-edited-badge">Customer edited</span><?php endif; ?><span class="bo-day-quantity"><?php echo esc_html( $delivery['qty_summary'] ?? '' ); ?></span></summary>
+										<details class="bo-day-card" data-bo-day-key="<?php echo esc_attr( $delivery['key'] ); ?>" <?php echo empty( $delivery['is_unconfirmed'] ) ? '' : 'data-bo-unconfirmed'; ?> data-bo-day-order="<?php echo esc_attr( $order_id ); ?>" data-bo-day-source="<?php echo esc_attr( $target['source'] ?? $source ); ?>" data-bo-day-date="<?php echo esc_attr( $date ); ?>" data-bo-day-customer="<?php echo esc_attr( $delivery['customer'] ); ?>" data-bo-day-date-label="<?php echo esc_attr( bakery_ordering_standing_date_label( $date, 'l, M j' ) ); ?>" data-bo-weekday-items="<?php echo esc_attr( wp_json_encode( $weekday_items ) ); ?>" <?php echo count( $deliveries ) < 3 ? 'open' : ''; ?>>
+										<summary><span class="bo-day-chevron" aria-hidden="true"></span><strong><?php echo esc_html( $delivery['customer'] ); ?></strong><span class="bo-day-status" data-bo-status="<?php echo esc_attr( $status ); ?>"><?php echo esc_html( ( $delivery['status_label'] ?? ( $status_labels[ $status ] ?? $status ) ) . ( ! empty( $delivery['calendar_order_label'] ) ? ' · ' . $delivery['calendar_order_label'] : '' ) ); ?></span><?php if ( ! empty( $delivery['edited_by_customer'] ) ) : ?><span class="bo-calendar-customer-edited-badge">Customer edited</span><?php endif; ?><span class="bo-day-quantity"><?php echo esc_html( $delivery['qty_summary'] ?? '' ); ?></span></summary>
 											<div class="bo-day-card-body">
 												<?php if ( ! empty( $delivery['items'] ) ) : ?><ul><?php foreach ( $delivery['items'] as $item ) : ?><li><span><?php echo esc_html( $item['name'] ); ?></span><strong><?php echo esc_html( bakery_ordering_plan_quantity( $item ) ); ?></strong></li><?php endforeach; ?></ul><?php else : ?><p>No item quantities available.</p><?php endif; ?>
 												<?php if ( ! empty( $delivery['flags'] ) ) : ?><p><?php echo esc_html( implode( ' · ', $delivery['flags'] ) ); ?></p><?php endif; ?>
@@ -407,6 +436,7 @@ $calendar_edit_payload = static function ( $delivery, $date, $ref ) {
 														<?php elseif ( $pending && 'standing' === $source && $order_id ) : ?>
 															<a class="bo-day-primary" href="<?php echo esc_url( bakery_ordering_standing_management_url( 'approvals', array( 'standing_id' => $order_id ) ) . '#review-' . $order_id ); ?>">Review standing approval</a>
 														<?php endif; ?>
+									<?php $calendar_wc_confirm( $delivery, $date, false ); ?>
 													</div>
 													<div class="bo-calendar-card-actions-secondary">
 														<?php if ( $target && $date >= $today ) : ?>

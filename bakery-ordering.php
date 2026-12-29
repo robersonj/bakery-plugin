@@ -28,11 +28,14 @@ require_once __DIR__ . '/includes/message-attachments.php';
 require_once __DIR__ . '/includes/problem-reports.php';
 require_once __DIR__ . '/includes/problem-photos.php';
 require_once __DIR__ . '/includes/problem-resolutions.php';
+require_once __DIR__ . '/includes/manager-refund.php';
 require_once __DIR__ . '/includes/manager-planning.php';
 require_once __DIR__ . '/includes/packing-pdf.php';
 require_once __DIR__ . '/includes/manager-calendar.php';
 require_once __DIR__ . '/includes/standing-order-fulfillment.php';
 require_once __DIR__ . '/includes/customer-view.php';
+require_once __DIR__ . '/includes/wholesale-checkout.php';
+require_once __DIR__ . '/includes/customer-access.php';
 
 function bakery_ordering_declare_woocommerce_compatibility() {
 	if ( class_exists( \Automattic\WooCommerce\Utilities\FeaturesUtil::class ) ) {
@@ -1489,6 +1492,9 @@ function bakery_ordering_assets() {
 		wp_enqueue_style( 'bakery-ordering-order-actions', plugins_url( 'assets/css/order-actions.css', __FILE__ ), array( 'bakery-ordering-dashboard' ), filemtime( __DIR__ . '/assets/css/order-actions.css' ) );
 		wp_enqueue_script( 'bakery-ordering-manager-calendar', plugins_url( 'assets/js/manager-calendar.js', __FILE__ ), array(), filemtime( __DIR__ . '/assets/js/manager-calendar.js' ), true );
 	}
+	if ( 'manager-problems' === $view && '1' === bakery_ordering_customer_input( $_GET, 'create' ) && bakery_ordering_can_manage_orders() && 'customer' !== sanitize_key( bakery_ordering_customer_input( $_GET, 'mode' ) ) ) {
+		wp_enqueue_script( 'bakery-ordering-manager-refund', plugins_url( 'assets/js/manager-refund.js', __FILE__ ), array(), filemtime( __DIR__ . '/assets/js/manager-refund.js' ), true );
+	}
 	wp_enqueue_style( 'bakery-ordering-messenger', plugins_url( 'assets/css/messenger.css', __FILE__ ), array(), filemtime( __DIR__ . '/assets/css/messenger.css' ) );
 	wp_enqueue_script( 'bakery-ordering-messenger', plugins_url( 'assets/js/messenger.js', __FILE__ ), array(), filemtime( __DIR__ . '/assets/js/messenger.js' ), true );
 	if ( in_array( $view, array( 'order-history', 'report-problem' ), true ) || ( bakery_ordering_can_manage_orders() && 'customer' !== sanitize_key( bakery_ordering_customer_input( $_GET, 'mode' ) ) ) ) {
@@ -1614,6 +1620,9 @@ function bakery_ordering_preview() {
 		}
 	}
 	$title = __( 'Hos Bakery — Dashboard Preview', 'bakery-ordering' );
+	if ( ! current_user_can( 'manage_options' ) && bakery_ordering_is_wholesale_customer() ) {
+		$title = __( 'Hos Bakery Ordering', 'bakery-ordering' );
+	}
 	$sheet = bakery_ordering_production_sheet( $_GET );
 	if ( $sheet && bakery_ordering_can_manage_orders() && 'customer' !== sanitize_key( bakery_ordering_customer_input( $_GET, 'mode' ) )
 		&& 'standing-management' === sanitize_key( bakery_ordering_customer_input( $_GET, 'view' ) )
@@ -1652,6 +1661,7 @@ function bakery_ordering_admin_page() {
 function bakery_ordering_icon( $name ) {
 	$paths = array(
 		'home' => '<path d="m3 10 9-7 9 7v11h-6v-7H9v7H3z"/>',
+		'logout' => '<path d="M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5M15 8l4 4-4 4M19 12H9"/>',
 		'settings' => '<path d="m10 3-.6 2.6-1.8.8-2.3-1.4-2.2 3.8 2 1.8v2.1l-2 1.8 2.2 3.8 2.3-1.4 1.8.8.6 2.6h4l.6-2.6 1.8-.8 2.3 1.4 2.2-3.8-2-1.8v-2.1l2-1.8-2.2-3.8-2.3 1.4-1.8-.8L14 3z"/><circle cx="12" cy="11.7" r="3"/>',
 		'clipboard' => '<path d="M8 5H5a2 2 0 0 0-2 2v14h18V7a2 2 0 0 0-2-2h-3"/><rect x="8" y="3" width="8" height="4" rx="1.5"/><path d="M8 12h8m-8 4h8"/>',
 		'inbox' => '<path d="M3 13 6 5h12l3 8v8H3zM3 13h5l2 3h4l2-3h5"/>',

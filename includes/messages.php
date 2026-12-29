@@ -270,7 +270,7 @@ function bakery_ordering_messages_order_card( $message_id, $viewer_role ) {
 		} elseif ( false !== stripos( $flags, 'late' ) ) {
 			$status = 'late_request';
 		} elseif ( 'needs_attention' === $plan_status ) {
-			$status = ! empty( $plan_row['awaiting_confirmation'] ) ? 'pending' : 'flagged';
+			$status = ( ! empty( $plan_row['awaiting_confirmation'] ) || 'new' === ( $plan_row['order_fulfillment'] ?? '' ) ) ? 'pending' : 'flagged';
 		} elseif ( 'confirmed' === $plan_status && ! in_array( $status, array( 'closure_conflict', 'cancelled', 'canceled', 'failed', 'problem' ), true ) ) {
 			$status = 'confirmed';
 		}

@@ -438,6 +438,7 @@
 @media (min-width: 651px) {
 	.bo-dashboard .bo-sidebar {
 		position: sticky;
+		z-index: 30;
 		top: 0;
 		align-self: flex-start;
 		box-sizing: border-box;

@@ -46,6 +46,9 @@ function bakery_ordering_manager_order_contains_wholesale( $order ) {
 	if ( ! $order instanceof WC_Order || 'shop_order' !== $order->get_type() || ! isset( wc_get_order_statuses()[ 'wc-' . $order->get_status() ] ) || $order->get_meta( '_bo_standing_order_id' ) || $order->get_meta( '_bo_weekly_order_id' ) ) {
 		return false;
 	}
+	if ( 'yes' === $order->get_meta( '_bo_wholesale_checkout' ) && in_array( $order->get_status(), array( 'pending', 'failed', 'checkout-draft' ), true ) ) {
+		return false;
+	}
 	foreach ( $order->get_items() as $item ) {
 		$id = bakery_ordering_manager_item_catalog_id( $item );
 		if ( $id && bakery_ordering_is_wholesale_product( $id ) ) {
@@ -260,7 +263,7 @@ function bakery_ordering_manager_save_wc_fulfillment( $order, $after, $message )
 	}
 }
 
-function bakery_ordering_manager_apply_fulfillment( $target, $before, $after, $reason ) {
+function bakery_ordering_manager_apply_fulfillment( $target, $before, $after, $reason, $calendar_date = null ) {
 	if ( ! bakery_ordering_can_manage_orders() || ! $target ) {
 		return 'unavailable';
 	}
@@ -268,7 +271,7 @@ function bakery_ordering_manager_apply_fulfillment( $target, $before, $after, $r
 	$standing = 'standing' === $target['source'];
 	$owner    = $standing ? (int) get_post_meta( $id, '_bo_customer_id', true ) : 0;
 	$lock     = $standing ? $owner : 'manager-order-' . $id;
-	return bakery_ordering_with_standing_customer_lock( $lock, static function () use ( $id, $standing, $target, $before, $after, $reason, $owner ) {
+	return bakery_ordering_with_standing_customer_lock( $lock, static function () use ( $id, $standing, $target, $before, $after, $reason, $owner, $calendar_date ) {
 		if ( $standing ) {
 			wp_cache_delete( $id, 'post_meta' );
 			if ( ! $owner || $owner !== (int) get_post_meta( $id, '_bo_customer_id', true ) ) {
@@ -289,6 +292,23 @@ function bakery_ordering_manager_apply_fulfillment( $target, $before, $after, $r
 		}
 		if ( $before !== $current ) {
 			return 'stale';
+		}
+		if ( null !== $calendar_date ) {
+			if ( $standing || 'new' !== $before || 'confirmed' !== $after ) {
+				return 'invalid';
+			}
+			$calendar_order = $record['order'];
+			if ( in_array( $calendar_order->get_status(), array( 'cancelled', 'canceled', 'trash', 'failed', 'refunded' ), true ) ) {
+				return 'unavailable';
+			}
+			$delivery_date = bakery_ordering_clean_product_date( $calendar_order->get_meta( '_bo_delivery_date' ) );
+			$today         = bakery_ordering_now()->setTimezone( wp_timezone() )->format( 'Y-m-d' );
+			if ( ! $delivery_date || $delivery_date < $today ) {
+				return 'past';
+			}
+			if ( $delivery_date !== $calendar_date ) {
+				return 'date_changed';
+			}
 		}
 		$valid = 'flagged' === $after
 			? 'flagged' !== $before && '' !== $reason
@@ -320,7 +340,52 @@ function bakery_ordering_manager_apply_fulfillment( $target, $before, $after, $r
 	} );
 }
 
+function bakery_ordering_manager_calendar_confirmation_nonce( $target, $date ) {
+	return bakery_ordering_manager_fulfillment_nonce( $target, 'new', 'confirmed' ) . ':calendar:' . $date;
+}
+
+/** Confirm a new WooCommerce order from the manager calendar and return JSON. */
+function bakery_ordering_handle_calendar_order_confirmation() {
+	if ( 'POST' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) || ! bakery_ordering_can_manage_orders() ) {
+		wp_send_json_error( array( 'message' => 'You do not have permission to update bakery orders.' ), 403 );
+	}
+	$target = bakery_ordering_manager_incoming_target( $_POST );
+	$date   = bakery_ordering_clean_product_date( bakery_ordering_customer_input( $_POST, 'calendar_date' ) );
+	if ( ! $target || 'woocommerce' !== $target['source'] || ! $date
+		|| 'new' !== bakery_ordering_customer_input( $_POST, 'before' )
+		|| 'confirmed' !== bakery_ordering_customer_input( $_POST, 'after' ) ) {
+		wp_send_json_error( array( 'message' => 'Invalid fulfillment action.' ), 400 );
+	}
+	$nonce = bakery_ordering_customer_input( $_POST, '_wpnonce' );
+	if ( ! wp_verify_nonce( $nonce, bakery_ordering_manager_calendar_confirmation_nonce( $target, $date ) ) ) {
+		wp_send_json_error( array( 'message' => 'This confirmation expired. Reload the calendar and try again.' ), 403 );
+	}
+	$result = bakery_ordering_manager_apply_fulfillment( $target, 'new', 'confirmed', '', $date );
+	if ( 'confirmed' !== $result ) {
+		$errors = array(
+			'unavailable'  => 'This order is unavailable for confirmation.',
+			'closed'       => 'The bakery is closed on this delivery date. This order cannot be confirmed.',
+			'stale'        => 'This order is no longer awaiting confirmation. Reload the calendar.',
+			'invalid'      => 'Invalid fulfillment action.',
+			'past'         => 'Past deliveries cannot be confirmed from the calendar.',
+			'date_changed' => 'The delivery date changed. Reload the calendar and try again.',
+			'busy'         => 'This order is being updated. Please try again.',
+			'save_failed'  => 'The order could not be saved. Please review it before retrying.',
+		);
+		wp_send_json_error( array( 'message' => $errors[ $result ] ?? 'The order could not be confirmed.' ), 'unavailable' === $result ? 404 : 409 );
+	}
+	$record = bakery_ordering_manager_incoming_record( $target );
+	if ( $record ) {
+		bakery_ordering_record_manager_event( 'Delivery marked ' . strtolower( bakery_ordering_fulfillment_statuses()['confirmed'][0] ) . ' for', $record['row']['name'], bakery_ordering_manager_url( 'manager-incoming', $target ) );
+	}
+	wp_send_json_success( array( 'message' => 'Order confirmed.' ) );
+}
+
 function bakery_ordering_handle_manager_fulfillment() {
+	if ( '1' === bakery_ordering_customer_input( $_POST, 'calendar_confirm' ) ) {
+		bakery_ordering_handle_calendar_order_confirmation();
+		return;
+	}
 	if ( 'POST' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) || ! bakery_ordering_can_manage_orders() ) {
 		wp_die( esc_html__( 'You do not have permission to update bakery orders.', 'bakery-ordering' ), '', array( 'response' => 403 ) );
 	}

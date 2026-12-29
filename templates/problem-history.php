@@ -44,7 +44,7 @@ $history_url = bakery_ordering_dashboard_redirect_url( $history_args + array( 'h
 								<?php endif; ?>
 							<?php endif; ?>
 						<?php endif; ?>
-						<?php if ( $history_source ) : ?><a class="bo-button" href="<?php echo esc_url( $report_link ); ?>"><?php echo bakery_ordering_icon( 'help' ); ?> <?php echo $report_manager ? 'Open refund request' : 'Report a problem'; ?></a><?php endif; ?>
+						<?php if ( $history_source ) : ?><a class="bo-button" href="<?php echo esc_url( $report_link ); ?>"><?php echo bakery_ordering_icon( 'help' ); ?> <?php echo $report_manager ? 'Refund' : 'Report a problem'; ?></a><?php endif; ?>
 					</div>
 				</li>
 			<?php endforeach; ?>

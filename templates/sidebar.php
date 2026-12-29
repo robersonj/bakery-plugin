@@ -137,6 +137,9 @@ $render_sidebar_item = static function ( $item, $sub = false ) use ( $sidebar_vi
 		</nav>
 		<div class="bo-sidebar-footer">
 			<?php foreach ( $footer_menu as $item ) { $render_sidebar_item( $item ); } ?>
+			<?php if ( $bo_customer_mode && bakery_ordering_customer_show_sign_out() ) : ?>
+				<a class="bo-nav-item" href="<?php echo esc_url( bakery_ordering_customer_sign_out_url() ); ?>" data-bo-tooltip="<?php esc_attr_e( 'Sign out', 'bakery-ordering' ); ?>" title="<?php esc_attr_e( 'Sign out', 'bakery-ordering' ); ?>" aria-label="<?php esc_attr_e( 'Sign out', 'bakery-ordering' ); ?>"><?php echo bakery_ordering_icon( 'logout' ); ?><span class="bo-nav-label"><?php esc_html_e( 'Sign out', 'bakery-ordering' ); ?></span></a>
+			<?php endif; ?>
 		<?php if ( $bo_admin ) : ?>
 			<div class="bo-view-switch" role="group" aria-label="Choose dashboard view">
 				<span>View as</span>
@@ -219,6 +222,9 @@ $render_sidebar_item = static function ( $item, $sub = false ) use ( $sidebar_vi
 			<section class="bo-mobile-more-group">
 				<h2><?php echo esc_html( $section ); ?></h2>
 				<?php foreach ( $items as $item ) { $render_sidebar_item( $item, true ); } ?>
+				<?php if ( $bo_customer_mode && 'Orders' === $section && bakery_ordering_customer_show_sign_out() ) : ?>
+					<a class="bo-nav-subitem" href="<?php echo esc_url( bakery_ordering_customer_sign_out_url() ); ?>"><?php echo bakery_ordering_icon( 'logout' ); ?><span class="bo-nav-label"><?php esc_html_e( 'Sign out', 'bakery-ordering' ); ?></span></a>
+				<?php endif; ?>
 				<?php if ( 'Account' === $section && ! empty( $bakery_ordering_customer_view ) ) : ?>
 					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 						<input type="hidden" name="action" value="bakery_ordering_customer_view_stop">

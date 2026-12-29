@@ -140,6 +140,7 @@ function bakery_ordering_plan_woocommerce_row( $row, $order ) {
 		'date'            => $date,
 		'items'           => $items,
 		'delivery_canceled' => $void,
+		'order_fulfillment' => $void ? '' : $row['fulfillment'],
 		'flags'           => $flags,
 		'url'             => $row['url'],
 		'included'        => ! $closed && ! $void && $items,
@@ -401,7 +402,16 @@ function bakery_ordering_manager_plan_rows( $from, $to, $include_pending = true 
 			$day_closures[ $date ] = bakery_ordering_get_closure( $date );
 		}
 		$conflict = bakery_ordering_plan_closure_conflict( $row, $day_closures[ $date ] );
+		$order_status_labels = array( 'new' => 'Awaiting confirmation', 'flagged' => 'Flagged' );
+		$order_fulfillment   = $row['order_fulfillment'] ?? '';
+		if ( isset( $order_status_labels[ $order_fulfillment ] ) ) {
+			$pending = true;
+		}
 		$row['calendar_status'] = $date < $today ? 'past' : ( $conflict ? 'closure_conflict' : ( $pending ? 'needs_attention' : 'confirmed' ) );
+		if ( 'needs_attention' === $row['calendar_status'] && isset( $order_status_labels[ $order_fulfillment ] ) ) {
+			$row['status_label'] = $order_status_labels[ $order_fulfillment ];
+		}
+		$row['is_unconfirmed'] = 'needs_attention' === $row['calendar_status'] && ( 'new' === $order_fulfillment || ! empty( $row['awaiting_confirmation'] ) || in_array( $row['flags'][0] ?? '', array( 'Pending approval', 'Proposed delivery · Pending approval' ), true ) );
 		$quantity = 0;
 		$unit = null;
 		foreach ( $row['items'] as $item ) {

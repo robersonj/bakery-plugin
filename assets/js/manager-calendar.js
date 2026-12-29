@@ -560,8 +560,15 @@
     current.replaceWith(next);
     const scroller = next.querySelector('.bo-manager-calendar-scroll');
     if (scroller) scroller.scrollLeft = scroll;
-    if (dialog.open && content) replaceDayContent(dialog, content);
-    else if (dialog.open) {
+    if (dialog.open && content) {
+      const previous = new Map([...dialog.querySelectorAll('.bo-day-card[data-bo-day-key]')].map((card) => [card.dataset.boDayKey, card.open]));
+      const dialogScroll = dialog.scrollTop;
+      replaceDayContent(dialog, content);
+      dialog.querySelectorAll('.bo-day-card[data-bo-day-key]').forEach((card) => {
+        if (previous.has(card.dataset.boDayKey)) card.open = previous.get(card.dataset.boDayKey);
+      });
+      dialog.scrollTop = dialogScroll;
+    } else if (dialog.open) {
       dialog.close();
       placeToasts();
     }
@@ -841,8 +848,11 @@
         return;
       }
       if (!button.matches('[data-bo-day-confirm], [data-bo-day-move-confirm], [data-bo-day-skip-confirm]')) return;
-      const status = card.querySelector('[data-bo-day-action-status]');
+      const confirming = button.matches('[data-bo-day-confirm]');
+      if (confirming && button.disabled) return;
+      const status = (confirming ? card.querySelector('.bo-day-action-status') : null) || card.querySelector('[data-bo-day-action-status]');
       button.disabled = true;
+      if (confirming) status.textContent = 'Confirming…';
       try {
         const date = card.dataset.boDayDate;
         const data = new URLSearchParams({ order_id: card.dataset.boDayOrder, source: card.dataset.boDaySource, delivery_date: date });
@@ -1000,15 +1010,15 @@
           if (button.disabled) return;
           button.disabled = true;
           pinned = true;
-          status.textContent = 'Approving…';
+          status.textContent = 'Confirming…';
           try {
             await postCalendarAction(formActionUrl(form), weeklyApprovalData(card));
             hide(true);
-            flashToast('Order approved.');
+            flashToast('Order confirmed.');
             try { await refreshOpenDay(document.querySelector('.bo-calendar-day-dialog')?.dataset.boDay); }
             catch { flashToast('Calendar could not refresh. Reload to see the latest changes.'); }
           } catch (error) {
-            status.textContent = error.message || 'The order could not be approved.';
+            status.textContent = error.message || 'The order could not be confirmed.';
             button.disabled = false;
             pinned = false;
           }
@@ -1071,16 +1081,23 @@
       dialog.removeAttribute('open');
       delete dialog.dataset.boDay;
     };
-    const openDay = (cell, trigger) => {
+    const openDay = (cell, trigger, key = null) => {
       const content = cell.querySelector('template[data-bo-day-content]');
       if (!content || dialog.open) return;
       opener = trigger;
       activeDate = cell.dataset.boCalendarDrop;
       replaceDayContent(dialog, content);
       dialog.dataset.boDay = cell.dataset.boCalendarDrop;
+      const selected = key ? [...dialog.querySelectorAll('[data-bo-day-key]')].find((card) => card.dataset.boDayKey === key) : null;
+      if (selected) selected.open = true;
       dialog.showModal();
       placeToasts();
-      dialog.querySelector('[data-bo-day-close]')?.focus();
+      if (selected) {
+        selected.querySelector(':scope > summary')?.focus({ preventScroll: true });
+        selected.scrollIntoView({ block: 'nearest' });
+      } else {
+        dialog.querySelector('[data-bo-day-close]')?.focus();
+      }
     };
     const openLinkedDay = () => {
       if (window.location.hash !== '#bo-manager-calendar-day' || dialog.open || activeDate) return;
@@ -1103,7 +1120,8 @@
       if (cell && (orderCard || (!event.target.closest('[data-bo-calendar-preview]') &&
           (!link || link.matches('.bo-manager-calendar-day'))))) {
         event.preventDefault();
-        openDay(cell, event.target.closest('a, button') || cell.querySelector('.bo-manager-calendar-day'));
+        const selectedKey = orderCard ? orderCard.parentElement.getAttribute('data-bo-delivery-key') : null;
+        openDay(cell, event.target.closest('a, button') || cell.querySelector('.bo-manager-calendar-day'), selectedKey);
       } else if (link) {
         event.preventDefault();
         navigate(link.href);

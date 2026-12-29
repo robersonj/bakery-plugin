@@ -4,14 +4,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 $report_manager = true;
 if ( '1' === bakery_ordering_customer_input( $_GET, 'create' ) ) {
-	$target = bakery_ordering_manager_incoming_target( $_GET );
-	$source = bakery_ordering_issue_source( $target, true );
-	?>
-	<a class="bo-button bo-issue-back" href="<?php echo esc_url( $target ? bakery_ordering_manager_url( 'manager-incoming', $target ) : bakery_ordering_issue_manager_url() ); ?>">Cancel and go back</a>
-	<h2>Open a refund request</h2>
-	<?php if ( $source ) { require __DIR__ . '/problem-form.php'; } else { ?>
-		<p class="bo-manager-notice bo-manager-error" role="alert">This order or delivery is unavailable for reporting.</p>
-	<?php }
+	require __DIR__ . '/manager-refund.php';
 	return;
 }
 $statuses = bakery_ordering_issue_statuses();

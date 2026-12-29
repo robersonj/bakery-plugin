@@ -11,9 +11,9 @@ if ( $has_target ) {
 		require __DIR__ . '/manager-order.php';
 	} else {
 		?>
+		<a class="bo-manager-order-back" href="<?php echo esc_url( bakery_ordering_manager_url( 'manager-incoming' ) ); ?>">← Back to orders</a>
 		<section class="bo-card">
 			<p role="alert">This order or delivery is unavailable.</p>
-			<a class="bo-button" href="<?php echo esc_url( bakery_ordering_manager_url( 'manager-incoming' ) ); ?>">Back to incoming orders</a>
 		</section>
 		<?php
 	}
