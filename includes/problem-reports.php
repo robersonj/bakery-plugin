@@ -456,3 +456,65 @@ function bakery_ordering_issue_my_account_link( $id ) {
 	}
 }
 add_action( 'woocommerce_view_order', 'bakery_ordering_issue_my_account_link', 20 );
+
+/** Sort choices for the manager Problems & Refunds list. */
+function bakery_ordering_problems_list_sorts() {
+	return array(
+		'oldest'   => 'Oldest first',
+		'newest'   => 'Newest first',
+		'customer' => 'Customer name',
+	);
+}
+
+function bakery_ordering_problems_list_default_sort( $filter ) {
+	return in_array( $filter, array( 'open', 'new', 'in_review' ), true ) ? 'oldest' : 'newest';
+}
+
+function bakery_ordering_problems_list_sort( $value, $filter ) {
+	return is_string( $value ) && isset( bakery_ordering_problems_list_sorts()[ $value ] ) ? $value : bakery_ordering_problems_list_default_sort( $filter );
+}
+
+/** Short description of the reported items, using only data stored on the report. */
+function bakery_ordering_problems_list_issue( $report ) {
+	$items = (array) ( $report['items'] ?? array() );
+	$labels = bakery_ordering_issue_problems() + array( 'other' => 'Other', 'refund' => 'Refund' );
+	$reasons = array();
+	foreach ( $items as $item ) {
+		$problem = $item['problem'] ?? '';
+		$label = $labels[ $problem ] ?? 'Other';
+		if ( ! in_array( $label, $reasons, true ) ) {
+			$reasons[] = $label;
+		}
+	}
+	if ( $items ) {
+		return implode( ', ', $reasons ) . ' · ' . sprintf( _n( '%s item', '%s items', count( $items ), 'bakery-ordering' ), number_format_i18n( count( $items ) ) );
+	}
+	$note = trim( preg_replace( '/\s+/', ' ', (string) ( $report['note'] ?? '' ) ) );
+	return '' !== $note ? $note : 'No item details';
+}
+
+/** Sort reports. Customer and date ties fall back to the report ID. */
+function bakery_ordering_problems_list_sorted( $reports, $sort ) {
+	$rows = array();
+	foreach ( $reports as $report ) {
+		$rows[] = array(
+			'report'   => $report,
+			'customer' => (string) bakery_ordering_issue_customer_label( $report ),
+			'time'     => (int) ( $report['created_at'] ?? 0 ),
+			'id'       => (int) $report['id'],
+		);
+	}
+	usort(
+		$rows,
+		static function ( $a, $b ) use ( $sort ) {
+			if ( 'customer' === $sort ) {
+				return strnatcasecmp( $a['customer'], $b['customer'] ) ?: ( $b['time'] <=> $a['time'] ) ?: ( $b['id'] <=> $a['id'] );
+			}
+			if ( 'oldest' === $sort ) {
+				return ( $a['time'] <=> $b['time'] ) ?: ( $a['id'] <=> $b['id'] );
+			}
+			return ( $b['time'] <=> $a['time'] ) ?: ( $b['id'] <=> $a['id'] );
+		}
+	);
+	return array_column( $rows, 'report' );
+}

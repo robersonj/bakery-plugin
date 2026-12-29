@@ -185,6 +185,87 @@ function bakery_ordering_manager_incoming_rows( $filters, $snapshot ) {
 	return $rows;
 }
 
+/** Sort choices for the Incoming Orders list. */
+function bakery_ordering_manager_incoming_sorts() {
+	return array(
+		'new'       => 'New first',
+		'date_asc'  => 'Delivery date (soonest)',
+		'date_desc' => 'Delivery date (latest)',
+		'customer'  => 'Customer name',
+		'recent'    => 'Recently placed',
+	);
+}
+
+function bakery_ordering_manager_incoming_sort( $value ) {
+	return is_string( $value ) && isset( bakery_ordering_manager_incoming_sorts()[ $value ] ) ? $value : 'new';
+}
+
+/** New orders, pending weekly requests, and flagged orders need a manager's review. */
+function bakery_ordering_manager_incoming_needs_review( $row ) {
+	return ! empty( $row['weekly_id'] ) || in_array( $row['fulfillment'] ?? '', array( 'new', 'flagged' ), true );
+}
+
+/** Build a list row for a pending weekly order so it sorts with the other orders. */
+function bakery_ordering_manager_weekly_incoming_row( $id, $customer_name ) {
+	$post    = get_post( $id );
+	$created = $post && $post->post_date_gmt && '0000-00-00 00:00:00' !== $post->post_date_gmt ? strtotime( $post->post_date_gmt . ' UTC' ) : 0;
+	return array(
+		'weekly_id'   => (int) $id,
+		'target'      => array( 'source' => 'weekly', 'order_id' => (int) $id ),
+		'number'      => (string) $id,
+		'name'        => 'Weekly order #' . $id,
+		'customer'    => $customer_name,
+		'customer_id' => (int) get_post_meta( $id, '_bo_customer_id', true ),
+		'date'        => bakery_ordering_clean_product_date( get_post_meta( $id, '_bo_delivery_date', true ) ),
+		'created'     => (int) $created,
+		'fulfillment' => 'new',
+		'url'         => bakery_ordering_manager_url( 'manager-incoming', array( 'bo_weekly' => (int) $id ) ) . '#weekly-' . $id,
+	);
+}
+
+/**
+ * Sort list rows. "new" puts New and pending weekly orders first, then flagged orders, then the rest,
+ * with the soonest delivery date first inside each group. Rows without a delivery date come last.
+ */
+function bakery_ordering_manager_sort_incoming_rows( $rows, $sort ) {
+	$sort = bakery_ordering_manager_incoming_sort( $sort );
+	$rows = array_values( $rows );
+	usort(
+		$rows,
+		static function ( $a, $b ) use ( $sort ) {
+			$date_a      = '' !== (string) ( $a['date'] ?? '' ) ? $a['date'] : '9999-12-31';
+			$date_b      = '' !== (string) ( $b['date'] ?? '' ) ? $b['date'] : '9999-12-31';
+			$by_date     = strcmp( $date_a, $date_b );
+			$by_customer = strnatcasecmp( (string) $a['customer'], (string) $b['customer'] );
+			$by_id       = ( $a['target']['order_id'] ?? 0 ) <=> ( $b['target']['order_id'] ?? 0 );
+			if ( 'date_desc' === $sort ) {
+				$dated = ( '' === (string) ( $a['date'] ?? '' ) ) <=> ( '' === (string) ( $b['date'] ?? '' ) );
+				return $dated ?: ( strcmp( $date_b, $date_a ) ?: ( $by_customer ?: $by_id ) );
+			}
+			if ( 'customer' === $sort ) {
+				return $by_customer ?: ( $by_date ?: $by_id );
+			}
+			if ( 'recent' === $sort ) {
+				return ( (int) ( $b['created'] ?? 0 ) <=> (int) ( $a['created'] ?? 0 ) ) ?: ( $by_date ?: $by_customer );
+			}
+			if ( 'new' === $sort ) {
+				$rank = static function ( $row ) {
+					if ( ! bakery_ordering_manager_incoming_needs_review( $row ) ) {
+						return 2;
+					}
+					return 'flagged' === ( $row['fulfillment'] ?? '' ) && empty( $row['weekly_id'] ) ? 1 : 0;
+				};
+				$by_rank = $rank( $a ) <=> $rank( $b );
+				if ( $by_rank ) {
+					return $by_rank;
+				}
+			}
+			return $by_date ?: ( $by_customer ?: $by_id );
+		}
+	);
+	return $rows;
+}
+
 /** Verify immutable WooCommerce links before using them for older deliveries. */
 function bakery_ordering_manager_linked_delivery_order( $id, $date, $owner, $linked_id ) {
 	$order = $linked_id && function_exists( 'wc_get_order' ) ? wc_get_order( $linked_id ) : null;

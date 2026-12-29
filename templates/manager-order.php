@@ -44,7 +44,11 @@ if ( $order ) {
 }
 ?>
 <?php if ( ! $print ) : ?>
-	<a class="bo-manager-order-back" href="<?php echo esc_url( bakery_ordering_manager_url( 'manager-incoming' ) ); ?>">← Back to orders</a>
+	<?php if ( ! empty( $history_back_url ) ) : ?>
+		<a class="bo-manager-order-back" href="<?php echo esc_url( $history_back_url ); ?>">← Back to order history</a>
+	<?php else : ?>
+		<a class="bo-manager-order-back" href="<?php echo esc_url( bakery_ordering_manager_url( 'manager-incoming' ) ); ?>">← Back to orders</a>
+	<?php endif; ?>
 <?php endif; ?>
 <?php if ( $print ) : ?>
 	<div class="bo-manager-order bo-order-print-toolbar">

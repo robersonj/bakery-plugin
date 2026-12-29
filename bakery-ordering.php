@@ -22,6 +22,7 @@ require_once __DIR__ . '/includes/standing-order-management.php';
 require_once __DIR__ . '/includes/manager.php';
 require_once __DIR__ . '/includes/manager-activity.php';
 require_once __DIR__ . '/includes/manager-incoming.php';
+require_once __DIR__ . '/includes/manager-history.php';
 require_once __DIR__ . '/includes/customer-notifications.php';
 require_once __DIR__ . '/includes/messages.php';
 require_once __DIR__ . '/includes/message-attachments.php';

@@ -312,7 +312,7 @@ function bakery_ordering_manager_plan_rows( $from, $to, $include_pending = true 
 			'items' => $items,
 			'delivery_canceled' => $order && in_array( $order->get_status(), array( 'cancelled', 'canceled', 'trash', 'failed', 'refunded' ), true ),
 			'flags' => array( $confirmed ? 'Confirmed' : ( 'pending_late_approval' === $status ? 'Late Request' : 'Awaiting confirmation' ) ),
-			'url' => $order ? $order->get_edit_order_url() : bakery_ordering_manager_url( 'manager-incoming' ) . '#weekly-' . $id,
+			'url' => $order ? $order->get_edit_order_url() : bakery_ordering_manager_url( 'manager-incoming', array( 'bo_weekly' => (int) $id ) ) . '#weekly-' . $id,
 			'calendar_move_target' => $can_move ? array( 'source' => 'weekly', 'order_id' => $id, 'delivery_date' => get_post_meta( $id, '_bo_delivery_date', true ) ) : array(),
 			'included' => $confirmed, 'affected' => false, 'closure_request' => false, 'cutoff' => null,
 			'awaiting_confirmation' => ! $confirmed,

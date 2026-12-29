@@ -22,7 +22,7 @@ $menu = $bo_customer_mode ? array(
 		array( 'Incoming Orders', 'inbox', 'manager-incoming' ),
 		array( 'Standing Orders', 'repeat', 'standing-management' ),
 		array( 'Problems & Refunds', 'alert-circle', 'manager-problems' ),
-		array( 'Order History', 'history', '' ),
+		array( 'Order History', 'history', 'manager-history' ),
 	) ),
 	array( 'Production & Deliveries', 'truck', 'deliveries' ),
 	array( 'Calendar', 'calendar', 'calendar', array(
@@ -168,7 +168,7 @@ $render_sidebar_item = static function ( $item, $sub = false ) use ( $sidebar_vi
 	$mobile_groups = $bo_customer_mode ? array(
 		'Orders' => array( array( 'My Orders', 'history', 'order-history' ), array( 'Standing Orders', 'repeat', 'standing-orders' ), array( 'Product Catalog', 'grid', 'products' ), array( 'Account', 'user', '' ) ),
 	) : array(
-		'Orders' => array( array( 'Incoming Orders', 'inbox', 'manager-incoming' ), array( 'Standing Orders', 'repeat', 'standing-management' ), array( 'Problems & Refunds', 'alert-circle', 'manager-problems' ), array( 'Order History', 'history', '' ) ),
+		'Orders' => array( array( 'Incoming Orders', 'inbox', 'manager-incoming' ), array( 'Standing Orders', 'repeat', 'standing-management' ), array( 'Problems & Refunds', 'alert-circle', 'manager-problems' ), array( 'Order History', 'history', 'manager-history' ) ),
 		'Operations' => array( array( 'Production & Deliveries', 'truck', 'deliveries' ), array( 'Closure Conflicts', 'alert-triangle', 'manager-conflicts' ), array( 'Customers', 'users', 'customers' ) ),
 		'Catalog' => array( array( 'Products', 'box', 'products' ), array( 'Categories', 'tag', 'categories' ), array( 'Pricing Groups', 'dollar', 'groups' ), array( 'Availability', 'clock', 'availability' ) ),
 		'Account' => array( array( 'Settings', 'settings', 'settings' ), array( 'Account', 'user', '' ) ),

@@ -18,7 +18,7 @@ function bakery_ordering_can_issue_refunds() {
 }
 
 function bakery_ordering_manager_views() {
-	return array( 'manager-today', 'manager-incoming', 'manager-problems', 'manager-conflicts', 'manager-calendar', 'manager-messages' );
+	return array( 'manager-today', 'manager-incoming', 'manager-problems', 'manager-conflicts', 'manager-calendar', 'manager-messages', 'manager-history' );
 }
 
 function bakery_ordering_manager_url( $view, $args = array() ) {

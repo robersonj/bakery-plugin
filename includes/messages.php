@@ -231,7 +231,7 @@ function bakery_ordering_messages_order_card( $message_id, $viewer_role ) {
 				if ( $linked_order ) {
 					$url = $linked_order->get_edit_order_url();
 				} elseif ( in_array( $status, array( 'pending', 'pending_approval', 'awaiting_approval', 'pending_late_approval' ), true ) ) {
-					$url = bakery_ordering_manager_url( 'manager-incoming' ) . '#weekly-' . $id;
+					$url = bakery_ordering_manager_url( 'manager-incoming', array( 'bo_weekly' => (int) $id ) ) . '#weekly-' . $id;
 				} elseif ( $date && function_exists( 'bakery_ordering_manager_calendar_url' ) ) {
 					$url = bakery_ordering_manager_calendar_url( $date );
 				} else {
@@ -255,7 +255,7 @@ function bakery_ordering_messages_order_card( $message_id, $viewer_role ) {
 			&& in_array( $status, array( 'pending', 'submitted', 'pending_approval', 'awaiting_approval', 'pending_late_approval' ), true );
 		if ( $pending_review ) {
 			$url = 'weekly' === $source
-				? bakery_ordering_manager_url( 'manager-incoming' ) . '#weekly-' . $id
+				? bakery_ordering_manager_url( 'manager-incoming', array( 'bo_weekly' => (int) $id ) ) . '#weekly-' . $id
 				: bakery_ordering_standing_management_url( 'approvals', array( 'standing_id' => $id ) ) . '#review-' . $id;
 		} elseif ( function_exists( 'bakery_ordering_manager_calendar_url' ) ) {
 			$url = bakery_ordering_manager_calendar_url( $date );

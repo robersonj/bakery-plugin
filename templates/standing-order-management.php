@@ -56,13 +56,14 @@ $notices = array(
 );
 $success = in_array( $result, array( 'approved', 'rejected', 'handled', 'closure_move', 'closure_cancel', 'edited', 'paused', 'no_changes', 'fulfillment_finished' ), true );
 $heading_title = array( 'deliveries' => 'Production & Deliveries', 'settings' => 'Settings' )[ $tab ] ?? 'Standing Orders';
-$heading_context = array( 'deliveries' => 'What to bake and deliver', 'settings' => 'Bakery workspace' )[ $tab ] ?? 'Recurring deliveries';
+$heading_context = array( 'deliveries' => 'What to bake and deliver', 'settings' => 'Bakery workspace' )[ $tab ] ?? '';
+$workspace_tabs  = ! in_array( $tab, array( 'deliveries', 'settings' ), true );
 $heading_description = array(
 	'deliveries' => 'Pick a day to see customer deliveries and totals for the baking team.',
 	'settings' => 'Manage delivery days, cutoffs, closures, and problem reporting.',
 )[ $tab ] ?? 'Review customer requests and manage recurring delivery schedules.';
 ?>
-<div class="bo-dashboard bo-standing-management">
+<div class="bo-dashboard bo-standing-management<?php echo $workspace_tabs ? ' bo-standing-workspace' : ''; ?>">
 	<?php require __DIR__ . '/sidebar.php'; ?>
 	<main class="bo-main bo-management-main">
 	<?php require __DIR__ . '/manager-heading.php'; ?>
@@ -72,9 +73,9 @@ $heading_description = array(
 				$count = 'approvals' === $key ? bakery_ordering_attention_counts()['approvals'] : ( 'orders' === $key ? count( $orders ) : null );
 				?>
 				<a class="bo-management-tab" href="<?php echo esc_url( bakery_ordering_standing_management_url( $key ) ); ?>" <?php echo $key === $tab ? 'aria-current="page"' : ''; ?>>
-					<?php echo esc_html( $label ); ?><?php if ( null !== $count ) : ?><span><?php echo esc_html( number_format_i18n( $count ) ); ?></span><?php endif; ?>
+					<?php echo esc_html( $label ); ?><?php if ( $count ) : ?><span<?php echo 'approvals' === $key ? ' class="is-attention"' : ''; ?>><?php echo esc_html( number_format_i18n( $count ) ); ?></span><?php endif; ?>
 				</a>
-				<?php if ( 'orders' === $key ) : ?><a class="bo-management-tab" href="<?php echo esc_url( bakery_ordering_standing_management_url( 'orders' ) . '#bo-standing-filter' ); ?>">By customer <span><?php echo esc_html( number_format_i18n( count( $customers ) ) ); ?></span></a><?php endif; ?>
+				<?php if ( 'orders' === $key ) : ?><a class="bo-management-tab" href="<?php echo esc_url( bakery_ordering_standing_management_url( 'orders' ) . '#bo-standing-filter' ); ?>">By customer<?php if ( $customers ) : ?> <span><?php echo esc_html( number_format_i18n( count( $customers ) ) ); ?></span><?php endif; ?></a><?php endif; ?>
 			<?php endforeach; ?>
 		</nav>
 	<?php endif; ?>

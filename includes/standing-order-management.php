@@ -450,3 +450,57 @@ function bakery_ordering_standing_manager_history( $orders ) {
 	} );
 	return $activity;
 }
+
+/** Sort choices for the All standing orders list. */
+function bakery_ordering_standing_list_sorts() {
+	return array(
+		'review'      => 'Needs approval first',
+		'customer'    => 'Customer name',
+		'starts_asc'  => 'Start date (soonest)',
+		'starts_desc' => 'Start date (latest)',
+	);
+}
+
+function bakery_ordering_standing_list_sort( $value ) {
+	return is_string( $value ) && isset( bakery_ordering_standing_list_sorts()[ $value ] ) ? $value : 'review';
+}
+
+/** Sort standing orders. The default puts orders needing approval first, then customers A to Z. */
+function bakery_ordering_standing_list_sorted( $orders, $sort ) {
+	$sort = bakery_ordering_standing_list_sort( $sort );
+	$rows = array();
+	foreach ( $orders as $order ) {
+		$id    = (int) $order->ID;
+		$owner = (int) get_post_meta( $id, '_bo_customer_id', true );
+		$rows[] = array(
+			'order'    => $order,
+			'review'   => bakery_ordering_standing_needs_review( $order ) ? 0 : 1,
+			'customer' => bakery_ordering_standing_customer_label( $owner ),
+			'name'     => bakery_ordering_standing_schedule( $order )['name'],
+			'start'    => bakery_ordering_standing_start_date( $id ) ?: '9999-12-31',
+			'id'       => $id,
+		);
+	}
+	usort(
+		$rows,
+		static function ( $a, $b ) use ( $sort ) {
+			$by_customer = strnatcasecmp( $a['customer'], $b['customer'] ) ?: strnatcasecmp( $a['name'], $b['name'] );
+			$by_id       = $a['id'] <=> $b['id'];
+			if ( 'starts_asc' === $sort || 'starts_desc' === $sort ) {
+				if ( 'starts_desc' === $sort && ( '9999-12-31' === $a['start'] || '9999-12-31' === $b['start'] ) && $a['start'] !== $b['start'] ) {
+					return '9999-12-31' === $a['start'] ? 1 : -1;
+				}
+				$by_start = strcmp( $a['start'], $b['start'] );
+				if ( 'starts_desc' === $sort ) {
+					$by_start = -$by_start;
+				}
+				return $by_start ?: ( $by_customer ?: $by_id );
+			}
+			if ( 'review' === $sort && $a['review'] !== $b['review'] ) {
+				return $a['review'] <=> $b['review'];
+			}
+			return $by_customer ?: $by_id;
+		}
+	);
+	return array_column( $rows, 'order' );
+}

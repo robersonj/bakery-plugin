@@ -101,3 +101,481 @@
 .bo-management-settings label { display: inline-flex; align-items: center; gap: 6px; margin: 4px 12px 4px 0; }
 .bo-management-settings p, .bo-management-settings .bo-management-table-scroll { margin-bottom: 12px; }
 .bo-management-settings input[type="number"] { width: 6rem; }
+
+/* Standing Orders list: card and filter bar. */
+@media screen {
+	.bo-dashboard.bo-standing-management .bo-management-main > .bo-card.bo-standing-list {
+		container-type: inline-size;
+		container-name: bo-standing;
+		margin: 0 0 20px;
+		padding: 24px 24px 80px;
+		border: 1px solid var(--bakery_ordering_border_subtle);
+		border-radius: 20px;
+		background: #fffdf9;
+		font-size: 15px;
+		color: #1c2420;
+	}
+
+	.bo-dashboard.bo-standing-management .bo-standing-filters {
+		display: grid;
+		grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1.2fr) auto;
+		align-items: end;
+		gap: 12px;
+		margin: 0 0 18px;
+		padding: 0 0 18px;
+		border-bottom: 1px solid #eeeae4;
+		scroll-margin-top: 16px;
+	}
+
+	.bo-dashboard.bo-standing-management .bo-standing-filters label {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 6px;
+		min-width: 0;
+		margin: 0;
+		color: #40544d;
+		font-size: 13px;
+		font-weight: 600;
+		line-height: 1.2;
+	}
+
+	.bo-dashboard.bo-standing-management .bo-standing-filters :is(input, select) {
+		width: 100%;
+		min-width: 0;
+		max-width: none;
+		height: 36px;
+		min-height: 0;
+		margin: 0;
+		padding: 0 10px;
+		border: 1px solid #d6d1ca;
+		border-radius: 8px;
+		background: #fff;
+		color: #13271f;
+		font-size: 14px;
+		line-height: 1;
+		box-sizing: border-box;
+	}
+
+	.bo-dashboard.bo-standing-management .bo-standing-filter-actions {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 8px;
+		min-width: 0;
+	}
+
+	.bo-dashboard.bo-standing-management .bo-standing-filters a,
+	.bo-dashboard.bo-standing-management .bo-standing-filters button,
+	.bo-dashboard.bo-standing-management .bo-management-main > .bo-card.bo-standing-list .bo-manager-pages a,
+	.bo-dashboard.bo-standing-management .bo-management-main > .bo-card.bo-standing-list .bo-manager-pages button {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		height: 36px;
+		min-height: 0;
+		margin: 0;
+		padding: 0 14px;
+		border-radius: 8px;
+		font-size: 14px !important;
+		line-height: 1;
+		box-sizing: border-box;
+		white-space: nowrap;
+	}
+
+	.bo-dashboard.bo-standing-management .bo-standing-filters a.bo-standing-clear {
+		padding: 0 4px;
+		border: 0;
+		background: transparent;
+		color: #214d35;
+		font-weight: 600;
+		text-decoration: underline;
+	}
+
+	.bo-dashboard.bo-standing-management .bo-management-main > .bo-card.bo-standing-list .bo-manager-pages {
+		margin-top: 16px;
+	}
+
+	.bo-dashboard.bo-standing-management .bo-standing-count {
+		margin: 0 0 16px;
+		color: #40544d;
+		font-size: 14px;
+		font-weight: 600;
+	}
+
+	.bo-dashboard.bo-standing-management .bo-standing-empty {
+		margin: 0;
+		color: #6b746f;
+		font-size: 14px;
+	}
+}
+
+/* Standing Orders list: rows. */
+@media screen {
+	.bo-dashboard.bo-standing-management .bo-standing-group {
+		margin: 0 0 20px;
+	}
+
+	.bo-dashboard.bo-standing-management .bo-standing-group:last-of-type {
+		margin-bottom: 0;
+	}
+
+	.bo-dashboard.bo-standing-management .bo-standing-table {
+		border: 1px solid #e6e1da;
+		border-radius: 12px;
+		background: #fff;
+		overflow: hidden;
+	}
+
+	.bo-dashboard.bo-standing-management .bo-standing-row {
+		display: grid;
+		grid-template-columns: minmax(0, 1.25fr) minmax(0, 1.35fr) minmax(0, 1.15fr) 124px minmax(0, 0.95fr) 88px;
+		align-items: center;
+		gap: 12px;
+		margin: 0;
+		padding: 10px 16px;
+		box-sizing: border-box;
+	}
+
+	.bo-dashboard.bo-standing-management .bo-standing-head {
+		padding-top: 9px;
+		padding-bottom: 9px;
+		border-bottom: 1px solid #e6e1da;
+		background: #faf8f5;
+		color: #5f6b65;
+		font-size: 12px;
+		font-weight: 700;
+		letter-spacing: .02em;
+		text-transform: uppercase;
+	}
+
+	.bo-dashboard.bo-standing-management .bo-standing-head .bo-standing-action-head {
+		text-align: right;
+	}
+
+	.bo-dashboard.bo-standing-management .bo-standing-item {
+		position: relative;
+		border-top: 1px solid #eeeae4;
+	}
+
+	.bo-dashboard.bo-standing-management .bo-standing-head + .bo-standing-item {
+		border-top: 0;
+	}
+
+	.bo-dashboard.bo-standing-management .bo-standing-item:hover {
+		background: #f6f5ef;
+	}
+
+	.bo-dashboard.bo-standing-management .bo-standing-item.is-review {
+		background: #fffdf8;
+	}
+
+	.bo-dashboard.bo-standing-management .bo-standing-cell {
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+
+	.bo-dashboard.bo-standing-management .bo-standing-customer a,
+	.bo-dashboard.bo-standing-management .bo-standing-customer a:visited {
+		position: relative;
+		z-index: 1;
+		color: #183d32;
+		font-weight: 700;
+		text-decoration: none;
+	}
+
+	.bo-dashboard.bo-standing-management .bo-standing-customer a:hover {
+		text-decoration: underline;
+	}
+
+	.bo-dashboard.bo-standing-management .bo-standing-order,
+	.bo-dashboard.bo-standing-management .bo-standing-starts,
+	.bo-dashboard.bo-standing-management .bo-standing-status {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 2px;
+	}
+
+	.bo-dashboard.bo-standing-management .bo-standing-name {
+		color: #1c2420;
+		font-weight: 600;
+	}
+
+	.bo-dashboard.bo-standing-management .bo-standing-sub {
+		color: #6b746f;
+		font-size: 13px;
+		line-height: 1.3;
+	}
+
+	.bo-dashboard.bo-standing-management .bo-standing-group-title {
+		margin: 0 0 8px;
+		color: #183d32;
+		font-family: Arial, Helvetica, sans-serif;
+		font-size: 17px;
+		line-height: 1.3;
+	}
+
+	.bo-dashboard.bo-standing-management .bo-standing-days {
+		font-size: 14px;
+	}
+
+	.bo-dashboard.bo-standing-management .bo-standing-starts {
+		white-space: nowrap;
+		overflow-wrap: normal;
+	}
+}
+
+/* Standing Orders list: status pills and row actions. */
+@media screen {
+	.bo-dashboard.bo-standing-management .bo-standing-pill {
+		display: inline-flex;
+		align-items: center;
+		padding: 3px 9px;
+		border-radius: 999px;
+		font-size: 12px;
+		font-weight: 700;
+		line-height: 1.3;
+		white-space: nowrap;
+	}
+
+	.bo-dashboard.bo-standing-management .bo-standing-pill.is-active {
+		background: #e1f1db;
+		color: #285c46;
+	}
+
+	.bo-dashboard.bo-standing-management .bo-standing-pill.is-pending {
+		background: #fdf0d5;
+		color: #854d0e;
+	}
+
+	.bo-dashboard.bo-standing-management .bo-standing-pill.is-paused {
+		background: #e8f1fb;
+		color: #1e4d78;
+	}
+
+	.bo-dashboard.bo-standing-management .bo-standing-pill.is-rejected {
+		background: #fde4e4;
+		color: #991b1b;
+	}
+
+	.bo-dashboard.bo-standing-management .bo-standing-pill.is-ended,
+	.bo-dashboard.bo-standing-management .bo-standing-pill.is-unknown {
+		background: #f1f0ee;
+		color: #5c6560;
+	}
+
+	.bo-dashboard.bo-standing-management .bo-standing-action {
+		display: flex;
+		justify-content: flex-end;
+	}
+
+	.bo-dashboard.bo-standing-management .bo-management-main > .bo-card.bo-standing-list a.bo-standing-open,
+	.bo-dashboard.bo-standing-management .bo-management-main > .bo-card.bo-standing-list a.bo-standing-open:visited {
+		position: static;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		height: 36px;
+		min-height: 0;
+		margin: 0;
+		padding: 0 14px;
+		border: 1px solid #d6d1ca;
+		border-radius: 8px;
+		background: #fff;
+		color: #214d35;
+		font-size: 14px !important;
+		font-weight: 600;
+		line-height: 1;
+		box-sizing: border-box;
+		text-decoration: none;
+		white-space: nowrap;
+	}
+
+	.bo-dashboard.bo-standing-management .bo-management-main > .bo-card.bo-standing-list a.bo-standing-open::after {
+		content: "";
+		position: absolute;
+		inset: 0;
+	}
+
+	.bo-dashboard.bo-standing-management .bo-management-main > .bo-card.bo-standing-list a.bo-standing-open.is-review,
+	.bo-dashboard.bo-standing-management .bo-management-main > .bo-card.bo-standing-list a.bo-standing-open.is-review:visited {
+		border-color: #21613b;
+		background: #21613b;
+		color: #fff;
+	}
+}
+
+/* Standing Orders workspace: tabs and other list tabs. */
+@media screen {
+	.bo-dashboard.bo-standing-workspace .bo-standing-workspace-tabs {
+		gap: 8px;
+	}
+
+	.bo-dashboard.bo-standing-workspace .bo-standing-workspace-tabs .bo-management-tab,
+	.bo-dashboard.bo-standing-workspace .bo-standing-workspace-tabs .bo-management-tab:visited {
+		display: inline-flex;
+		align-items: center;
+		height: 36px;
+		min-height: 0;
+		padding: 0 14px;
+		border-radius: 18px;
+		color: #225541;
+		font-size: 14px;
+		line-height: 1;
+		box-sizing: border-box;
+	}
+
+	.bo-dashboard.bo-standing-workspace .bo-standing-workspace-tabs .bo-management-tab[aria-current] {
+		color: #fff;
+	}
+
+	.bo-dashboard.bo-standing-workspace .bo-standing-workspace-tabs .bo-management-tab span {
+		margin-inline-start: 7px;
+		padding: 2px 8px;
+		font-size: 12px;
+		line-height: 1.3;
+	}
+
+	.bo-dashboard.bo-standing-workspace .bo-standing-workspace-tabs .bo-management-tab span.is-attention {
+		background: #fdf0d5;
+		color: #854d0e;
+	}
+
+	.bo-dashboard.bo-standing-workspace .bo-management-main .bo-review-card:not(#bo-standing-record) :is(a, button, summary).bo-button,
+	.bo-dashboard.bo-standing-workspace .bo-management-main .bo-review-customer-summary :is(a, button).bo-button,
+	.bo-dashboard.bo-standing-workspace .bo-management-main > .bo-management-form :is(a, button).bo-button,
+	.bo-dashboard.bo-standing-workspace .bo-management-main > nav.bo-manager-pages :is(a, button).bo-button {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		height: 36px;
+		min-height: 0;
+		padding: 0 14px;
+		border-radius: 8px;
+		font-size: 14px !important;
+		line-height: 1;
+		box-sizing: border-box;
+	}
+
+	.bo-dashboard.bo-standing-workspace .bo-management-main .bo-review-card:not(#bo-standing-record) a:not(.bo-button),
+	.bo-dashboard.bo-standing-workspace .bo-management-main .bo-review-customer-summary a:not(.bo-button) {
+		color: #183d32;
+	}
+
+	.bo-dashboard.bo-standing-workspace .bo-management-main .bo-management-table :is(th, td) {
+		border-width: 0 0 1px;
+	}
+}
+
+/* Standing Orders list: narrower filter layouts. */
+@container bo-standing (max-width: 980px) {
+	.bo-dashboard.bo-standing-management .bo-standing-filters {
+		grid-template-columns: repeat(6, minmax(0, 1fr));
+	}
+
+	.bo-dashboard.bo-standing-management .bo-standing-filters > label {
+		grid-column: span 2;
+	}
+
+	.bo-dashboard.bo-standing-management .bo-standing-filters > label:has(select[name="sort"]) {
+		grid-column: span 3;
+	}
+
+	.bo-dashboard.bo-standing-management .bo-standing-filter-actions {
+		grid-column: span 3;
+	}
+}
+
+@container bo-standing (max-width: 480px) {
+	.bo-dashboard.bo-standing-management .bo-standing-filters {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 10px;
+	}
+
+	.bo-dashboard.bo-standing-management .bo-standing-filters > label {
+		grid-column: auto / span 1;
+	}
+
+	.bo-dashboard.bo-standing-management .bo-standing-filters .bo-standing-search,
+	.bo-dashboard.bo-standing-management .bo-standing-filters > label:has(select[name="sort"]),
+	.bo-dashboard.bo-standing-management .bo-standing-filter-actions {
+		grid-column: 1 / -1;
+	}
+}
+
+/* Standing Orders list: narrow layouts, based on the space beside the sidebar. */
+@container bo-standing (max-width: 860px) {
+	.bo-dashboard.bo-standing-management .bo-standing-table {
+		display: grid;
+		gap: 10px;
+		border: 0;
+		background: transparent;
+		overflow: visible;
+	}
+
+	.bo-dashboard.bo-standing-management .bo-standing-head {
+		display: none;
+	}
+
+	.bo-dashboard.bo-standing-management .bo-standing-row {
+		grid-template-columns: minmax(0, 1fr) auto;
+		gap: 4px 12px;
+		padding: 12px 14px;
+	}
+
+	.bo-dashboard.bo-standing-management .bo-standing-item,
+	.bo-dashboard.bo-standing-management .bo-standing-head + .bo-standing-item {
+		border: 1px solid #e6e1da;
+		border-radius: 12px;
+		background: #fff;
+	}
+
+	.bo-dashboard.bo-standing-management .bo-standing-customer {
+		grid-column: 1;
+		grid-row: 1;
+	}
+
+	.bo-dashboard.bo-standing-management .bo-standing-action {
+		grid-column: 2;
+		grid-row: 1 / span 2;
+		align-self: center;
+	}
+
+	.bo-dashboard.bo-standing-management .bo-standing-order {
+		grid-column: 1;
+		grid-row: 2;
+	}
+
+	.bo-dashboard.bo-standing-management .bo-standing-days,
+	.bo-dashboard.bo-standing-management .bo-standing-starts,
+	.bo-dashboard.bo-standing-management .bo-standing-status {
+		grid-column: 1 / -1;
+	}
+
+	.bo-dashboard.bo-standing-management .bo-standing-days::before,
+	.bo-dashboard.bo-standing-management .bo-standing-starts::before {
+		content: attr(data-label) ": ";
+		color: #6b746f;
+		font-size: 13px;
+	}
+
+	.bo-dashboard.bo-standing-management .bo-standing-starts {
+		white-space: normal;
+		flex-direction: row;
+		flex-wrap: wrap;
+		gap: 2px 8px;
+	}
+
+	.bo-dashboard.bo-standing-management .bo-standing-status {
+		flex-direction: row;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px;
+	}
+}
+
+@media screen and (max-width: 760px) {
+	.bo-dashboard.bo-standing-management .bo-management-main > .bo-card.bo-standing-list {
+		padding: 18px 14px 80px;
+	}
+}

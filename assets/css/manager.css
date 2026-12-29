@@ -4800,3 +4800,1518 @@ body:has(.bo-workspace-drawer) {
 		flex-wrap: wrap;
 	}
 }
+
+/* Incoming Orders list: filters. */
+@media screen {
+	.bo-dashboard.bo-manager .bo-manager-main > .bo-card.bo-incoming-list {
+		container-type: inline-size;
+		container-name: bo-incoming;
+		padding: 24px 24px 80px;
+		font-size: 15px;
+		color: #1c2420;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-filters {
+		display: grid;
+		grid-template-columns: repeat(12, minmax(0, 1fr));
+		align-items: end;
+		gap: 12px;
+		margin: 0 0 18px;
+		padding: 0 0 18px;
+		border-bottom: 1px solid #eeeae4;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-filters label {
+		display: grid;
+		grid-column: span 3;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 6px;
+		min-width: 0;
+		margin: 0;
+		color: #40544d;
+		font-size: 13px;
+		font-weight: 600;
+		line-height: 1.2;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-filters .bo-incoming-search,
+	.bo-dashboard.bo-manager .bo-incoming-filters > label:has(select[name="fulfillment"]),
+	.bo-dashboard.bo-manager .bo-incoming-filters > label:has(select[name="customer"]) {
+		grid-column: span 4;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-filters :is(input, select) {
+		width: 100%;
+		min-width: 0;
+		height: 36px;
+		min-height: 0;
+		margin: 0;
+		padding: 0 10px;
+		border: 1px solid #d6d1ca;
+		border-radius: 8px;
+		background: #fff;
+		color: #13271f;
+		font-size: 14px;
+		line-height: 1;
+		box-sizing: border-box;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-filter-actions {
+		display: flex;
+		align-items: center;
+		grid-column: span 3;
+		flex-wrap: wrap;
+		gap: 8px;
+		min-width: 0;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-filters a,
+	.bo-dashboard.bo-manager .bo-incoming-filters button,
+	.bo-dashboard.bo-manager .bo-incoming-list .bo-manager-pages a,
+	.bo-dashboard.bo-manager .bo-incoming-list .bo-manager-pages button {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		height: 36px;
+		min-height: 0;
+		margin: 0;
+		padding: 0 14px;
+		border-radius: 8px;
+		font-size: 14px !important;
+		line-height: 1;
+		box-sizing: border-box;
+		white-space: nowrap;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-filters a.bo-incoming-clear {
+		padding: 0 4px;
+		border: 0;
+		background: transparent;
+		color: #214d35;
+		font-weight: 600;
+		text-decoration: underline;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-list .bo-manager-pages {
+		margin-top: 16px;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-count {
+		margin: 0 0 16px;
+		color: #40544d;
+		font-size: 14px;
+		font-weight: 600;
+	}
+}
+
+/* Incoming Orders list: rows. */
+@media screen {
+	.bo-dashboard.bo-manager .bo-incoming-group {
+		margin: 0 0 20px;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-group-title {
+		margin: 0 0 8px;
+		color: #183d32;
+		font-size: 17px;
+		line-height: 1.3;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-table {
+		border: 1px solid #e6e1da;
+		border-radius: 12px;
+		background: #fff;
+		overflow: hidden;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-row {
+		display: grid;
+		grid-template-columns: 108px minmax(0, 1.35fr) minmax(0, 1.45fr) minmax(0, 0.9fr) 88px;
+		align-items: center;
+		gap: 12px;
+		margin: 0;
+		padding: 10px 16px;
+		box-sizing: border-box;
+		list-style: none;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-head {
+		padding-top: 9px;
+		padding-bottom: 9px;
+		border-bottom: 1px solid #e6e1da;
+		background: #faf8f5;
+		color: #5f6b65;
+		font-size: 12px;
+		font-weight: 700;
+		letter-spacing: .02em;
+		text-transform: uppercase;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-head .bo-incoming-action-head {
+		text-align: right;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-item,
+	.bo-dashboard.bo-manager .bo-incoming-weekly {
+		margin: 0;
+		border: 0;
+		border-top: 1px solid #eeeae4;
+		border-radius: 0;
+		scroll-margin-top: 16px;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-head + .bo-incoming-item,
+	.bo-dashboard.bo-manager .bo-incoming-head + .bo-incoming-weekly {
+		border-top: 0;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-item {
+		position: relative;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-item:hover {
+		background: #f6f5ef;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-item.is-review,
+	.bo-dashboard.bo-manager .bo-incoming-weekly {
+		background: #fffdf8;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-cell {
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-date {
+		color: #1c2420;
+		font-weight: 600;
+		white-space: nowrap;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-customer a {
+		position: relative;
+		z-index: 1;
+		color: #183d32;
+		font-weight: 700;
+		text-decoration: none;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-customer a:hover {
+		text-decoration: underline;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-order,
+	.bo-dashboard.bo-manager .bo-incoming-status {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 2px;
+	}
+}
+
+/* Incoming Orders list: status pills and actions. */
+@media screen {
+	.bo-dashboard.bo-manager .bo-incoming-number {
+		font-weight: 600;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-sub {
+		color: #6b746f;
+		font-size: 13px;
+		line-height: 1.3;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-pill {
+		display: inline-flex;
+		align-items: center;
+		padding: 3px 9px;
+		border-radius: 999px;
+		font-size: 12px;
+		font-weight: 700;
+		line-height: 1.3;
+		white-space: nowrap;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-pill.is-new {
+		background: #fdf0d5;
+		color: #854d0e;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-pill.is-confirmed {
+		background: #e1f1db;
+		color: #285c46;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-pill.is-in_production {
+		background: #e8f1fb;
+		color: #1e4d78;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-pill.is-delivered {
+		background: #f1f0ee;
+		color: #5c6560;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-pill.is-flagged {
+		background: #fde4e4;
+		color: #991b1b;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-action {
+		display: flex;
+		justify-content: flex-end;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-list a.bo-incoming-open,
+	.bo-dashboard.bo-manager .bo-incoming-list .bo-incoming-open {
+		position: relative;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		height: 36px;
+		min-height: 0;
+		margin: 0;
+		padding: 0 14px;
+		border: 1px solid #d6d1ca;
+		border-radius: 8px;
+		background: #fff;
+		color: #214d35;
+		font-size: 14px;
+		font-weight: 600;
+		line-height: 1;
+		box-sizing: border-box;
+		text-decoration: none;
+		white-space: nowrap;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-list a.bo-incoming-open {
+		position: static;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-list a.bo-incoming-open::after {
+		content: "";
+		position: absolute;
+		inset: 0;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-list .bo-incoming-open.is-review {
+		border-color: #21613b;
+		background: #21613b;
+		color: #fff;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-quiet,
+	.bo-dashboard.bo-manager .bo-incoming-empty {
+		margin: 0 0 14px;
+		color: #6b746f;
+		font-size: 14px;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-note {
+		margin: 14px 0 0;
+		color: #7a827e;
+		font-size: 13px;
+	}
+}
+
+/* Incoming Orders list: expanded weekly requests. */
+@media screen {
+	.bo-dashboard.bo-manager .bo-incoming-weekly {
+		padding: 0;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-weekly > summary.bo-incoming-weekly-summary {
+		padding: 10px 16px;
+		list-style: none;
+		cursor: pointer;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-weekly > summary.bo-incoming-weekly-summary::-webkit-details-marker {
+		display: none;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-weekly[open] > summary {
+		background: #edf4ee;
+		border-radius: 0;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-weekly .bo-incoming-customer strong {
+		color: #183d32;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-weekly > .bo-weekly-request-detail {
+		margin: 0;
+		padding: 14px 16px 16px;
+		border-top: 1px solid #e6e1da;
+		background: #fff;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-weekly .bo-weekly-request-detail > p {
+		margin: 0 0 10px;
+		font-size: 14px;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-weekly .bo-weekly-review-groups {
+		column-width: 18rem;
+		margin: 0 0 12px;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-weekly .bo-weekly-review-stack {
+		margin-bottom: 8px;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-weekly .bo-weekly-review-group {
+		border-radius: 8px;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-weekly .bo-weekly-request-detail .bo-weekly-review-group h3,
+	.bo-dashboard.bo-manager .bo-incoming-weekly .bo-weekly-review-group li {
+		padding: 7px 12px;
+		font-size: 14px;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-weekly .bo-weekly-request-detail > .bo-manager-order-actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		gap: 10px;
+		margin: 0;
+		padding-top: 12px;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-weekly .bo-manager-order-actions > form {
+		margin: 0;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-weekly .bo-weekly-request-detail a,
+	.bo-dashboard.bo-manager .bo-incoming-weekly .bo-weekly-request-detail button {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: auto;
+		max-width: 100%;
+		height: 36px !important;
+		min-height: 0 !important;
+		margin: 0;
+		padding: 0 14px;
+		border-radius: 8px;
+		font-size: 13px !important;
+		line-height: 1 !important;
+		box-sizing: border-box !important;
+		text-decoration: none;
+		white-space: nowrap;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-weekly .bo-weekly-manager-note {
+		margin-top: 2px;
+		margin-bottom: 8px;
+		font-size: 13px;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-weekly .bo-weekly-manager-note textarea {
+		min-height: 64px;
+		padding: 8px 10px;
+		font-size: 14px;
+		box-sizing: border-box;
+	}
+}
+
+@container bo-incoming (max-width: 900px) {
+	.bo-dashboard.bo-manager .bo-incoming-filters {
+		grid-template-columns: repeat(6, minmax(0, 1fr));
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-filters > label,
+	.bo-dashboard.bo-manager .bo-incoming-filters .bo-incoming-search,
+	.bo-dashboard.bo-manager .bo-incoming-filters > label:has(select[name="fulfillment"]),
+	.bo-dashboard.bo-manager .bo-incoming-filters > label:has(select[name="customer"]),
+	.bo-dashboard.bo-manager .bo-incoming-filter-actions {
+		grid-column: span 2;
+	}
+}
+
+@container bo-incoming (max-width: 480px) {
+	.bo-dashboard.bo-manager .bo-incoming-filters {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 10px;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-filters > label,
+	.bo-dashboard.bo-manager .bo-incoming-filters > label:has(select[name="fulfillment"]),
+	.bo-dashboard.bo-manager .bo-incoming-filters > label:has(select[name="customer"]) {
+		grid-column: auto / span 1;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-filters .bo-incoming-search,
+	.bo-dashboard.bo-manager .bo-incoming-filters > label:has(select[name="sort"]),
+	.bo-dashboard.bo-manager .bo-incoming-filter-actions {
+		grid-column: 1 / -1;
+	}
+}
+
+/* Incoming Orders list: narrow layouts, based on the space beside the sidebar. */
+@container bo-incoming (max-width: 820px) {
+	.bo-dashboard.bo-manager .bo-incoming-table {
+		display: grid;
+		gap: 10px;
+		border: 0;
+		background: transparent;
+		overflow: visible;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-head {
+		display: none;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-row,
+	.bo-dashboard.bo-manager .bo-incoming-weekly > summary.bo-incoming-weekly-summary {
+		grid-template-columns: minmax(0, 1fr) auto;
+		gap: 6px 12px;
+		padding: 12px 14px;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-item,
+	.bo-dashboard.bo-manager .bo-incoming-weekly,
+	.bo-dashboard.bo-manager .bo-incoming-head + .bo-incoming-item,
+	.bo-dashboard.bo-manager .bo-incoming-head + .bo-incoming-weekly {
+		border: 1px solid #e6e1da;
+		border-radius: 12px;
+		background: #fff;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-weekly {
+		overflow: hidden;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-weekly > .bo-weekly-request-detail {
+		padding: 12px 14px 14px;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-date {
+		grid-column: 1;
+		grid-row: 1;
+		align-self: end;
+		color: #5f6b65;
+		font-size: 13px;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-customer {
+		grid-column: 1;
+		grid-row: 2;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-action {
+		grid-column: 2;
+		grid-row: 1 / span 2;
+		align-self: center;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-order {
+		grid-column: 1 / -1;
+		grid-row: 3;
+	}
+
+	.bo-dashboard.bo-manager .bo-incoming-status {
+		grid-column: 1 / -1;
+		grid-row: 4;
+		flex-direction: row;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px;
+	}
+}
+
+@media screen and (max-width: 760px) {
+	.bo-dashboard.bo-manager .bo-manager-main > .bo-card.bo-incoming-list {
+		padding: 18px 14px 80px;
+	}
+}
+
+/* Problems & Refunds list: card and status tabs. */
+@media screen {
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list {
+		container-type: inline-size;
+		container-name: bo-problems;
+		margin: 0;
+		padding: 24px 24px 80px;
+		font-size: 15px;
+		color: #1c2420;
+	}
+
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-tabs {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+		margin: 0 0 18px;
+		padding: 0 0 16px;
+		border-bottom: 1px solid #eeeae4;
+	}
+
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-tabs a,
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-tabs button,
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-tabs a:visited {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		height: 36px;
+		min-height: 0;
+		line-height: 1;
+		box-sizing: border-box;
+		margin: 0;
+		padding: 0 14px;
+		border: 1px solid #e0ddda;
+		border-radius: 18px;
+		background: #fff;
+		color: #225541;
+		font-size: 14px;
+		font-weight: 700;
+		white-space: nowrap;
+		text-decoration: none;
+	}
+
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-tabs a:hover {
+		background: #f6f5ef;
+	}
+
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-tabs a[aria-current="page"],
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-tabs a[aria-current="page"]:visited {
+		border-color: #225541;
+		background: #225541;
+		color: #fff;
+	}
+
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-tabs a span {
+		margin-inline-start: 7px;
+		padding: 2px 8px;
+		border-radius: 18px;
+		background: #eeeae3;
+		color: #1e3d30;
+		font-size: 12px;
+		line-height: 1.3;
+	}
+
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-tabs a span.is-attention {
+		background: #fdf0d5;
+		color: #854d0e;
+	}
+
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-tabs a:focus-visible {
+		outline: 3px solid #216649;
+		outline-offset: 2px;
+	}
+
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-count {
+		margin: 0 0 16px;
+		color: #40544d;
+		font-size: 14px;
+		font-weight: 600;
+	}
+}
+
+/* Problems & Refunds list: filters and pagination. */
+@media screen {
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-filters {
+		display: grid;
+		grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+		align-items: end;
+		gap: 12px;
+		margin: 0 0 18px;
+		padding: 0 0 18px;
+		border-bottom: 1px solid #eeeae4;
+	}
+
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-filters label {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 6px;
+		min-width: 0;
+		margin: 0;
+		color: #40544d;
+		font-size: 13px;
+		font-weight: 600;
+		line-height: 1.2;
+	}
+
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-filters :is(input, select) {
+		width: 100%;
+		min-width: 0;
+		height: 36px;
+		min-height: 0;
+		margin: 0;
+		padding: 0 10px;
+		border: 1px solid #d6d1ca;
+		border-radius: 8px;
+		background: #fff;
+		color: #13271f;
+		font-size: 14px;
+		line-height: 1;
+		box-sizing: border-box;
+	}
+
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-filter-actions {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 8px;
+		min-width: 0;
+	}
+
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-filters a,
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-filters button,
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-empty a,
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-empty button,
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-manager-pages a,
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-manager-pages button {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		height: 36px;
+		min-height: 0;
+		line-height: 1;
+		box-sizing: border-box;
+		margin: 0;
+		padding: 0 14px;
+		border-radius: 8px;
+		font-size: 14px !important;
+		white-space: nowrap;
+		text-decoration: none;
+	}
+
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list a.bo-problems-clear,
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list a.bo-problems-clear:visited {
+		padding: 0 4px;
+		border: 0;
+		background: transparent;
+		color: #214d35;
+		font-weight: 600;
+		text-decoration: underline;
+	}
+
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-manager-pages {
+		margin-top: 16px;
+	}
+
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list a:not(.bo-button):not(.bo-problems-open) {
+		color: #183d32;
+	}
+
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-tabs a[aria-current="page"] {
+		color: #fff;
+	}
+
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-empty {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 8px;
+		margin: 0;
+		padding: 36px 16px;
+		border: 1px solid #e6e1da;
+		border-radius: 12px;
+		background: #fff;
+		color: #40544d;
+		text-align: center;
+	}
+
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-empty p {
+		margin: 0;
+		font-size: 15px;
+	}
+}
+
+/* Problems & Refunds list: rows. */
+@media screen {
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-table {
+		border: 1px solid #e6e1da;
+		border-radius: 12px;
+		background: #fff;
+		overflow: hidden;
+	}
+
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-row {
+		display: grid;
+		grid-template-columns: 104px minmax(0, 1.15fr) minmax(0, 1.4fr) minmax(0, 1.4fr) minmax(0, .72fr) 88px;
+		align-items: center;
+		gap: 12px;
+		margin: 0;
+		padding: 10px 16px;
+		box-sizing: border-box;
+	}
+
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-head {
+		padding-top: 9px;
+		padding-bottom: 9px;
+		border-bottom: 1px solid #e6e1da;
+		background: #faf8f5;
+		color: #5f6b65;
+		font-size: 12px;
+		font-weight: 700;
+		letter-spacing: .02em;
+		text-transform: uppercase;
+	}
+
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-head .bo-problems-action-head {
+		text-align: right;
+	}
+
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-item {
+		position: relative;
+		border-top: 1px solid #eeeae4;
+		background: #fff;
+	}
+
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-head + .bo-problems-item {
+		border-top: 0;
+	}
+
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-item:hover {
+		background: #f6f5ef;
+	}
+
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-item.is-selected {
+		background: #edf5ee;
+	}
+
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-cell {
+		min-width: 0;
+		overflow-wrap: break-word;
+	}
+
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-reported,
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-order,
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-issue,
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-status {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 2px;
+	}
+
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-date,
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-name {
+		color: #1c2420;
+		font-weight: 600;
+	}
+
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-sub {
+		color: #6b746f;
+		font-size: 13px;
+		line-height: 1.3;
+	}
+
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-summary {
+		display: block;
+		max-width: 100%;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-photo {
+		display: inline-flex;
+		margin-top: 2px;
+		padding: 1px 7px;
+		border: 1px solid #e0ddda;
+		border-radius: 999px;
+		color: #40544d;
+		font-size: 12px;
+		font-weight: 600;
+		line-height: 1.4;
+	}
+
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-customer a {
+		display: inline-block;
+		position: relative;
+		z-index: 1;
+		color: #183d32;
+		font-weight: 700;
+		text-decoration: none;
+	}
+
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-customer a:hover {
+		text-decoration: underline;
+	}
+}
+
+/* Problems & Refunds list: status pills and row actions. */
+@media screen {
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-pill {
+		display: inline-flex;
+		align-items: center;
+		padding: 3px 9px;
+		border-radius: 999px;
+		background: #f1f0ee;
+		color: #5c6560;
+		font-size: 12px;
+		font-weight: 700;
+		line-height: 1.3;
+		white-space: nowrap;
+	}
+
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-pill.is-new {
+		background: #fdf0d5;
+		color: #854d0e;
+	}
+
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-pill.is-in-review {
+		background: #e8f1fb;
+		color: #1e4d78;
+	}
+
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-pill.is-handled {
+		background: #e1f1db;
+		color: #285c46;
+	}
+
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-pill.is-declined {
+		background: #f1f0ee;
+		color: #5c6560;
+	}
+
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-action {
+		display: flex;
+		justify-content: flex-end;
+	}
+
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list a.bo-problems-open,
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list button.bo-problems-open,
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list a.bo-problems-open:visited {
+		position: static;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		height: 36px;
+		min-height: 0;
+		line-height: 1;
+		box-sizing: border-box;
+		margin: 0;
+		padding: 0 14px;
+		border-radius: 8px;
+		font-size: 14px !important;
+		white-space: nowrap;
+		text-decoration: none;
+		border: 1px solid #d6d1ca;
+		background: #fff;
+		color: #214d35;
+		font-weight: 600;
+	}
+
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list a.bo-problems-open::after {
+		content: "";
+		position: absolute;
+		inset: 0;
+	}
+
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list a.bo-problems-open.is-review,
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list a.bo-problems-open.is-review:visited {
+		border-color: #21613b;
+		background: #21613b;
+		color: #fff;
+	}
+}
+
+/* Problems & Refunds list: medium and narrow layouts. */
+@container bo-problems (max-width: 700px) {
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-filters {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-search {
+		grid-column: 1 / -1;
+	}
+
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-filter-actions {
+		align-self: end;
+	}
+}
+
+@container bo-problems (max-width: 880px) {
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-table {
+		display: grid;
+		gap: 10px;
+		border: 0;
+		background: transparent;
+		overflow: visible;
+	}
+
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-head {
+		display: none;
+	}
+
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-row.bo-problems-item,
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-row.bo-problems-head + .bo-problems-row.bo-problems-item {
+		grid-template-columns: minmax(0, 1fr) auto;
+		gap: 6px 12px;
+		padding: 12px 14px;
+		border: 1px solid #e6e1da;
+		border-radius: 12px;
+	}
+
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-customer {
+		grid-column: 1;
+		grid-row: 1;
+	}
+
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-action {
+		grid-column: 2;
+		grid-row: 1 / span 2;
+		align-self: center;
+	}
+
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-reported {
+		grid-column: 1;
+		grid-row: 2;
+		flex-direction: row;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 8px;
+		font-size: 13px;
+	}
+
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-order {
+		grid-column: 1 / -1;
+		grid-row: 3;
+	}
+
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-issue {
+		grid-column: 1 / -1;
+		grid-row: 4;
+	}
+
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-summary {
+		white-space: normal;
+	}
+
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-status {
+		grid-column: 1 / -1;
+		grid-row: 5;
+		flex-direction: row;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px;
+	}
+}
+
+@container bo-problems (max-width: 480px) {
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-filters {
+		gap: 10px;
+	}
+
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-filters > label {
+		grid-column: 1 / -1;
+	}
+
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-filter-actions {
+		grid-column: 1 / -1;
+	}
+
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-tabs {
+		gap: 6px;
+		padding-bottom: 12px;
+	}
+
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-tabs a,
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list .bo-problems-tabs button {
+		padding: 0 10px;
+		font-size: 13px;
+	}
+}
+
+@media screen and (max-width: 760px) {
+	.bo-dashboard.bo-manager .bo-manager-main .bo-problems-list {
+		padding: 18px 14px 80px;
+	}
+}
+
+/* Order History list: filters. */
+@media screen {
+	.bo-dashboard.bo-manager .bo-manager-main > .bo-card.bo-history-list {
+		container-type: inline-size;
+		container-name: bo-history;
+		padding: 24px 24px 80px;
+		font-size: 15px;
+		color: #1c2420;
+	}
+
+	.bo-dashboard.bo-manager .bo-history-filters {
+		display: grid;
+		grid-template-columns: repeat(12, minmax(0, 1fr));
+		align-items: end;
+		gap: 12px;
+		margin: 0 0 18px;
+		padding: 0 0 18px;
+		border-bottom: 1px solid #eeeae4;
+	}
+
+	.bo-dashboard.bo-manager .bo-history-filters label {
+		display: grid;
+		grid-column: span 3;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 6px;
+		min-width: 0;
+		margin: 0;
+		color: #40544d;
+		font-size: 13px;
+		font-weight: 600;
+		line-height: 1.2;
+	}
+
+	.bo-dashboard.bo-manager .bo-history-filters .bo-history-search,
+	.bo-dashboard.bo-manager .bo-history-filters > label:has(select[name="customer"]) {
+		grid-column: span 3;
+	}
+
+	.bo-dashboard.bo-manager .bo-history-filters :is(input, select) {
+		width: 100%;
+		min-width: 0;
+		height: 36px;
+		min-height: 0;
+		margin: 0;
+		padding: 0 10px;
+		border: 1px solid #d6d1ca;
+		border-radius: 8px;
+		background: #fff;
+		color: #13271f;
+		font-size: 14px;
+		line-height: 1;
+		box-sizing: border-box;
+	}
+
+	.bo-dashboard.bo-manager .bo-history-filter-actions {
+		display: flex;
+		align-items: center;
+		grid-column: span 3;
+		flex-wrap: wrap;
+		gap: 8px;
+		min-width: 0;
+	}
+
+	.bo-dashboard.bo-manager .bo-history-filters a,
+	.bo-dashboard.bo-manager .bo-history-filters button,
+	.bo-dashboard.bo-manager .bo-history-list .bo-manager-pages a,
+	.bo-dashboard.bo-manager .bo-history-list .bo-manager-pages button {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		height: 36px;
+		min-height: 0;
+		margin: 0;
+		padding: 0 14px;
+		border-radius: 8px;
+		font-size: 14px !important;
+		line-height: 1;
+		box-sizing: border-box;
+		white-space: nowrap;
+	}
+
+	.bo-dashboard.bo-manager .bo-history-filters a.bo-history-clear {
+		padding: 0 4px;
+		border: 0;
+		background: transparent;
+		color: #214d35;
+		font-weight: 600;
+		text-decoration: underline;
+	}
+
+	.bo-dashboard.bo-manager .bo-history-list .bo-manager-pages {
+		margin-top: 16px;
+	}
+
+	.bo-dashboard.bo-manager .bo-history-count {
+		margin: 0 0 16px;
+		color: #40544d;
+		font-size: 14px;
+		font-weight: 600;
+	}
+}
+
+/* Order History list: rows. */
+@media screen {
+	.bo-dashboard.bo-manager .bo-history-table {
+		border: 1px solid #e6e1da;
+		border-radius: 12px;
+		background: #fff;
+		overflow: hidden;
+	}
+
+	.bo-dashboard.bo-manager .bo-history-row {
+		display: grid;
+		grid-template-columns: 108px minmax(0, 1.3fr) minmax(0, 1.35fr) 120px minmax(0, 1fr) 88px;
+		align-items: center;
+		gap: 12px;
+		margin: 0;
+		padding: 10px 16px;
+		box-sizing: border-box;
+		list-style: none;
+	}
+
+	.bo-dashboard.bo-manager .bo-history-head {
+		padding-top: 9px;
+		padding-bottom: 9px;
+		border-bottom: 1px solid #e6e1da;
+		background: #faf8f5;
+		color: #5f6b65;
+		font-size: 12px;
+		font-weight: 700;
+		letter-spacing: .02em;
+		text-transform: uppercase;
+	}
+
+	.bo-dashboard.bo-manager .bo-history-head .bo-history-action-head,
+	.bo-dashboard.bo-manager .bo-history-head .bo-history-total-head {
+		text-align: right;
+	}
+
+	.bo-dashboard.bo-manager .bo-history-item,
+	.bo-dashboard.bo-manager .bo-history-expand {
+		margin: 0;
+		border: 0;
+		border-top: 1px solid #eeeae4;
+		border-radius: 0;
+	}
+
+	.bo-dashboard.bo-manager .bo-history-head + .bo-history-item,
+	.bo-dashboard.bo-manager .bo-history-head + .bo-history-expand {
+		border-top: 0;
+	}
+
+	.bo-dashboard.bo-manager .bo-history-item {
+		position: relative;
+	}
+
+	.bo-dashboard.bo-manager .bo-history-item:hover,
+	.bo-dashboard.bo-manager .bo-history-expand > summary:hover {
+		background: #f6f5ef;
+	}
+
+	.bo-dashboard.bo-manager .bo-history-cell {
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+
+	.bo-dashboard.bo-manager .bo-history-date {
+		color: #1c2420;
+		font-weight: 600;
+		white-space: nowrap;
+		overflow-wrap: normal;
+	}
+
+	.bo-dashboard.bo-manager .bo-history-customer a,
+	.bo-dashboard.bo-manager .bo-history-customer strong {
+		position: relative;
+		z-index: 1;
+		color: #183d32;
+		font-weight: 700;
+		text-decoration: none;
+	}
+
+	.bo-dashboard.bo-manager .bo-history-customer a:hover {
+		text-decoration: underline;
+	}
+
+	.bo-dashboard.bo-manager .bo-history-order,
+	.bo-dashboard.bo-manager .bo-history-status,
+	.bo-dashboard.bo-manager .bo-history-total {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 2px;
+	}
+
+	.bo-dashboard.bo-manager .bo-history-total,
+	.bo-dashboard.bo-manager .bo-history-head .bo-history-total-head {
+		padding-right: 16px;
+		box-sizing: border-box;
+	}
+
+	.bo-dashboard.bo-manager .bo-history-total {
+		align-items: flex-end;
+		text-align: right;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.bo-dashboard.bo-manager .bo-history-year {
+		display: block;
+		font-weight: 400;
+	}
+}
+
+/* Order History list: status pills and actions. */
+@media screen {
+	.bo-dashboard.bo-manager .bo-history-number {
+		font-weight: 600;
+	}
+
+	.bo-dashboard.bo-manager .bo-history-sub {
+		color: #6b746f;
+		font-size: 13px;
+		line-height: 1.3;
+	}
+
+	.bo-dashboard.bo-manager .bo-history-pill {
+		display: inline-flex;
+		align-items: center;
+		padding: 3px 9px;
+		border-radius: 999px;
+		font-size: 12px;
+		font-weight: 700;
+		line-height: 1.3;
+		white-space: nowrap;
+	}
+
+	.bo-dashboard.bo-manager .bo-history-pill.is-delivered {
+		background: #f1f0ee;
+		color: #5c6560;
+	}
+
+	.bo-dashboard.bo-manager .bo-history-pill.is-not_delivered {
+		background: #eef1f4;
+		color: #3d4c5c;
+	}
+
+	.bo-dashboard.bo-manager .bo-history-pill.is-canceled {
+		background: #f1f0ee;
+		color: #5c6560;
+	}
+
+	.bo-dashboard.bo-manager .bo-history-pill.is-refunded {
+		background: #fdf0d5;
+		color: #854d0e;
+	}
+
+	.bo-dashboard.bo-manager .bo-history-action {
+		display: flex;
+		justify-content: flex-end;
+	}
+
+	.bo-dashboard.bo-manager .bo-history-list a.bo-history-open,
+	.bo-dashboard.bo-manager .bo-history-list .bo-history-open {
+		position: relative;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		height: 36px;
+		min-height: 0;
+		margin: 0;
+		padding: 0 14px;
+		border: 1px solid #d6d1ca;
+		border-radius: 8px;
+		background: #fff;
+		color: #214d35;
+		font-size: 14px;
+		font-weight: 600;
+		line-height: 1;
+		box-sizing: border-box;
+		text-decoration: none;
+		white-space: nowrap;
+	}
+
+	.bo-dashboard.bo-manager .bo-history-list a.bo-history-open {
+		position: static;
+	}
+
+	.bo-dashboard.bo-manager .bo-history-list a.bo-history-open::after {
+		content: "";
+		position: absolute;
+		inset: 0;
+	}
+
+	.bo-dashboard.bo-manager .bo-history-empty {
+		margin: 0 0 14px;
+		color: #6b746f;
+		font-size: 14px;
+	}
+
+	.bo-dashboard.bo-manager .bo-history-note {
+		margin: 14px 0 0;
+		color: #7a827e;
+		font-size: 13px;
+	}
+}
+
+/* Order History list: expanded row details. */
+@media screen {
+	.bo-dashboard.bo-manager .bo-history-expand > summary.bo-history-row {
+		cursor: pointer;
+		list-style: none;
+	}
+
+	.bo-dashboard.bo-manager .bo-history-expand > summary.bo-history-row::-webkit-details-marker {
+		display: none;
+	}
+
+	.bo-dashboard.bo-manager .bo-history-expand[open] > summary {
+		background: #edf4ee;
+	}
+
+	.bo-dashboard.bo-manager .bo-history-expand-body {
+		padding: 12px 16px 14px;
+		border-top: 1px solid #e6e1da;
+		background: #fff;
+		font-size: 14px;
+	}
+
+	.bo-dashboard.bo-manager .bo-history-expand-body p {
+		margin: 0 0 8px;
+	}
+
+	.bo-dashboard.bo-manager .bo-history-expand-body .bo-history-items {
+		max-width: 560px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.bo-dashboard.bo-manager .bo-history-expand-body .bo-history-items > li {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 16px;
+		margin: 0;
+		padding: 7px 0;
+		border-bottom: 1px solid #eeeae4;
+		color: #1c2420;
+		font-size: 14px;
+		line-height: 1.4;
+	}
+
+	.bo-dashboard.bo-manager .bo-history-expand-body .bo-history-items > li:last-child {
+		border-bottom: 0;
+	}
+
+	.bo-dashboard.bo-manager .bo-history-expand-body .bo-history-items > li > span {
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+
+	.bo-dashboard.bo-manager .bo-history-expand-body .bo-history-items > li > strong {
+		flex-shrink: 0;
+		color: #40544d;
+		font-weight: 600;
+		text-align: right;
+		white-space: nowrap;
+	}
+}
+
+/* Keep Order History numbers clickable above the row-wide action target. */
+.bo-dashboard.bo-manager .bo-history-number-link {
+	position: relative;
+	z-index: 1;
+	color: #183d32;
+	text-decoration: none;
+}
+
+.bo-dashboard.bo-manager .bo-history-number-link:hover {
+	text-decoration: underline;
+}
+
+@container bo-history (max-width: 900px) {
+	.bo-dashboard.bo-manager .bo-history-filters {
+		grid-template-columns: repeat(6, minmax(0, 1fr));
+	}
+
+	.bo-dashboard.bo-manager .bo-history-filters > label,
+	.bo-dashboard.bo-manager .bo-history-filters .bo-history-search,
+	.bo-dashboard.bo-manager .bo-history-filters > label:has(select[name="customer"]),
+	.bo-dashboard.bo-manager .bo-history-filter-actions {
+		grid-column: span 2;
+	}
+}
+
+@container bo-history (max-width: 480px) {
+	.bo-dashboard.bo-manager .bo-history-filters {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 10px;
+	}
+
+	.bo-dashboard.bo-manager .bo-history-filters > label,
+	.bo-dashboard.bo-manager .bo-history-filters > label:has(select[name="customer"]) {
+		grid-column: auto / span 1;
+	}
+
+	.bo-dashboard.bo-manager .bo-history-filters .bo-history-search,
+	.bo-dashboard.bo-manager .bo-history-filters > label:has(select[name="sort"]),
+	.bo-dashboard.bo-manager .bo-history-filter-actions {
+		grid-column: 1 / -1;
+	}
+}
+
+/* Order History list: narrow layouts, based on the space beside the sidebar. */
+@container bo-history (max-width: 820px) {
+	.bo-dashboard.bo-manager .bo-history-table {
+		display: grid;
+		gap: 10px;
+		border: 0;
+		background: transparent;
+		overflow: visible;
+	}
+
+	.bo-dashboard.bo-manager .bo-history-head {
+		display: none;
+	}
+
+	.bo-dashboard.bo-manager .bo-history-row {
+		grid-template-columns: minmax(0, 1fr) auto;
+		gap: 6px 12px;
+		padding: 12px 14px;
+	}
+
+	.bo-dashboard.bo-manager .bo-history-item,
+	.bo-dashboard.bo-manager .bo-history-expand,
+	.bo-dashboard.bo-manager .bo-history-head + .bo-history-item,
+	.bo-dashboard.bo-manager .bo-history-head + .bo-history-expand {
+		border: 1px solid #e6e1da;
+		border-radius: 12px;
+		background: #fff;
+	}
+
+	.bo-dashboard.bo-manager .bo-history-expand {
+		overflow: hidden;
+	}
+
+	.bo-dashboard.bo-manager .bo-history-date {
+		grid-column: 1;
+		grid-row: 1;
+		align-self: end;
+		color: #5f6b65;
+		font-size: 13px;
+	}
+
+	.bo-dashboard.bo-manager .bo-history-customer {
+		grid-column: 1;
+		grid-row: 2;
+	}
+
+	.bo-dashboard.bo-manager .bo-history-action {
+		grid-column: 2;
+		grid-row: 1 / span 2;
+		align-self: center;
+	}
+
+	.bo-dashboard.bo-manager .bo-history-order {
+		grid-column: 1 / -1;
+		grid-row: 3;
+	}
+
+	.bo-dashboard.bo-manager .bo-history-total {
+		padding-right: 0;
+		grid-column: 1;
+		grid-row: 4;
+		align-items: flex-start;
+		text-align: left;
+	}
+
+	.bo-dashboard.bo-manager .bo-history-status {
+		grid-column: 2;
+		grid-row: 4;
+		align-items: flex-end;
+	}
+}
+
+@media screen and (max-width: 760px) {
+	.bo-dashboard.bo-manager .bo-manager-main > .bo-card.bo-history-list {
+		padding: 18px 14px 80px;
+	}
+}
